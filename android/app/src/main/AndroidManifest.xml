@@ -26,16 +26,6 @@
         <category android:name="android.intent.category.BROWSABLE"/>
         <data android:scheme="linkverse"/>
       </intent-filter>
-      <intent-filter data-generated="true">
-        <action android:name="android.intent.action.android.intent.action.SEND"/>
-        <data android:mimeType="text/plain"/>
-        <category android:name="android.intent.category.android.intent.category.DEFAULT"/>
-      </intent-filter>
-      <intent-filter data-generated="true">
-        <action android:name="android.intent.action.android.intent.action.SEND"/>
-        <data android:mimeType="text/*"/>
-        <category android:name="android.intent.category.android.intent.category.DEFAULT"/>
-      </intent-filter>
     </activity>
   </application>
 </manifest>

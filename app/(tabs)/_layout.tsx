@@ -1,7 +1,7 @@
-import { icons } from '@/constants/icons';
 import { Tabs } from 'expo-router';
 import React from 'react';
 import { Image } from 'react-native';
+import { icons } from '../../constants/icons';
 
 const Layout = () => {
     return (

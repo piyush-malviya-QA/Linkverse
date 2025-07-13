@@ -1,12 +1,10 @@
-import { icons } from '@/constants/icons';
+import * as FileSystem from 'expo-file-system';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, SafeAreaView, StyleSheet, Text, TouchableOpacity, View, Platform } from 'react-native';
-import * as FileSystem from 'expo-file-system';
-import * as Linking from 'expo-linking';
-import { getSharedContent, extractUrlFromText, isValidUrl } from '../utils/shareHandler';
-import { getHeadersWithUserAgent } from '@/utils/userAgentManager';
+import { ActivityIndicator, Image, SafeAreaView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { extractUrlFromText, getSharedContent, isValidUrl } from '../utils/shareHandler';
+import { getHeadersWithUserAgent } from '../utils/userAgentManager';
 
 type PreviewData = {
     favicon: string;
@@ -47,14 +45,20 @@ const ShareHandler = () => {
         try {
             let finalUrl = '';
             
-            // First check URL params from navigation
+            // First check URL params from navigation (from share intent)
             if (params.text) {
                 const paramText = params.text as string;
                 const urlFromParam = extractUrlFromText(paramText);
                 finalUrl = urlFromParam || (isValidUrl(paramText) ? paramText : '');
             }
             
-            // If no URL from params, try to get shared content
+            // Also check for url param directly
+            if (!finalUrl && params.url) {
+                const paramUrl = params.url as string;
+                finalUrl = isValidUrl(paramUrl) ? paramUrl : '';
+            }
+            
+            // If no URL from params, try to get shared content (fallback)
             if (!finalUrl) {
                 const sharedContent = await getSharedContent();
                 if (sharedContent) {
@@ -233,10 +237,24 @@ const ShareHandler = () => {
     };
 
     const handleViewSavedLinks = () => {
+        // Clear the shared content and reset state
+        setSharedUrl('');
+        setPreviewData(null);
+        setIsSaved(false);
+        setError('');
+        setIsProcessing(false);
+        
         router.replace('/(tabs)');
     };
 
     const handleAddAnother = () => {
+        // Clear the shared content and reset state for another link
+        setSharedUrl('');
+        setPreviewData(null);
+        setIsSaved(false);
+        setError('');
+        setIsProcessing(false);
+        
         router.replace('/(tabs)/addlink');
     };
 

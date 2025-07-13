@@ -1,4 +1,3 @@
-import { getHeadersWithUserAgent } from '@/utils/userAgentManager';
 import { useFocusEffect } from '@react-navigation/native';
 import * as FileSystem from 'expo-file-system';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -6,6 +5,7 @@ import { router } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Image, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { getHeadersWithUserAgent } from '../../utils/userAgentManager';
 
 // Fixed interface - remove duplicate
 interface PlatformPaths {
@@ -182,7 +182,7 @@ const AddLink = () => {
     useEffect(() => {
         const loadPlatformPaths = async () => {
             try {
-                const data = await import('@/platform_paths.json');
+                const data = await import('../../platform_paths.json');
                 setPlatformPaths(data.default || data);
                 console.log('Loaded platformPaths:', data.default || data);
             } catch (error) {
@@ -210,96 +210,93 @@ const AddLink = () => {
     );
 
     const handleLinkPreview = async (text: string) => {
-        // 1. Try Microlink
+        // 1. Try LinkPreview first
         try {
-            const apiUrl = `https://api.microlink.io/?url=${encodeURIComponent(text)}`;
-            const headers = getHeadersWithUserAgent({
-                'Accept': 'application/json, text/plain, */*',
-                'Content-Type': 'application/json',
-            });
-            const response = await fetch(apiUrl, {
-                method: 'GET',
-                headers,
-            });
-    
-            if (!response.ok) {
-                // This will catch 4xx and 5xx errors, including 408
-                throw new Error(`Microlink HTTP error! status: ${response.status}`);
-            }
-    
-            const { data } = await response.json();
-    
-            if (data.title && data.title.trim().toLowerCase() === 'access denied') {
-                // This is a specific failure case from Microlink
-                throw new Error('Microlink access denied');
-            }
-    
-            // Microlink Success
-            const extractedDomain = new URL(text).hostname || '';
-            const faviconUrl = data.logo?.url || (extractedDomain ? `https://www.google.com/s2/favicons?domain=${extractedDomain}` : '');
-            let determinedCreator = '';
-            const microlinkAuthor = data.author;
-            const microlinkPublisher = data.publisher;
-    
-            if (microlinkAuthor && microlinkPublisher) {
-                const normalizedPublisher = microlinkPublisher.toLowerCase().replace(/\s/g, '');
-                const normalizedDomain = extractedDomain.toLowerCase().replace(/\s/g, '').split('.')[0];
-                if (normalizedPublisher.includes(normalizedDomain) || normalizedDomain.includes(normalizedPublisher)) {
-                    determinedCreator = microlinkAuthor;
-                } else {
-                    determinedCreator = microlinkPublisher;
-                }
-            } else if (microlinkAuthor) {
-                determinedCreator = microlinkAuthor;
-            } else if (microlinkPublisher) {
-                determinedCreator = microlinkPublisher;
+            const linkPreviewUrl = `https://api.linkpreview.net/?key=044d8d9cc08923ddd7630cc7a1b6401e&q=${encodeURIComponent(text)}`;
+            const linkPreviewResponse = await fetch(linkPreviewUrl);
+            const linkPreviewData = await linkPreviewResponse.json();
+
+            if (linkPreviewData.error) {
+                throw new Error(linkPreviewData.description);
             }
 
-            if (!determinedCreator) {
-                determinedCreator = getCleanDomain(extractedDomain);
-            }
-            
-            const determinedCategory = determineCategory(data, categories, platformPaths);
-    
+            // LinkPreview Success
+            const extractedDomain = new URL(text).hostname || '';
+            const cleanDomain = getCleanDomain(extractedDomain);
+            const faviconUrl = linkPreviewData.favicon || (extractedDomain ? `https://www.google.com/s2/favicons?domain=${extractedDomain}` : '');
+
             return {
-                favicon: faviconUrl && faviconUrl.trim() !== '' ? faviconUrl : '',
+                favicon: faviconUrl,
                 domain: extractedDomain,
-                title: data.title || 'Link Title',
-                description: data.description || 'No description available',
-                image: data.image,
-                creator: determinedCreator,
-                category: determinedCategory,
+                title: linkPreviewData.title || 'Link Title',
+                description: linkPreviewData.description || 'No description available',
+                image: { url: linkPreviewData.image },
+                creator: cleanDomain, // Use clean domain as creator for linkpreview
+                category: determineCategory({ ...linkPreviewData }, categories, platformPaths),
             };
-    
-        } catch (microlinkError) {
-            console.warn('Microlink failed, trying LinkPreview...', microlinkError);
-    
-            // 2. Try LinkPreview as fallback
+        } catch (linkPreviewError) {
+            console.warn('LinkPreview failed, trying Microlink...', linkPreviewError);
+
+            // 2. Try Microlink as fallback
             try {
-                const linkPreviewUrl = `https://api.linkpreview.net/?key=044d8d9cc08923ddd7630cc7a1b6401e&q=${encodeURIComponent(text)}`;
-                const linkPreviewResponse = await fetch(linkPreviewUrl);
-                const linkPreviewData = await linkPreviewResponse.json();
-    
-                if (linkPreviewData.error) {
-                    throw new Error(linkPreviewData.description);
+                const apiUrl = `https://api.microlink.io/?url=${encodeURIComponent(text)}`;
+                const headers = getHeadersWithUserAgent({
+                    'Accept': 'application/json, text/plain, */*',
+                    'Content-Type': 'application/json',
+                });
+                const response = await fetch(apiUrl, {
+                    method: 'GET',
+                    headers,
+                });
+
+                if (!response.ok) {
+                    throw new Error(`Microlink HTTP error! status: ${response.status}`);
                 }
-    
-                // LinkPreview Success
+
+                const { data } = await response.json();
+
+                if (data.title && data.title.trim().toLowerCase() === 'access denied') {
+                    throw new Error('Microlink access denied');
+                }
+
+                // Microlink Success
                 const extractedDomain = new URL(text).hostname || '';
-                const cleanDomain = getCleanDomain(extractedDomain);
-                const faviconUrl = linkPreviewData.favicon || (extractedDomain ? `https://www.google.com/s2/favicons?domain=${extractedDomain}` : '');
-    
+                const faviconUrl = data.logo?.url || (extractedDomain ? `https://www.google.com/s2/favicons?domain=${extractedDomain}` : '');
+                let determinedCreator = '';
+                const microlinkAuthor = data.author;
+                const microlinkPublisher = data.publisher;
+
+                if (microlinkAuthor && microlinkPublisher) {
+                    const normalizedPublisher = microlinkPublisher.toLowerCase().replace(/\s/g, '');
+                    const normalizedDomain = extractedDomain.toLowerCase().replace(/\s/g, '').split('.')[0];
+                    if (normalizedPublisher.includes(normalizedDomain) || normalizedDomain.includes(normalizedPublisher)) {
+                        determinedCreator = microlinkAuthor;
+                    } else {
+                        determinedCreator = microlinkPublisher;
+                    }
+                } else if (microlinkAuthor) {
+                    determinedCreator = microlinkAuthor;
+                } else if (microlinkPublisher) {
+                    determinedCreator = microlinkPublisher;
+                }
+
+                if (!determinedCreator) {
+                    determinedCreator = getCleanDomain(extractedDomain);
+                }
+
+                const determinedCategory = determineCategory(data, categories, platformPaths);
+
                 return {
-                    favicon: faviconUrl,
+                    favicon: faviconUrl && faviconUrl.trim() !== '' ? faviconUrl : '',
                     domain: extractedDomain,
-                    title: linkPreviewData.title || 'Link Title',
-                    description: linkPreviewData.description || 'No description available',
-                    image: { url: linkPreviewData.image },
-                    creator: cleanDomain, // Use clean domain as creator for linkpreview
-                    category: determineCategory({ ...linkPreviewData }, categories, platformPaths),
+                    title: data.title || 'Link Title',
+                    description: data.description || 'No description available',
+                    image: data.image,
+                    creator: determinedCreator,
+                    category: determinedCategory,
                 };
-            } catch (linkPreviewError) {
-                console.error('LinkPreview fallback also failed:', linkPreviewError);
+            } catch (microlinkError) {
+                console.error('Microlink fallback also failed:', microlinkError);
                 // Both services failed, throw a final error
                 throw new Error('Both preview services failed.');
             }
