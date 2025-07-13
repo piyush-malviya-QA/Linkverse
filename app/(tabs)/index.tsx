@@ -165,21 +165,6 @@ const Index = () => {
                     <Text style={styles.subtitle}>Manage your links effortlessly</Text>
                 </View>
                 
-                {/* <View style={styles.testButtonsContainer}>
-                    <TouchableOpacity
-                        style={styles.testShareButton}
-                        onPress={() => router.push('/share?text=https://www.youtube.com/watch?v=dQw4w9WgXcQ')}
-                    >
-                        <Text style={styles.testShareText}>🔗 Test Share</Text>
-                    </TouchableOpacity>
-                    
-                    <TouchableOpacity
-                        style={styles.debugButton}
-                        onPress={handleDebugApi}
-                    >
-                        <Text style={styles.debugButtonText}>🔍 Debug API</Text>
-                    </TouchableOpacity>
-                </View> */}
             </View>
 
             <View style={styles.statsContainer}>
@@ -540,33 +525,6 @@ const styles = StyleSheet.create({
     buttonText: {
         color: 'white',
         fontWeight: 'bold',
-    },
-    testButtonsContainer: {
-        flexDirection: 'column',
-        gap: 8,
-        alignItems: 'flex-end',
-    },
-    testShareButton: {
-        backgroundColor: '#10B981',
-        paddingVertical: 8,
-        paddingHorizontal: 16,
-        borderRadius: 20,
-    },
-    testShareText: {
-        color: 'white',
-        fontSize: 14,
-        fontWeight: '600',
-    },
-    debugButton: {
-        backgroundColor: '#F59E0B',
-        paddingVertical: 8,
-        paddingHorizontal: 16,
-        borderRadius: 20,
-    },
-    debugButtonText: {
-        color: 'white',
-        fontSize: 14,
-        fontWeight: '600',
     },
 });
 
