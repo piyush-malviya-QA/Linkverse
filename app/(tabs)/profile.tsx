@@ -1,12 +1,12 @@
 
-import { icons } from '@/constants/icons';
-import { Link } from '@/interfaces/interfaces';
 import { useIsFocused } from '@react-navigation/native';
 import * as FileSystem from 'expo-file-system';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useState } from 'react';
 import { Alert, Image, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { icons } from '../../constants/icons';
+import { Link } from '../../interfaces/interfaces';
 
 const StatCard = ({ value, label }: { value: string | number, label: string }) => (
     <View style={styles.statCard}>

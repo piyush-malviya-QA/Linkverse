@@ -1,11 +1,11 @@
 
 
-import { icons } from '@/constants/icons';
-import { Link } from '@/interfaces/interfaces';
 import { useIsFocused } from '@react-navigation/native';
 import * as FileSystem from 'expo-file-system';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { icons } from '../../constants/icons';
+import { Link } from '../../interfaces/interfaces';
 
 import { FlatList, Image, Modal, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';

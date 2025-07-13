@@ -1,14 +1,14 @@
-import { icons } from '@/constants/icons';
-import { images } from '@/constants/images';
-import { Link as LinkType } from '@/interfaces/interfaces'; // Import the Link interface as LinkType
 import { useIsFocused } from '@react-navigation/native';
 import * as FileSystem from 'expo-file-system';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Linking from 'expo-linking';
 import { Link } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { FlatList, Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { icons } from '../../constants/icons';
+import { images } from '../../constants/images';
+import { Link as LinkType } from '../../interfaces/interfaces'; // Import the Link interface as LinkType
 
 const StatCard = ({ theme, value, icon, label }: { theme: 'blue' | 'amber', value: string, icon: any, label: string }) => {
     return (
@@ -84,21 +84,57 @@ const Index = () => {
     const [activeTab, setActiveTab] = useState('All Links');
     const [links, setLinks] = useState<LinkType[]>([]);
     const isFocused = useIsFocused();
+    const refreshIntervalRef = useRef<number | null>(null);
+    const lastFileModifiedRef = useRef<number>(0);
 
     const fetchLinks = async () => {
         try {
             const fileUri = FileSystem.documentDirectory + 'links.json';
             const fileContent = await FileSystem.readAsStringAsync(fileUri);
             const parsedLinks = JSON.parse(fileContent);
-            setLinks(parsedLinks.reverse());
+            // Don't reverse - links are already added in correct order (newest first)
+            setLinks(parsedLinks);
         } catch (e) {
             setLinks([]);
+        }
+    };
+
+    const checkForUpdates = async () => {
+        try {
+            const fileUri = FileSystem.documentDirectory + 'links.json';
+            const fileInfo = await FileSystem.getInfoAsync(fileUri);
+            
+            if (fileInfo.exists && fileInfo.modificationTime) {
+                const modTime = fileInfo.modificationTime * 1000; // Convert to milliseconds
+                if (modTime !== lastFileModifiedRef.current) {
+                    lastFileModifiedRef.current = modTime;
+                    await fetchLinks();
+                }
+            }
+        } catch (e) {
+            // Ignore errors in background checking
         }
     };
 
     useEffect(() => {
         if (isFocused) {
             fetchLinks();
+            
+            // Set up periodic checking for file changes when app is focused
+            refreshIntervalRef.current = setInterval(checkForUpdates, 2000); // Check every 2 seconds
+            
+            return () => {
+                if (refreshIntervalRef.current) {
+                    clearInterval(refreshIntervalRef.current);
+                    refreshIntervalRef.current = null;
+                }
+            };
+        } else {
+            // Clear interval when not focused
+            if (refreshIntervalRef.current) {
+                clearInterval(refreshIntervalRef.current);
+                refreshIntervalRef.current = null;
+            }
         }
     }, [isFocused]);
 
