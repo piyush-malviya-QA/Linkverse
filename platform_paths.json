@@ -1,0 +1,280 @@
+{
+  "social_media": {
+    "facebook": {
+      "/": "home",
+      "/watch": "videos",
+      "/groups/": "community",
+      "/marketplace/": "shopping",
+      "/profile": "profile",
+      "/reel/": "shorts",
+      "/pages/": "business"
+    },
+    "instagram": {
+      "/": "home",
+      "/reels/": "shorts",
+      "/stories/": "stories",
+      "/explore/": "discovery",
+      "/p/": "post",
+      "/direct/inbox/": "messages",
+      "/accounts/": "auth"
+    },
+    "twitter": {
+      "/": "home",
+      "/i/status/": "post",
+      "/explore": "discovery",
+      "/notifications": "alerts",
+      "/messages": "messages",
+      "/hashtag/": "trends",
+      "/user/": "profile"
+    },
+    "linkedin": {
+      "/feed/": "feed",
+      "/in/": "profile",
+      "/jobs/": "jobs",
+      "/messaging/": "messages",
+      "/notifications/": "alerts",
+      "/company/": "company"
+    },
+    "reddit": {
+      "/r/": "community",
+      "/user/": "profile",
+      "/comments/": "comments",
+      "/search": "search",
+      "/message/": "messages",
+      "/live/": "live"
+    },
+    "snapchat": {
+      "/add/": "add",
+      "/stories": "stories",
+      "/discover": "discovery",
+      "/map": "map",
+      "/spotlight": "shorts"
+    },
+    "threads": {
+      "/@username": "profile",
+      "/p/": "post",
+      "/thread/": "thread"
+    },
+    "tiktok": {
+      "/@username": "profile",
+      "/video/": "video",
+      "/discover": "discovery",
+      "/live": "live",
+      "/trending": "trends"
+    },
+    "pinterest": {
+      "/pin/": "pin",
+      "/boards/": "board",
+      "/ideas/": "ideas",
+      "/search/": "search",
+      "/explore/": "discovery"
+    },
+    "quora": {
+      "/profile/": "profile",
+      "/question/": "question",
+      "/topic/": "topic",
+      "/search/": "search"
+    },
+    "tumblr": {
+      "/{blogname}/": "blog",
+      "/post/": "post",
+      "/tagged/": "tags",
+      "/dashboard": "feed"
+    },
+    "mastodon": {
+      "/web": "web",
+      "/@user": "profile",
+      "/statuses/": "posts",
+      "/explore": "discovery"
+    }
+  },
+  "video_media": {
+    "youtube": {
+      "/watch?v=": "video",
+      "/shorts/": "shorts",
+      "/channel/": "channel",
+      "/c/": "channel",
+      "/user/": "profile",
+      "/@": "profile",
+      "/feed/": "feed",
+      "/live/": "live"
+    },
+    "vimeo": {
+      "/": "home",
+      "/channels/": "channel",
+      "/ondemand/": "premium",
+      "/video/": "video"
+    },
+    "dailymotion": {
+      "/video/": "video",
+      "/playlist/": "playlist",
+      "/channel/": "channel",
+      "/live/": "live"
+    },
+    "twitch": {
+      "/": "home",
+      "/videos/": "video",
+      "/clip/": "clip",
+      "/stream/": "live",
+      "/directory/": "browse",
+      "/collections/": "playlist"
+    },
+    "rumble": {
+      "/v/": "video",
+      "/c/": "channel",
+      "/user/": "profile",
+      "/embed/": "embed"
+    },
+    "bilibili": {
+      "/video/": "video",
+      "/bangumi/": "anime",
+      "/live/": "live",
+      "/playlist/": "playlist"
+    }
+  },
+  "news": {
+    "bbc": {
+      "/news/": "news",
+      "/world/": "world",
+      "/live/": "live",
+      "/video_and_audio/": "media"
+    },
+    "cnn": {
+      "/": "home",
+      "/videos/": "video",
+      "/politics/": "politics",
+      "/business/": "business",
+      "/world/": "world",
+      "/us/": "us"
+    },
+    "reuters": {
+      "/news/": "news",
+      "/markets/": "markets",
+      "/technology/": "tech",
+      "/business/": "business",
+      "/world/": "world"
+    },
+    "ndtv": {
+      "/india-news/": "india",
+      "/world-news/": "world",
+      "/video/": "video",
+      "/live/": "live"
+    }
+  },
+  "tech": {
+    "techcrunch": {
+      "/": "home",
+      "/tag/": "tag",
+      "/video/": "video",
+      "/news/": "news",
+      "/startups/": "startups"
+    },
+    "theverge": {
+      "/": "home",
+      "/tech/": "tech",
+      "/video/": "video",
+      "/reviews/": "reviews",
+      "/news/": "news"
+    },
+    "wired": {
+      "/story/": "story",
+      "/video/": "video",
+      "/review/": "reviews",
+      "/science/": "science"
+    },
+    "thenextweb": {
+      "/news/": "news",
+      "/apps/": "apps",
+      "/gear/": "hardware",
+      "/insights/": "insights"
+    }
+  },
+  "development": {
+    "github": {
+      "/": "home",
+      "/topics/": "topics",
+      "/collections/": "collection",
+      "/orgs/": "orgs",
+      "/users/": "users"
+    },
+    "gitlab": {
+      "/": "home",
+      "/users/": "users",
+      "/groups/": "groups",
+      "/explore/": "explore",
+      "/projects/": "projects"
+    },
+    "stack_overflow": {
+      "/questions/": "questions",
+      "/users/": "users",
+      "/tags/": "tags",
+      "/jobs/": "jobs"
+    },
+    "hashnode": {
+      "/": "home",
+      "/@username": "profile",
+      "/tag/": "tag",
+      "/blog/": "blog"
+    },
+    "devto": {
+      "/": "home",
+      "/@username": "profile",
+      "/tag/": "tag",
+      "/video/": "video",
+      "/pod/": "podcast"
+    }
+  },
+  "testing": {
+    "testim": {
+      "/blog/": "blog",
+      "/docs/": "docs",
+      "/use-cases/": "cases",
+      "/platform/": "platform",
+      "/integrations/": "integrations"
+    },
+    "cypress": {
+      "/docs/": "docs",
+      "/blog/": "blog",
+      "/examples/": "examples",
+      "/features/": "features"
+    },
+    "selenium": {
+      "/documentation/": "docs",
+      "/downloads/": "downloads",
+      "/projects/": "projects",
+      "/support/": "support"
+    },
+    "sofyai": {
+      "/mobile-automate/": "mobile",
+      "/test-cases/": "cases",
+      "/integrations/": "integrations",
+      "/docs/": "docs"
+    }
+  },
+  "manufacturing": {
+    "siemens": {
+      "/products/": "products",
+      "/solutions/": "solutions",
+      "/industry/": "industry",
+      "/company/": "company"
+    },
+    "ge": {
+      "/industries/": "industry",
+      "/products/": "products",
+      "/company/": "company",
+      "/insights/": "insights"
+    },
+    "honeywell": {
+      "/industries/": "industry",
+      "/products/": "products",
+      "/about-us/": "about",
+      "/resources/": "resources"
+    },
+    "abb": {
+      "/industries/": "industry",
+      "/products/": "products",
+      "/services/": "services",
+      "/company-news/": "news"
+    }
+  }
+}

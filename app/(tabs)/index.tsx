@@ -1,0 +1,537 @@
+import { icons } from '@/constants/icons';
+import { images } from '@/constants/images';
+import { Link as LinkType } from '@/interfaces/interfaces'; // Import the Link interface as LinkType
+import { useIsFocused } from '@react-navigation/native';
+import * as FileSystem from 'expo-file-system';
+import { LinearGradient } from 'expo-linear-gradient';
+import * as Linking from 'expo-linking';
+import { Link } from 'expo-router';
+import React, { useEffect, useState } from 'react';
+import { FlatList, Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+const StatCard = ({ theme, value, icon, label }: { theme: 'blue' | 'amber', value: string, icon: any, label: string }) => {
+    return (
+        <View style={[styles.statCard, theme === 'blue' ? styles.blueCard : styles.amberCard]}>
+            <View style={styles.statCardTop}>
+                <Text style={[styles.statValue, theme === 'blue' ? styles.blueText : styles.amberText]}>{value}</Text>
+                <Image source={icon} style={styles.statIcon} resizeMode="contain" />
+            </View>
+            <Text style={[styles.statLabel, theme === 'blue' ? styles.blueLabelText : styles.amberLabelText]}>{label}</Text>
+        </View>
+    );
+};
+
+const LinkCard = ({ item, isGridView }: { item: LinkType, isGridView: boolean }) => {
+    const handlePress = () => {
+        if (item.url) {
+            Linking.openURL(item.url);
+        }
+    };
+
+    // Prefer item.image, else nothing
+    const imageSource =
+        item.image && item.image.trim() !== ''
+            ? { uri: item.image }
+            : null;
+
+    return (
+        <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={handlePress}
+            style={[styles.linkCard, isGridView ? styles.gridCard : styles.listCard]}
+        >
+            {imageSource && (
+                <Image source={imageSource} style={styles.linkImage} resizeMode="cover" />
+            )}
+            <View style={styles.linkCardHeader}>
+                <View style={styles.linkInfo}>
+                    <Text style={styles.linkTitle} numberOfLines={1}>{item.title}</Text>
+                    <Text style={styles.linkDomain} numberOfLines={1}>{item.domain}</Text>
+                </View>
+            </View>
+            <Text style={styles.linkDescription} numberOfLines={isGridView ? 2 : 3}>{item.description}</Text>
+            <View style={styles.linkMeta}>
+                <View style={styles.categoryBadge}>
+                    <Text style={styles.categoryText} numberOfLines={1}>{item.category?.name || 'N/A'}</Text>
+                </View>
+                {item.creator && <Text style={styles.creatorText} numberOfLines={1}>{item.creator}</Text>}
+            </View>
+        </TouchableOpacity>
+    );
+};
+
+const EmptyState = () => (
+    <View style={styles.emptyState}>
+        <Image source={images.logo} style={styles.emptyLogo} resizeMode="contain" />
+        <Text style={styles.emptyTitle}>No links yet</Text>
+        <Text style={styles.emptySubtitle}>Add your first link to get started!</Text>
+        <Link href="/addlink" asChild>
+            <TouchableOpacity style={styles.emptyButton}>
+                <LinearGradient
+                    colors={['#6D28D9', '#4F46E5']}
+                    style={styles.gradientButton}
+                >
+                    <Text style={styles.buttonText}>Add Link</Text>
+                </LinearGradient>
+            </TouchableOpacity>
+        </Link>
+    </View>
+);
+
+const Index = () => {
+    const [isGridView, setIsGridView] = useState(true);
+    const [activeTab, setActiveTab] = useState('All Links');
+    const [links, setLinks] = useState<LinkType[]>([]);
+    const isFocused = useIsFocused();
+
+    const fetchLinks = async () => {
+        try {
+            const fileUri = FileSystem.documentDirectory + 'links.json';
+            const fileContent = await FileSystem.readAsStringAsync(fileUri);
+            const parsedLinks = JSON.parse(fileContent);
+            setLinks(parsedLinks.reverse());
+        } catch (e) {
+            setLinks([]);
+        }
+    };
+
+    useEffect(() => {
+        if (isFocused) {
+            fetchLinks();
+        }
+    }, [isFocused]);
+
+    
+
+    const getFilteredLinks = () => {
+        switch (activeTab) {
+            case 'Recent':
+                return links.slice(0, 2); // Show only recent links
+            default:
+                return links;
+        }
+    };
+
+    const filteredLinks = getFilteredLinks();
+
+    // const handleDebugApi = async () => {
+    //     console.log('=== Starting API Debug Test ===');
+    //     await debugMicrolinkApi('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+    //     console.log('=== Debug Test Complete ===');
+    // };
+
+    const renderHeader = () => (
+        <View style={styles.header}>
+            <View style={styles.headerTop}>
+                <View>
+                    <Text style={styles.title}>Your Linkverse ✨</Text>
+                    <Text style={styles.subtitle}>Manage your links effortlessly</Text>
+                </View>
+                
+                {/* <View style={styles.testButtonsContainer}>
+                    <TouchableOpacity
+                        style={styles.testShareButton}
+                        onPress={() => router.push('/share?text=https://www.youtube.com/watch?v=dQw4w9WgXcQ')}
+                    >
+                        <Text style={styles.testShareText}>🔗 Test Share</Text>
+                    </TouchableOpacity>
+                    
+                    <TouchableOpacity
+                        style={styles.debugButton}
+                        onPress={handleDebugApi}
+                    >
+                        <Text style={styles.debugButtonText}>🔍 Debug API</Text>
+                    </TouchableOpacity>
+                </View> */}
+            </View>
+
+            <View style={styles.statsContainer}>
+                <StatCard theme="blue" value={String(links.length)} icon={icons.link} label="Total Links" />
+                <StatCard theme="amber" value="0" icon={icons.star} label="Favorites" />
+            </View>
+
+            <View style={styles.tabsContainer}>
+                <View style={styles.tabsWrapper}>
+                    {['All Links', 'Favorites'].map(tab => (
+                        <TouchableOpacity
+                            key={tab}
+                            style={[styles.tab, activeTab === tab && styles.activeTab]}
+                            onPress={() => setActiveTab(tab)}
+                        >
+                            <Text style={[styles.tabText, activeTab === tab && styles.activeTabText]}>{tab}</Text>
+                        </TouchableOpacity>
+                    ))}
+                </View>
+                {/* <Text style={styles.linkCounter}>{filteredLinks.length} links</Text> */}
+            </View>
+
+            <View style={styles.viewToggle}>
+                <TouchableOpacity
+                    style={[styles.toggleButton, isGridView && styles.activeToggle]}
+                    onPress={() => setIsGridView(true)}
+                >
+                    <Text style={styles.toggleText}>⊞</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                    style={[styles.toggleButton, !isGridView && styles.activeToggle]}
+                    onPress={() => setIsGridView(false)}
+                >
+                    <Text style={styles.toggleText}>☰</Text>
+                </TouchableOpacity>
+            </View>
+        </View>
+    );
+
+    return (
+        <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+            <LinearGradient colors={['#F3F4F6', '#E5E7EB']} style={styles.gradient}>
+                <FlatList
+                    data={filteredLinks}
+                    renderItem={({ item }) => <LinkCard item={item} isGridView={isGridView} />}
+                    key={isGridView ? 'grid' : 'list'}
+                    keyExtractor={item => item.id}
+                    ListHeaderComponent={renderHeader}
+                    ListEmptyComponent={<EmptyState />}
+                    contentContainerStyle={styles.listContent}
+                    numColumns={isGridView ? 2 : 1}
+                    columnWrapperStyle={isGridView ? styles.row : null}
+                />
+            </LinearGradient>
+        </SafeAreaView>
+    );
+};
+
+const styles = StyleSheet.create({
+    container: {
+        flex: 1,
+        backgroundColor: '#F9FAFB',
+    },
+    gradient: {
+        flex: 1,
+    },
+    header: {
+        padding: 5,
+        paddingTop: 10,
+    },
+    headerTop: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: 24,
+    },
+    title: {
+        fontSize: 32,
+        fontWeight: 'bold',
+        color: '#1F2937',
+    },
+    subtitle: {
+        fontSize: 16,
+        color: '#6B7280',
+        marginTop: 4,
+    },
+    addButton: {
+        paddingVertical: 12,
+        paddingHorizontal: 20,
+        borderRadius: 25,
+    },
+    addButtonText: {
+        color: 'white',
+        fontWeight: 'bold',
+        fontSize: 16,
+    },
+    statsContainer: {
+        flexDirection: 'row',
+        justifyContent: 'center',
+        gap: 16,
+        marginBottom: 24,
+        paddingHorizontal: 8,
+    },
+    statCard: {
+        height: 112,
+        width: 160,
+        borderRadius: 16,
+        padding: 26,
+        justifyContent: 'space-between',
+    },
+    blueCard: {
+        backgroundColor: '#DBEAFE',
+    },
+    amberCard: {
+        backgroundColor: '#FEF3C7',
+    },
+    statCardTop: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+    },
+    statValue: {
+        fontSize: 24,
+        fontWeight: 'bold',
+    },
+    blueText: {
+        color: '#1E40AF',
+    },
+    amberText: {
+        color: '#92400E',
+    },
+    statIcon: {
+        width: 32,
+        height: 32,
+    },
+    statLabel: {
+        fontSize: 14,
+        fontWeight: '600',
+    },
+    blueLabelText: {
+        color: '#2563EB',
+    },
+    amberLabelText: {
+        color: '#D97706',
+    },
+    tabsContainer: {
+        marginBottom: 16,
+    },
+    tabsWrapper: {
+        flexDirection: 'row',
+        backgroundColor: '#E5E7EB',
+        borderRadius: 25,
+        padding: 4,
+        marginBottom: 8,
+    },
+    linkCounter: {
+        fontSize: 14,
+        color: '#6B7280',
+        textAlign: 'center',
+        marginTop: 4,
+    },
+    tab: {
+        flex: 1,
+        paddingVertical: 8,
+        alignItems: 'center',
+        borderRadius: 25,
+    },
+    activeTab: {
+        backgroundColor: 'white',
+    },
+    tabText: {
+        fontWeight: 'bold',
+        color: '#6B7280',
+    },
+    activeTabText: {
+        color: '#2563EB',
+    },
+    viewToggle: {
+        flexDirection: 'row',
+        justifyContent: 'flex-end',
+        marginBottom: 16,
+    },
+    toggleButton: {
+        padding: 10,
+        borderRadius: 50,
+        backgroundColor: '#E5E7EB',
+        marginLeft: 8,
+    },
+    activeToggle: {
+        backgroundColor: '#DBEAFE',
+    },
+    toggleIcon: {
+        width: 24,
+        height: 24,
+    },
+    toggleText: {
+        fontSize: 18,
+        fontWeight: 'bold',
+        color: '#4B5563',
+    },
+    listContent: {
+        paddingHorizontal: 16,
+        paddingBottom: 16,
+    },
+    row: {
+        justifyContent: 'space-between',
+    },
+    linkCard: {
+        backgroundColor: 'white',
+        borderRadius: 8,
+        padding: 5,
+        marginBottom: 16,
+        shadowColor: '#000',
+        shadowOffset: {
+            width: 0,
+            height: 2,
+        },
+        shadowOpacity: 0.1,
+        shadowRadius: 3.84,
+        elevation: 5,
+    },
+    gridCard: {
+        width: '48%',
+        flexDirection: 'column',
+        justifyContent: 'space-between',
+    },
+    listCard: {
+        width: '100%',
+        minHeight: 120,
+    },
+    linkImage: {
+        width: '100%',
+        height: 100,
+        borderRadius: 8,
+        marginBottom: 8,
+    },
+    linkCardHeader: {
+        marginLeft: 8,
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginBottom: 5,
+    },
+    favicon: {
+        width: 40,
+        height: 40,
+        borderRadius: 8,
+    },
+    faviconSmall: {
+        width: 32,
+        height: 32,
+        borderRadius: 6,
+    },
+    fallbackFavicon: {
+        backgroundColor: '#E5E7EB',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    fallbackFaviconText: {
+        fontSize: 14,
+        color: '#6B7280',
+    },
+    linkInfo: {
+        flex: 1,
+        flexShrink: 1,
+        marginRight: 8,
+    },
+    linkTitle: {
+        fontSize: 16,
+        fontWeight: 'bold',
+        color: '#1F2937',
+        flexShrink: 1,
+    },
+    linkDomain: {
+        fontSize: 14,
+        color: '#6B7280',
+        marginTop: 1,
+        flexShrink: 1,
+    },
+    linkDescription: {
+        marginLeft: 8,
+        fontSize: 12,
+        color: '#4B5563',
+        marginBottom: 8,
+        flex: 1,
+    },
+    linkMeta: {
+        marginLeft: 8,
+        flexDirection: 'column',
+        alignItems: 'flex-start',
+        marginBottom: 1,
+    },
+    categoryBadge: {
+        backgroundColor: '#E5E7EB',
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+        borderRadius: 12,
+        flexShrink: 1,
+        marginBottom: 4,
+    },
+    categoryText: {
+        fontSize: 12,
+        color: '#4B5563',
+    },
+    creatorText: {
+        fontSize: 12,
+        color: '#6B7280',
+        marginTop: 4,
+        marginBottom: 5
+    },
+    linkActions: {
+        flexDirection: 'row',
+        justifyContent: 'flex-start',
+        alignItems: 'center',
+    },
+    actionButton: {
+        padding: 8,
+        marginLeft: 4,
+    },
+    actionIcon: {
+        width: 20,
+        height: 20,
+    },
+    
+    moreText: {
+        fontWeight: 'bold',
+        fontSize: 16,
+        color: '#6B7280',
+    },
+    emptyState: {
+        flex: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
+        paddingVertical: 40,
+    },
+    emptyLogo: {
+        width: 128,
+        height: 128,
+    },
+    emptyTitle: {
+        fontSize: 20,
+        fontWeight: 'bold',
+        marginTop: 16,
+        color: '#1F2937',
+    },
+    emptySubtitle: {
+        fontSize: 16,
+        color: '#6B7280',
+        marginTop: 8,
+    },
+    emptyButton: {
+        marginTop: 24,
+    },
+    gradientButton: {
+        paddingVertical: 12,
+        paddingHorizontal: 24,
+        borderRadius: 25,
+    },
+    buttonText: {
+        color: 'white',
+        fontWeight: 'bold',
+    },
+    testButtonsContainer: {
+        flexDirection: 'column',
+        gap: 8,
+        alignItems: 'flex-end',
+    },
+    testShareButton: {
+        backgroundColor: '#10B981',
+        paddingVertical: 8,
+        paddingHorizontal: 16,
+        borderRadius: 20,
+    },
+    testShareText: {
+        color: 'white',
+        fontSize: 14,
+        fontWeight: '600',
+    },
+    debugButton: {
+        backgroundColor: '#F59E0B',
+        paddingVertical: 8,
+        paddingHorizontal: 16,
+        borderRadius: 20,
+    },
+    debugButtonText: {
+        color: 'white',
+        fontSize: 14,
+        fontWeight: '600',
+    },
+});
+
+export default Index;
