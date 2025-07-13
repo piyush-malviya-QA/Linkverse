@@ -180,11 +180,11 @@ const AddLink = () => {
 
     // Load platform paths on component mount
     useEffect(() => {
-        const loadPlatformPaths = async () => {
+        const loadPlatformPaths = () => {
             try {
-                const data = await import('../../platform_paths.json');
-                setPlatformPaths(data.default || data);
-                console.log('Loaded platformPaths:', data.default || data);
+                const data = require('../../../platform_paths.json');
+                setPlatformPaths(data);
+                console.log('Loaded platformPaths:', data);
             } catch (error) {
                 console.error('Failed to load platform paths:', error);
                 setPlatformPaths(null);
