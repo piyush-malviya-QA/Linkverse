@@ -29,6 +29,15 @@ const LinkCard = ({ item, isGridView }: { item: LinkType, isGridView: boolean })
         }
     };
 
+    const handleLongPress = () => {
+        // Navigate to link details page on long press
+        if (item.id) {
+            // Using expo-router navigation
+            const router = require('expo-router').router;
+            router.push(`/links/${item.id}`);
+        }
+    };
+
     // Prefer item.image, else nothing
     const imageSource =
         item.image && item.image.trim() !== ''
@@ -39,6 +48,7 @@ const LinkCard = ({ item, isGridView }: { item: LinkType, isGridView: boolean })
         <TouchableOpacity
             activeOpacity={0.85}
             onPress={handlePress}
+            onLongPress={handleLongPress}
             style={[styles.linkCard, isGridView ? styles.gridCard : styles.listCard]}
         >
             {imageSource && (

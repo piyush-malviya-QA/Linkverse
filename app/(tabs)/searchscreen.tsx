@@ -1,5 +1,3 @@
-
-
 import { useIsFocused } from '@react-navigation/native';
 import * as FileSystem from 'expo-file-system';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -119,70 +117,18 @@ const SearchScreen = () => {
         setYearFilter('All');
     };
 
-    const areFiltersActive = () => {
+    const areFiltersActive = useCallback(() => {
         return searchQuery !== '' || activeCategory !== 'All' || creatorFilter !== 'All' || domainFilter !== 'All' || yearFilter !== 'All';
-    };
+    }, [searchQuery, activeCategory, creatorFilter, domainFilter, yearFilter]);
 
-    const renderHeader = () => (
-        <View style={styles.header}>
-            <Text style={styles.title}>Search Links</Text>
-            <View style={styles.searchBar}>
-                <Image source={icons.search} style={styles.searchIcon} />
-                <TextInput
-                    placeholder="Search by title or description..."
-                    style={styles.searchInput}
-                    value={searchQuery}
-                    onChangeText={setSearchQuery}
-                />
-            </View>
-
-            <View style={styles.combinedFiltersSection}>
-    <Text style={styles.sectionTitle}>Filters</Text>
-
-    <View style={styles.filtersGrid}>
-        <View style={styles.filterRow}>
-            <TouchableOpacity style={styles.filterInput} onPress={() => setCreatorModalVisible(true)}>
-                <Text style={styles.filterText}>{creatorFilter === 'All' ? 'Creator/Author' : creatorFilter}</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity style={styles.filterInput} onPress={() => setDomainModalVisible(true)}>
-                <Text style={styles.filterText}>{domainFilter === 'All' ? 'Domain/Platform' : domainFilter}</Text>
-            </TouchableOpacity>
-        </View>
-
-        <View style={styles.filterRow}>
-            <TouchableOpacity style={styles.filterInput} onPress={() => setYearModalVisible(true)}>
-            <Text style={styles.filterText}>{yearFilter === 'All' ? 'Select Year' : yearFilter}</Text>
-            </TouchableOpacity>
-
-
-            <TouchableOpacity style={styles.filterInput} onPress={() => setCategoryModalVisible(true)}>
-                <Text style={styles.filterText}>{activeCategory === 'All' ? 'Select Category' : activeCategory}</Text>
-            </TouchableOpacity>
-        </View>
-    </View>
-</View>
-
-
-
-            {areFiltersActive() && (
-                <TouchableOpacity onPress={clearAllFilters} style={styles.clearButton}>
-                    <Text style={styles.clearButtonText}>Clear All Filters</Text>
-                </TouchableOpacity>
-            )}
-
-            <Text style={styles.resultsCount}>
-                {filteredLinks.length} {filteredLinks.length === 1 ? 'link' : 'links'} found
-            </Text>
-        </View>
-    );
 
     const renderFilterModal = (visible: boolean, setVisible: (visible: boolean) => void, data: string[], onSelect: (value: string) => void, title: string) => (
         <Modal
-            animationType="fade"
+            animationType="none" // Disable animations for instant display
             transparent={true}
             visible={visible}
             onRequestClose={() => setVisible(false)}
+            hardwareAccelerated={true} // Use hardware acceleration for better performance
         >
             <View style={styles.modalContainer}>
                 <View style={styles.modalContent}>
@@ -197,12 +143,20 @@ const SearchScreen = () => {
                                     onSelect(item);
                                     setVisible(false);
                                 }}
+                                activeOpacity={0.6}
                             >
                                 <Text style={styles.modalItemText}>{item}</Text>
                             </TouchableOpacity>
                         )}
+                        initialNumToRender={data.length} // Pre-render all items
+                        removeClippedSubviews={false} // Ensure all items are rendered
+                        showsVerticalScrollIndicator={false}
                     />
-                    <TouchableOpacity style={styles.modalCloseButton} onPress={() => setVisible(false)}>
+                    <TouchableOpacity 
+                        style={styles.modalCloseButton} 
+                        onPress={() => setVisible(false)}
+                        activeOpacity={0.7}
+                    >
                         <Text style={styles.modalCloseButtonText}>Close</Text>
                     </TouchableOpacity>
                 </View>
@@ -230,18 +184,18 @@ const SearchScreen = () => {
             <Text style={styles.sectionTitle}>Filters</Text>
             <View style={styles.filtersGrid}>
                 <View style={styles.filterRow}>
-                    <TouchableOpacity style={styles.filterInput} onPress={() => setCreatorModalVisible(true)}>
+                    <TouchableOpacity style={styles.filterInput} onPress={() => setCreatorModalVisible(true)} activeOpacity={1}>
                         <Text style={styles.filterText}>{creatorFilter === 'All' ? 'Creator/Author' : creatorFilter}</Text>
                     </TouchableOpacity>
-                    <TouchableOpacity style={styles.filterInput} onPress={() => setDomainModalVisible(true)}>
+                    <TouchableOpacity style={styles.filterInput} onPress={() => setDomainModalVisible(true)} activeOpacity={1}>
                         <Text style={styles.filterText}>{domainFilter === 'All' ? 'Domain/Platform' : domainFilter}</Text>
                     </TouchableOpacity>
                 </View>
                 <View style={styles.filterRow}>
-                    <TouchableOpacity style={styles.filterInput} onPress={() => setYearModalVisible(true)}>
+                    <TouchableOpacity style={styles.filterInput} onPress={() => setYearModalVisible(true)} activeOpacity={1}>
                         <Text style={styles.filterText}>{yearFilter === 'All' ? 'Select Year' : yearFilter}</Text>
                     </TouchableOpacity>
-                    <TouchableOpacity style={styles.filterInput} onPress={() => setCategoryModalVisible(true)}>
+                    <TouchableOpacity style={styles.filterInput} onPress={() => setCategoryModalVisible(true)} activeOpacity={1}>
                         <Text style={styles.filterText}>{activeCategory === 'All' ? 'Select Category' : activeCategory}</Text>
                     </TouchableOpacity>
                 </View>
@@ -263,11 +217,9 @@ const SearchScreen = () => {
     domainFilter,
     yearFilter,
     activeCategory,
-    isCategoryModalVisible,
-    isCreatorModalVisible,
-    isDomainModalVisible,
-    isYearModalVisible,
     filteredLinks.length,
+    areFiltersActive,
+    searchQuery,
 ]);
 
 
@@ -427,14 +379,16 @@ const styles = StyleSheet.create({
         flex: 1,
         justifyContent: 'center',
         alignItems: 'center',
-        backgroundColor: 'rgba(0,0,0,0.5)',
+        backgroundColor: 'rgba(0,0,0,0.2)',
     },
     modalContent: {
         width: '80%',
         backgroundColor: 'white',
-        borderRadius: 10,
+        borderRadius: 16,
         padding: 20,
         maxHeight: '60%',
+        elevation: 5,
+        // Use only elevation on Android and skip shadow props for iOS for better performance
     },
     modalTitle: {
         fontSize: 20,
@@ -443,13 +397,16 @@ const styles = StyleSheet.create({
         textAlign: 'center',
     },
     modalItem: {
-        padding: 15,
+        height: 52,
+        paddingVertical: 15,
         borderBottomWidth: 1,
         borderBottomColor: '#eee',
+        backgroundColor: 'white',
     },
     modalItemText: {
         fontSize: 16,
         textAlign: 'center',
+        fontWeight: '500',
     },
     modalCloseButton: {
         marginTop: 20,
