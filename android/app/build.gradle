@@ -93,7 +93,13 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
-        versionName "1.0.0"
+        versionName "1.1.0"
+        
+        // Auth0 configuration
+        manifestPlaceholders = [
+            auth0Domain: "dev-3cs250s0g7fep7hw.us.auth0.com",
+            auth0Scheme: "com.save.linkverse"
+        ]
     }
     signingConfigs {
         debug {

@@ -182,7 +182,7 @@ const AddLink = () => {
     useEffect(() => {
         const loadPlatformPaths = () => {
             try {
-                const data = require('../../../platform_paths.json');
+                const data = require('../../platform_paths.json');
                 setPlatformPaths(data);
                 console.log('Loaded platformPaths:', data);
             } catch (error) {

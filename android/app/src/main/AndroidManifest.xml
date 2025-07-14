@@ -24,7 +24,14 @@
         <action android:name="android.intent.action.VIEW"/>
         <category android:name="android.intent.category.DEFAULT"/>
         <category android:name="android.intent.category.BROWSABLE"/>
-        <data android:scheme="linkverse"/>
+        <data android:scheme="com.save.linkverse"/>
+        <data android:scheme="exp+linkverse"/>
+      </intent-filter>
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW"/>
+        <category android:name="android.intent.category.DEFAULT"/>
+        <category android:name="android.intent.category.BROWSABLE"/>
+        <data android:host="${auth0Domain}" android:scheme="${auth0Scheme}"/>
       </intent-filter>
     </activity>
   </application>

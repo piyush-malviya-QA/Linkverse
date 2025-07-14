@@ -1,4 +1,3 @@
-
 import { useIsFocused } from '@react-navigation/native';
 import * as FileSystem from 'expo-file-system';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -21,6 +20,12 @@ const Profile = () => {
     const [emailNotifications, setEmailNotifications] = useState(false);
     const [links, setLinks] = useState<Link[]>([]);
     const isFocused = useIsFocused();
+    
+    // Mock user data since auth is disabled
+    const user = {
+        name: "Demo User",
+        email: "demo@linkverse.com"
+    };
 
     const fetchLinks = async () => {
         try {
@@ -36,6 +41,10 @@ const Profile = () => {
             console.error("Failed to fetch links:", e);
             setLinks([]);
         }
+    };
+
+    const handleLogout = async () => {
+        Alert.alert('Demo Mode', 'Logout functionality is disabled in demo mode.');
     };
 
     useEffect(() => {
@@ -60,7 +69,10 @@ const Profile = () => {
     const topCategories = getTopCategories();
 
     const exportData = async (format: 'json' | 'csv') => {
-        const content = format === 'json' ? JSON.stringify(links, null, 2) : 'URL,Title,Description\n' + links.map(l => `"${l.url}","${l.title}","${l.description}"`).join('\n');
+        const content = format === 'json'
+            ? JSON.stringify(links, null, 2)
+            : 'URL,Title,Description\n' + links.map(l => `"${l.url}","${l.title}","${l.description}"`).join('\n');
+
         const fileUri = FileSystem.documentDirectory + `links.${format}`;
         await FileSystem.writeAsStringAsync(fileUri, content);
         Alert.alert('Export Successful', `Your data has been exported to ${fileUri}`);
@@ -158,29 +170,29 @@ const Profile = () => {
                 <ScrollView>
                     <View style={styles.header}>
                         <Text style={styles.title}>Profile</Text>
-                        <TouchableOpacity>
+                        <TouchableOpacity onPress={handleLogout}>
                             <Text style={styles.logoutText}>Logout</Text>
                         </TouchableOpacity>
                     </View>
 
                     <View style={styles.profileSection}>
                         <View style={styles.avatar}>
-                            <Text style={styles.avatarText}>U</Text>
+                            <Text style={styles.avatarText}>{(user?.name?.[0] || user?.email?.[0] || "U").toUpperCase()}</Text>
                         </View>
-                        <Text style={styles.username}>User</Text>
-                        <Text style={styles.email}>user@example.com</Text>
+                        <Text style={styles.username}>{user?.name || "User"}</Text>
+                        <Text style={styles.email}>{user?.email || "user@example.com"}</Text>
                     </View>
 
                     <View style={styles.statsContainer}>
                         <StatCard value={links.length} label="Total Links" />
-                        <StatCard value={topCategories.length} label="Categories" />
+                        <StatCard value={getTopCategories().length} label="Categories" />
                         <StatCard value="0" label="Favorites" />
                     </View>
 
                     <View style={styles.card}>
                         <Text style={styles.cardTitle}>Top Categories</Text>
                         <View style={styles.categoriesContainer}>
-                            {topCategories.map((category, index) => (
+                            {getTopCategories().map((category, index) => (
                                 <View key={index} style={styles.categoryBadge}>
                                     <Text style={styles.categoryText}>{category}</Text>
                                 </View>
