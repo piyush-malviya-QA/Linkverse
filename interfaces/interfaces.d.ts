@@ -89,5 +89,6 @@ export interface Link {
   image?: string;
   favicon?: string;
   domain?: string;
-  
+  createdAt?: string;
+  isFavorite?: boolean;
 }

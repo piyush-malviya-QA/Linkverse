@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity, Image, StyleSheet, ScrollView, Alert } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
+import * as Clipboard from 'expo-clipboard';
 import * as FileSystem from 'expo-file-system';
+import { LinearGradient } from 'expo-linear-gradient';
 import * as Linking from 'expo-linking';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import React, { useEffect, useState } from 'react';
+import { Alert, Image, ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Link as LinkType } from '../../interfaces/interfaces';
 
 const LinkDetails = () => {
@@ -40,6 +41,76 @@ const LinkDetails = () => {
 
     const handleGoBack = () => {
         router.back();
+    };
+
+    const handleCopy = async () => {
+        if (link?.url) {
+            await Clipboard.setStringAsync(link.url);
+            Alert.alert('Copied!', 'Link copied to clipboard');
+        }
+    };
+
+    const handleShare = async () => {
+        if (link) {
+            try {
+                await Share.share({
+                    message: `${link.title}\n${link.url}`,
+                    title: link.title,
+                });
+            } catch (error) {
+                console.error('Error sharing:', error);
+            }
+        }
+    };
+
+    const handleDelete = async () => {
+        Alert.alert(
+            'Delete Link',
+            'Are you sure you want to delete this link?',
+            [
+                { text: 'Cancel', style: 'cancel' },
+                { 
+                    text: 'Delete', 
+                    style: 'destructive',
+                    onPress: async () => {
+                        try {
+                            const fileUri = FileSystem.documentDirectory + 'links.json';
+                            const fileContent = await FileSystem.readAsStringAsync(fileUri);
+                            const links: LinkType[] = JSON.parse(fileContent);
+                            const updatedLinks = links.filter(l => l.id !== id);
+                            await FileSystem.writeAsStringAsync(fileUri, JSON.stringify(updatedLinks));
+                            Alert.alert('Deleted!', 'Link has been deleted', [
+                                { text: 'OK', onPress: () => router.back() }
+                            ]);
+                        } catch (error) {
+                            console.error('Error deleting link:', error);
+                            Alert.alert('Error', 'Failed to delete link');
+                        }
+                    }
+                }
+            ]
+        );
+    };
+
+    const handleToggleFavorite = async () => {
+        if (link) {
+            try {
+                const fileUri = FileSystem.documentDirectory + 'links.json';
+                const fileContent = await FileSystem.readAsStringAsync(fileUri);
+                const links: LinkType[] = JSON.parse(fileContent);
+                const updatedLinks = links.map(l => 
+                    l.id === link.id 
+                        ? { ...l, isFavorite: !l.isFavorite }
+                        : l
+                );
+                await FileSystem.writeAsStringAsync(fileUri, JSON.stringify(updatedLinks));
+                setLink({ ...link, isFavorite: !link.isFavorite });
+                Alert.alert('Updated!', `Link ${link.isFavorite ? 'removed from' : 'added to'} favorites`);
+            } catch (error) {
+                console.error('Error toggling favorite:', error);
+                Alert.alert('Error', 'Failed to update favorite status');
+            }
+        }
     };
 
     if (loading) {
@@ -86,6 +157,12 @@ const LinkDetails = () => {
                         <Text style={styles.linkTitle}>{link.title}</Text>
                         <Text style={styles.linkDomain}>{link.domain}</Text>
                         
+                        {/* Complete URL */}
+                        <View style={styles.urlContainer}>
+                            <Text style={styles.urlLabel}>URL:</Text>
+                            <Text style={styles.urlText} numberOfLines={3}>{link.url}</Text>
+                        </View>
+                        
                         {link.description && (
                             <Text style={styles.linkDescription}>{link.description}</Text>
                         )}
@@ -103,7 +180,27 @@ const LinkDetails = () => {
                             )}
                         </View>
 
-                        {/* Action Button */}
+                        {/* Action Buttons */}
+                        <View style={styles.actionsContainer}>
+                            <TouchableOpacity onPress={handleCopy} style={styles.actionButton}>
+                                <Text style={styles.actionIcon}>📋</Text>
+                                <Text style={styles.actionText}>Copy</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity onPress={handleShare} style={styles.actionButton}>
+                                <Text style={styles.actionIcon}>📤</Text>
+                                <Text style={styles.actionText}>Share</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity onPress={handleToggleFavorite} style={styles.actionButton}>
+                                <Text style={styles.actionIcon}>{link.isFavorite ? '⭐' : '☆'}</Text>
+                                <Text style={styles.actionText}>{link.isFavorite ? 'Unfavorite' : 'Favorite'}</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity onPress={handleDelete} style={styles.actionButton}>
+                                <Text style={styles.actionIcon}>🗑️</Text>
+                                <Text style={styles.actionText}>Delete</Text>
+                            </TouchableOpacity>
+                        </View>
+
+                        {/* Open Link Button */}
                         <TouchableOpacity onPress={handleOpenLink} style={styles.openButton}>
                             <LinearGradient
                                 colors={['#6D28D9', '#4F46E5']}
@@ -169,11 +266,15 @@ const styles = StyleSheet.create({
         shadowOpacity: 0.1,
         shadowRadius: 4,
         elevation: 3,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     backButtonText: {
         fontSize: 16,
         color: '#4F46E5',
         fontWeight: '600',
+        textAlign: 'center',
+        lineHeight: 16,
     },
     linkImage: {
         width: '100%',
@@ -194,6 +295,27 @@ const styles = StyleSheet.create({
         fontSize: 16,
         color: '#6B7280',
         marginBottom: 16,
+    },
+    urlContainer: {
+        backgroundColor: '#F3F4F6',
+        padding: 12,
+        borderRadius: 8,
+        marginBottom: 16,
+        borderWidth: 1,
+        borderColor: '#E5E7EB',
+    },
+    urlLabel: {
+        fontSize: 12,
+        color: '#6B7280',
+        fontWeight: '600',
+        marginBottom: 4,
+        textTransform: 'uppercase',
+    },
+    urlText: {
+        fontSize: 14,
+        color: '#374151',
+        lineHeight: 20,
+        fontFamily: 'monospace',
     },
     linkDescription: {
         fontSize: 16,
@@ -221,6 +343,39 @@ const styles = StyleSheet.create({
         fontSize: 14,
         color: '#6B7280',
         fontStyle: 'italic',
+    },
+    actionsContainer: {
+        flexDirection: 'row',
+        justifyContent: 'space-around',
+        backgroundColor: '#F9FAFB',
+        borderRadius: 12,
+        padding: 16,
+        marginBottom: 24,
+        borderWidth: 1,
+        borderColor: '#E5E7EB',
+    },
+    actionButton: {
+        alignItems: 'center',
+        paddingVertical: 8,
+        paddingHorizontal: 12,
+        borderRadius: 8,
+        backgroundColor: 'white',
+        minWidth: 70,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.1,
+        shadowRadius: 2,
+        elevation: 1,
+    },
+    actionIcon: {
+        fontSize: 20,
+        marginBottom: 4,
+    },
+    actionText: {
+        fontSize: 12,
+        color: '#4B5563',
+        fontWeight: '500',
+        textAlign: 'center',
     },
     openButton: {
         marginTop: 16,

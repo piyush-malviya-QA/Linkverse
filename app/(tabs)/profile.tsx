@@ -6,6 +6,8 @@ import { Alert, Image, ScrollView, StyleSheet, Switch, Text, TextInput, Touchabl
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { icons } from '../../constants/icons';
 import { Link } from '../../interfaces/interfaces';
+import { getAppInfo } from '../../utils/idGenerator';
+import { useAuth } from '../auth/AuthContext';
 
 const StatCard = ({ value, label }: { value: string | number, label: string }) => (
     <View style={styles.statCard}>
@@ -14,18 +16,14 @@ const StatCard = ({ value, label }: { value: string | number, label: string }) =
     </View>
 );
 
-const Profile = () => {
+const ProfileContent = () => {
     const [activeTab, setActiveTab] = useState('profile');
     const [autoAnalyze, setAutoAnalyze] = useState(false);
     const [emailNotifications, setEmailNotifications] = useState(false);
     const [links, setLinks] = useState<Link[]>([]);
+    const [appInfo, setAppInfo] = useState<{appId: string, timestamp: string} | null>(null);
     const isFocused = useIsFocused();
-    
-    // Mock user data since auth is disabled
-    const user = {
-        name: "Demo User",
-        email: "demo@linkverse.com"
-    };
+    const { user, logout } = useAuth();
 
     const fetchLinks = async () => {
         try {
@@ -44,12 +42,32 @@ const Profile = () => {
     };
 
     const handleLogout = async () => {
-        Alert.alert('Demo Mode', 'Logout functionality is disabled in demo mode.');
+        Alert.alert(
+            'Logout',
+            'Are you sure you want to logout?',
+            [
+                { text: 'Cancel', style: 'cancel' },
+                { 
+                    text: 'Logout', 
+                    style: 'destructive',
+                    onPress: async () => {
+                        try {
+                            await logout();
+                        } catch (error) {
+                            console.error('Logout error:', error);
+                            Alert.alert('Error', 'Failed to logout. Please try again.');
+                        }
+                    }
+                }
+            ]
+        );
     };
 
     useEffect(() => {
         if (isFocused) {
             fetchLinks();
+            // Get app info for debugging
+            getAppInfo().then(setAppInfo);
         }
     }, [isFocused]);
 
@@ -65,8 +83,6 @@ const Profile = () => {
             .slice(0, 5)
             .map(([name]) => name);
     };
-
-    const topCategories = getTopCategories();
 
     const exportData = async (format: 'json' | 'csv') => {
         const content = format === 'json'
@@ -90,7 +106,8 @@ const Profile = () => {
                             await FileSystem.deleteAsync(FileSystem.documentDirectory + 'links.json');
                             setLinks([]);
                             Alert.alert('Success', 'All your data has been deleted.');
-                        } catch (e) {
+                        } catch (error) {
+                            console.error('Error deleting data:', error);
                             Alert.alert('Error', 'Could not delete data.');
                         }
                     }
@@ -105,7 +122,18 @@ const Profile = () => {
                 return (
                     <View style={styles.contentCard}>
                         <Text style={styles.contentTitle}>Profile Information</Text>
-                        <TextInput placeholder="Full Name" style={styles.input} />
+                        <TextInput 
+                            placeholder="Full Name" 
+                            style={styles.input} 
+                            value={user?.name || ''} 
+                            editable={false}
+                        />
+                        <TextInput 
+                            placeholder="Email" 
+                            style={styles.input} 
+                            value={user?.email || ''} 
+                            editable={false}
+                        />
                         <TextInput placeholder="Website" style={styles.input} />
                         <TextInput placeholder="Location" style={styles.input} />
                         <TextInput placeholder="Bio" multiline style={[styles.input, { height: 100 }]} />
@@ -143,6 +171,16 @@ const Profile = () => {
                 return (
                     <>
                         <View style={styles.contentCard}>
+                            <Text style={styles.contentTitle}>App Information</Text>
+                            {appInfo && (
+                                <>
+                                    <Text style={styles.input}>App ID: {appInfo.appId}</Text>
+                                    <Text style={styles.input}>User: {user?.email || 'Guest'}</Text>
+                                    <Text style={styles.input}>Session: {appInfo.timestamp}</Text>
+                                </>
+                            )}
+                        </View>
+                        <View style={styles.contentCard}>
                             <Text style={styles.contentTitle}>Export Your Data</Text>
                             <TouchableOpacity onPress={() => exportData('json')} style={[styles.button, { backgroundColor: '#10B981' }]}>
                                 <Text style={styles.buttonText}>Export as JSON</Text>
@@ -174,7 +212,6 @@ const Profile = () => {
                             <Text style={styles.logoutText}>Logout</Text>
                         </TouchableOpacity>
                     </View>
-
                     <View style={styles.profileSection}>
                         <View style={styles.avatar}>
                             <Text style={styles.avatarText}>{(user?.name?.[0] || user?.email?.[0] || "U").toUpperCase()}</Text>
@@ -256,5 +293,9 @@ const styles = StyleSheet.create({
     settingText: { fontSize: 16, color: '#374151' },
     arrowIcon: { width: 16, height: 16, opacity: 0.5 },
 });
+
+const Profile = () => {
+    return <ProfileContent />;
+};
 
 export default Profile;
