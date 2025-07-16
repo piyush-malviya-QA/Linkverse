@@ -9,7 +9,17 @@
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.save.linkverse",
+      "infoPlist": {
+        "CFBundleURLTypes": [
+          {
+            "CFBundleURLName": "com.save.linkverse",
+            "CFBundleURLSchemes": ["linkverse"]
+          }
+        ],
+        "NSExtensionJavaScriptPreprocessingFile": "ShareExtension.js"
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -17,7 +27,17 @@
         "backgroundColor": "#ffffff"
       },
       "edgeToEdgeEnabled": true,
-      "package": "com.save.linkverse"
+      "package": "com.save.linkverse",
+      "intentFilters": [
+        {
+          "action": "android.intent.action.SEND",
+          "data": [
+            {
+              "mimeType": "text/plain"
+            }
+          ]
+        }
+      ]
     },
     "web": {
       "bundler": "metro",
@@ -33,6 +53,12 @@
           "imageWidth": 200,
           "resizeMode": "contain",
           "backgroundColor": "#ffffff"
+        }
+      ],
+      [
+        "react-native-auth0",
+        {
+          "domain": "dev-3cs250s0g7fep7hw.us.auth0.com"
         }
       ]
     ],

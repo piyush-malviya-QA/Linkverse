@@ -1,667 +1,260 @@
-import { useFocusEffect } from '@react-navigation/native';
 import * as FileSystem from 'expo-file-system';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
-import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Image, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import React, { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { getHeadersWithUserAgent } from '../../utils/userAgentManager';
-
-// Fixed interface - remove duplicate
-interface PlatformPaths {
-    [categoryKey: string]: {
-        [platformKey: string]: {
-            [pathKey: string]: string;
-        };
-    };
-}
-
-// Other interfaces remain the same
-type PreviewData = {
-    favicon: string;
-    domain: string;
-    title: string;
-    description: string;
-    category?: Category | null;
-    creator?: string;
-    tags?: string[];
-    image?: {
-        url: string;
-    }
-} | null;
-
-interface MicrolinkData {
-    title?: string;
-    description?: string;
-    publisher?: string;
-    author?: string;
-    url?: string;
-    logo?: { url: string };
-    image?: { url: string };
-    domain?: string;
-}
-
-interface Category {
-    id: string;
-    name: string;
-    icon: string;
-}
-
-const categories = [
-    { id: '1', name: 'Social Media', icon: '📱' },
-    { id: '2', name: 'Video Media', icon: '🎬' },
-    { id: '3', name: 'News', icon: '📰' },
-    { id: '4', name: 'Tech', icon: '💻' },
-    { id: '5', name: 'Development', icon: '👨‍💻' },
-    { id: '6', name: 'Testing', icon: '🧪' },
-    { id: '7', name: 'Manufacturing', icon: '🏭' },
-    { id: '8', name: 'Other', icon: '📌' },
-];
-
-const collections = [
-    { id: '1', name: 'Work Projects' },
-    { id: '2', name: 'Personal Learning' },
-    { id: '3', name: 'Inspiration' },
-    { id: '4', name: 'Resources' },
-];
-
-const determineCategory = (data: MicrolinkData, categories: Category[], platformPaths: PlatformPaths | null): Category | null => {
-    const lowerUrl = data.url?.toLowerCase() || '';
-    let parsedUrl: URL | undefined;
-    try {
-        parsedUrl = new URL(lowerUrl);
-    } catch (e) {
-        parsedUrl = undefined;
-    }
-    const hostname = parsedUrl?.hostname || '';
-    const pathname = parsedUrl?.pathname || '';
-
-    // --- Step 1: Structured Path Matching (Highest Priority) ---
-    if (parsedUrl && platformPaths) {
-        for (const categoryKey in platformPaths) {
-            const platforms = platformPaths[categoryKey];
-            if (platforms) {
-                for (const platformKey in platforms) {
-                    if (hostname.includes(platformKey.toLowerCase())) {
-                        const paths = platforms[platformKey];
-                        if (paths) {
-                            for (const pathKey in paths) {
-                                if (pathname.startsWith(pathKey.toLowerCase())) {
-                                    const categoryName = categoryKey.replace(/_/g, ' ').split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
-                                    console.log(`Category determined from platform_paths: ${categoryName}`);
-                                    return categories.find(cat => cat.name === categoryName) || null;
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // --- Step 2: Metadata Analysis (Medium Priority) ---
-    // @ts-ignore - The 'type' property may exist on the data object even if not in the interface
-    const metadataType = data.type?.toLowerCase();
-    if (metadataType) {
-        if (metadataType.includes('video')) {
-            console.log(`Category determined from metadata type: Video Media`);
-            return categories.find(cat => cat.name === 'Video Media') || null;
-        }
-        if (metadataType.includes('article')) {
-            console.log(`Category determined from metadata type: News`);
-            return categories.find(cat => cat.name === 'News') || null;
-        }
-    }
-
-    // --- Step 3: Prioritized Keyword Matching (Lowest Priority) ---
-    const lowerTitle = data.title?.toLowerCase() || '';
-    const lowerDescription = data.description?.toLowerCase() || '';
-    const lowerDomain = data.domain?.toLowerCase() || '';
-    const lowerPublisher = data.publisher?.toLowerCase() || '';
-
-    const keywordMap: { [key: string]: string[] } = {
-        'Video Media': ['youtube', 'vimeo', 'dailymotion', 'twitch', 'rumble', 'bilibili'],
-        'Development': ['code', 'develop', 'programming', 'tutorial', 'github', 'stack', 'gitlab', 'hashnode', 'devto', 'stackoverflow', 'dev.to'],
-        'Tech': ['tech', 'technology', 'software', 'hardware', 'techcrunch', 'theverge', 'wired', 'thenextweb'],
-        'News': ['news', 'article', 'breaking', 'bbc', 'cnn', 'reuters', 'ndtv', 'press'],
-        'Social Media': ['facebook', 'instagram', 'twitter', 'linkedin', 'reddit', 'snapchat', 'threads', 'tiktok', 'pinterest', 'quora', 'tumblr', 'mastodon'],
-        'Testing': ['test', 'testing', 'qa', 'automation', 'testim', 'cypress', 'selenium', 'sofyai', 'cypress.io', 'selenium.dev', 'sofy.ai'],
-        'Manufacturing': ['manufacture', 'industrial', 'factory', 'siemens', 'ge', 'honeywell', 'abb', 'siemens.com', 'ge.com', 'honeywell.com', 'abb.com'],
-    };
-
-    const categoryPriority = ['Video Media', 'Development', 'Tech', 'News', 'Social Media', 'Testing', 'Manufacturing'];
-
-    for (const categoryName of categoryPriority) {
-        const keywords = keywordMap[categoryName];
-        const textToSearch = [lowerTitle, lowerDescription, lowerDomain, lowerPublisher].join(' ');
-        if (keywords.some(keyword => textToSearch.includes(keyword))) {
-            console.log(`Category determined from prioritized keywords: ${categoryName}`);
-            return categories.find(cat => cat.name === categoryName) || null;
-        }
-    }
-
-    // --- Fallback ---
-    console.log('Category determined: Other (fallback)');
-    return categories.find(cat => cat.name === 'Other') || null;
-};
-
-const getCleanDomain = (hostname: string) => {
-    if (!hostname) return '';
-    // Remove 'www.' and split by '.'
-    const parts = hostname.replace(/^www\./, '').split('.');
-    // Return the most significant part (e.g., 'youtube' from 'youtube.com')
-    return parts[0];
-};
+import { Link } from '../../interfaces/interfaces';
+import { generateLinkId } from '../../utils/idGenerator';
+import { useAuth } from '../auth/AuthContext';
 
 const AddLink = () => {
-    // Add state for platform paths
-    const [platformPaths, setPlatformPaths] = useState<PlatformPaths | null>(null);
-    
-    // ... existing state variables
     const [url, setUrl] = useState('');
-    const [title, setTitle] = useState('');
-    const [description, setDescription] = useState('');
-    const [creator, setCreator] = useState('');
-    const [selectedCategory, setSelectedCategory] = useState<typeof categories[0] | null>(null);
-    const [selectedCollection, setSelectedCollection] = useState<typeof collections[0] | null>(null);
-    const [tags, setTags] = useState<string[]>([]);
-    const [tagInput, setTagInput] = useState('');
-    const [personalNotes, setPersonalNotes] = useState('');
-    const [loadingPreview, setLoadingPreview] = useState(false);
-    const [previewData, setPreviewData] = useState<PreviewData>(null);
-    const [showCategoryModal, setShowCategoryModal] = useState(false);
-    const [showCollectionModal, setShowCollectionModal] = useState(false);
-    const [isSaving, setIsSaving] = useState(false);
-    const [showAccessDenied, setShowAccessDenied] = useState(false);
-    const accessDeniedTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const [isAnalyzing, setIsAnalyzing] = useState(false);
+    const [autoSaveStatus, setAutoSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+    const [linkData, setLinkData] = useState<Partial<Link> | null>(null);
+    const { sharedUrl } = useLocalSearchParams();
+    const { user } = useAuth();
 
-    // You can change this value to alter the dialog duration (in milliseconds)
-    const ACCESS_DENIED_DIALOG_DURATION = 10000; // 10 seconds
-
-    // Load platform paths on component mount
-    useEffect(() => {
-        const loadPlatformPaths = () => {
-            try {
-                const data = require('../../platform_paths.json');
-                setPlatformPaths(data);
-                console.log('Loaded platformPaths:', data);
-            } catch (error) {
-                console.error('Failed to load platform paths:', error);
-                setPlatformPaths(null);
-            }
-        };
-        loadPlatformPaths();
-    }, []);
-
-    // Reset all fields when the page is focused
-    useFocusEffect(
-        React.useCallback(() => {
-            setUrl('');
-            setTitle('');
-            setDescription('');
-            setCreator('');
-            setSelectedCategory(null);
-            setSelectedCollection(null);
-            setTags([]);
-            setTagInput('');
-            setPersonalNotes('');
-            setPreviewData(null);
-        }, [])
-    );
-
-    const handleLinkPreview = async (text: string) => {
-        // 1. Try LinkPreview first
+    const analyzeLink = useCallback(async (linkUrl: string): Promise<Partial<Link> | null> => {
         try {
-            const linkPreviewUrl = `https://api.linkpreview.net/?key=044d8d9cc08923ddd7630cc7a1b6401e&q=${encodeURIComponent(text)}`;
-            const linkPreviewResponse = await fetch(linkPreviewUrl);
-            const linkPreviewData = await linkPreviewResponse.json();
-
-            if (linkPreviewData.error) {
-                throw new Error(linkPreviewData.description);
+            setIsAnalyzing(true);
+            
+            // Simple URL validation
+            if (!linkUrl || !linkUrl.trim()) {
+                throw new Error('Please enter a valid URL');
             }
 
-            // LinkPreview Success
-            const extractedDomain = new URL(text).hostname || '';
-            const cleanDomain = getCleanDomain(extractedDomain);
-            const faviconUrl = linkPreviewData.favicon || (extractedDomain ? `https://www.google.com/s2/favicons?domain=${extractedDomain}` : '');
+            let formattedUrl = linkUrl.trim();
+            if (!formattedUrl.startsWith('http://') && !formattedUrl.startsWith('https://')) {
+                formattedUrl = 'https://' + formattedUrl;
+            }
 
-            return {
-                favicon: faviconUrl,
-                domain: extractedDomain,
-                title: linkPreviewData.title || 'Link Title',
-                description: linkPreviewData.description || 'No description available',
-                image: { url: linkPreviewData.image },
-                creator: cleanDomain, // Use clean domain as creator for linkpreview
-                category: determineCategory({ ...linkPreviewData }, categories, platformPaths),
+            // Try to get URL info using fetch
+            const response = await fetch(formattedUrl, {
+                method: 'HEAD',
+                headers: {
+                    'User-Agent': 'Mozilla/5.0 (compatible; LinkBot/1.0)'
+                }
+            });
+
+            if (!response.ok) {
+                throw new Error('Unable to access the URL');
+            }
+
+            // Extract domain from URL
+            const urlObj = new URL(formattedUrl);
+            const domain = urlObj.hostname;
+            
+            // Generate unique link ID using app ID + user ID
+            const uniqueId = await generateLinkId(user?.sub || user?.email);
+            
+            // Create basic link data
+            const linkData: Partial<Link> = {
+                id: uniqueId,
+                url: formattedUrl,
+                title: domain, // Use domain as title initially
+                description: `Link from ${domain}`,
+                domain: domain,
+                image: '', // No image for now
+                category: { id: 'general', name: 'General', icon: 'category' },
+                creator: '',
+                createdAt: new Date().toISOString()
             };
-        } catch (linkPreviewError) {
-            console.warn('LinkPreview failed, trying Microlink...', linkPreviewError);
 
-            // 2. Try Microlink as fallback
+            // Try to get better metadata using a simple HTML fetch
             try {
-                const apiUrl = `https://api.microlink.io/?url=${encodeURIComponent(text)}`;
-                const headers = getHeadersWithUserAgent({
-                    'Accept': 'application/json, text/plain, */*',
-                    'Content-Type': 'application/json',
-                });
-                const response = await fetch(apiUrl, {
-                    method: 'GET',
-                    headers,
-                });
-
-                if (!response.ok) {
-                    throw new Error(`Microlink HTTP error! status: ${response.status}`);
+                const htmlResponse = await fetch(formattedUrl);
+                const html = await htmlResponse.text();
+                
+                // Extract title from HTML
+                const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i);
+                if (titleMatch) {
+                    linkData.title = titleMatch[1].trim();
                 }
 
-                const { data } = await response.json();
-
-                if (data.title && data.title.trim().toLowerCase() === 'access denied') {
-                    throw new Error('Microlink access denied');
+                // Extract meta description
+                const descMatch = html.match(/<meta[^>]*name=["|']description["|'][^>]*content=["|']([^"|']+)["|']/i);
+                if (descMatch) {
+                    linkData.description = descMatch[1].trim();
                 }
 
-                // Microlink Success
-                const extractedDomain = new URL(text).hostname || '';
-                const faviconUrl = data.logo?.url || (extractedDomain ? `https://www.google.com/s2/favicons?domain=${extractedDomain}` : '');
-                let determinedCreator = '';
-                const microlinkAuthor = data.author;
-                const microlinkPublisher = data.publisher;
-
-                if (microlinkAuthor && microlinkPublisher) {
-                    const normalizedPublisher = microlinkPublisher.toLowerCase().replace(/\s/g, '');
-                    const normalizedDomain = extractedDomain.toLowerCase().replace(/\s/g, '').split('.')[0];
-                    if (normalizedPublisher.includes(normalizedDomain) || normalizedDomain.includes(normalizedPublisher)) {
-                        determinedCreator = microlinkAuthor;
-                    } else {
-                        determinedCreator = microlinkPublisher;
-                    }
-                } else if (microlinkAuthor) {
-                    determinedCreator = microlinkAuthor;
-                } else if (microlinkPublisher) {
-                    determinedCreator = microlinkPublisher;
+                // Extract og:image
+                const imageMatch = html.match(/<meta[^>]*property=["|']og:image["|'][^>]*content=["|']([^"|']+)["|']/i);
+                if (imageMatch) {
+                    linkData.image = imageMatch[1].trim();
                 }
-
-                if (!determinedCreator) {
-                    determinedCreator = getCleanDomain(extractedDomain);
-                }
-
-                const determinedCategory = determineCategory(data, categories, platformPaths);
-
-                return {
-                    favicon: faviconUrl && faviconUrl.trim() !== '' ? faviconUrl : '',
-                    domain: extractedDomain,
-                    title: data.title || 'Link Title',
-                    description: data.description || 'No description available',
-                    image: data.image,
-                    creator: determinedCreator,
-                    category: determinedCategory,
-                };
-            } catch (microlinkError) {
-                console.error('Microlink fallback also failed:', microlinkError);
-                // Both services failed, throw a final error
-                throw new Error('Both preview services failed.');
-            }
-        }
-    };
-
-    const handleUrlChange = async (text: string) => {
-        setUrl(text);
-        if (text.startsWith('http')) {
-            setLoadingPreview(true);
-            setPreviewData(null); // Clear previous preview
-            try {
-                const data = await handleLinkPreview(text);
-                setPreviewData(data);
-                setTitle(data.title || '');
-                setDescription(data.description || '');
-                setCreator(data.creator || '');
-                setSelectedCategory(data.category || null);
             } catch (error) {
-                console.error('Failed to fetch preview data:', error);
-                setShowAccessDenied(true);
-                if (accessDeniedTimeout.current) clearTimeout(accessDeniedTimeout.current);
-                accessDeniedTimeout.current = setTimeout(() => setShowAccessDenied(false), ACCESS_DENIED_DIALOG_DURATION);
-    
-                let extractedDomain = '';
-                try {
-                    extractedDomain = new URL(text).hostname || '';
-                } catch {}
-                const logoUrl = extractedDomain
-                    ? `https://www.google.com/s2/favicons?domain=${extractedDomain}`
-                    : '';
-    
-                setPreviewData({
-                    favicon: logoUrl,
-                    domain: extractedDomain,
-                    title: 'Access Denied',
-                    description: 'This link does not allow preview/analysis, but it will still be saved.',
-                    image: undefined,
-                });
-                setTitle('Access Denied');
-                setDescription('This link does not allow preview/analysis, but it will still be saved.');
-                setCreator('');
-                setSelectedCategory(null);
-            } finally {
-                setLoadingPreview(false);
+                console.log('Could not fetch HTML metadata:', error);
             }
-        } else {
-            setPreviewData(null);
-            setLoadingPreview(false);
+
+            return linkData;
+        } catch (error) {
+            console.error('Error analyzing link:', error);
+            throw error;
+        } finally {
+            setIsAnalyzing(false);
         }
-    };
+    }, [user]);
 
-    // ... rest of your component methods remain the same
-
-    const addTag = () => {
-        if (tagInput.trim() && !tags.includes(tagInput.trim())) {
-            setTags([...tags, tagInput.trim()]);
-            setTagInput('');
+    const handleUrlChange = useCallback(async (newUrl: string) => {
+        setUrl(newUrl);
+        
+        // Reset auto-save status and link data
+        setAutoSaveStatus('idle');
+        setLinkData(null);
+        
+        // Only analyze if URL looks complete
+        if (newUrl.includes('.') && newUrl.length > 5) {
+            try {
+                const analyzed = await analyzeLink(newUrl);
+                setLinkData(analyzed);
+                
+                // Auto-save after analysis
+                if (analyzed) {
+                    await handleAutoSave(analyzed);
+                }
+            } catch (error) {
+                console.error('Auto-analysis failed:', error);
+                setAutoSaveStatus('error');
+                // Clear link data on error
+                setLinkData(null);
+            }
         }
-    };
+    }, [analyzeLink]);
 
-    const removeTag = (tagToRemove: string) => {
-        setTags(tags.filter(tag => tag !== tagToRemove));
-    };
+    // Handle shared URL when component mounts
+    useEffect(() => {
+        if (sharedUrl && typeof sharedUrl === 'string') {
+            setUrl(sharedUrl);
+            handleUrlChange(sharedUrl);
+        }
+    }, [sharedUrl, handleUrlChange]);
 
-    const handleSave = async () => {
-        setIsSaving(true);
-        const newLink = {
-            id: Date.now().toString(),
-            url,
-            title,
-            description,
-            creator,
-            category: selectedCategory,
-            collection: selectedCollection,
-            tags,
-            notes: personalNotes,
-            image: previewData?.image?.url,
-            favicon: previewData?.favicon,
-            domain: previewData?.domain,
-        };
-
+    const handleAutoSave = async (linkToSave: Partial<Link>) => {
         try {
+            setAutoSaveStatus('saving');
+            
+            // Ensure we have all required fields
+            if (!linkToSave.url || !linkToSave.title) {
+                throw new Error('Missing required link data');
+            }
+
             const fileUri = FileSystem.documentDirectory + 'links.json';
-            let links = [];
+            
+            // Read existing links
+            let existingLinks: Link[] = [];
             try {
                 const fileContent = await FileSystem.readAsStringAsync(fileUri);
-                links = JSON.parse(fileContent);
-            } catch (e) {
-                // File doesn't exist yet
+                existingLinks = JSON.parse(fileContent);
+            } catch (error) {
+                console.log('No existing links file, creating new one:', error);
             }
-            links.push(newLink);
-            await FileSystem.writeAsStringAsync(fileUri, JSON.stringify(links, null, 2));
-            router.back();
+
+            // Check if link already exists
+            const existingLinkIndex = existingLinks.findIndex(link => link.url === linkToSave.url);
+            if (existingLinkIndex !== -1) {
+                // Update existing link
+                existingLinks[existingLinkIndex] = linkToSave as Link;
+            } else {
+                // Add new link at the beginning (newest first)
+                existingLinks.unshift(linkToSave as Link);
+            }
+
+            // Save to file
+            await FileSystem.writeAsStringAsync(fileUri, JSON.stringify(existingLinks));
+            
+            setAutoSaveStatus('saved');
+            
+            // Show success message briefly then navigate and clear form
+            setTimeout(() => {
+                // Clear all states before navigating
+                setUrl('');
+                setIsAnalyzing(false);
+                setAutoSaveStatus('idle');
+                setLinkData(null);
+                router.push('/');
+            }, 1500);
+            
         } catch (error) {
-            console.error('Failed to save link', error);
-        } finally {
-            setIsSaving(false);
+            console.error('Auto-save failed:', error);
+            setAutoSaveStatus('error');
         }
     };
 
-    const CategoryModal = () => (
-        <Modal visible={showCategoryModal} transparent animationType="fade">
-            <View style={styles.modalOverlay}>
-                <View style={styles.modalContent}>
-                    <Text style={styles.modalTitle}>Select Category</Text>
-                    <FlatList
-                        data={categories}
-                        keyExtractor={(item) => item.id}
-                        renderItem={({ item }) => (
-                            <TouchableOpacity
-                                style={styles.modalItem}
-                                onPress={() => {
-                                    setSelectedCategory(item);
-                                    setShowCategoryModal(false);
-                                }}
-                            >
-                                <Text style={styles.modalItemIcon}>{item.icon}</Text>
-                                <Text style={styles.modalItemText}>{item.name}</Text>
-                            </TouchableOpacity>
-                        )}
-                    />
-                    <TouchableOpacity
-                        style={styles.modalCloseButton}
-                        onPress={() => setShowCategoryModal(false)}
-                    >
-                        <Text style={styles.modalCloseText}>Close</Text>
-                    </TouchableOpacity>
-                </View>
-            </View>
-        </Modal>
-    );
+    const getStatusMessage = () => {
+        switch (autoSaveStatus) {
+            case 'saving':
+                return 'Saving link...';
+            case 'saved':
+                return 'Link saved successfully!';
+            case 'error':
+                return 'Failed to analyze or save link. Please check URL and try again.';
+            default:
+                return '';
+        }
+    };
 
-    const CollectionModal = () => (
-        <Modal visible={showCollectionModal} transparent animationType="fade">
-            <View style={styles.modalOverlay}>
-                <View style={styles.modalContent}>
-                    <Text style={styles.modalTitle}>Select Collection</Text>
-                    <FlatList
-                        data={collections}
-                        keyExtractor={(item) => item.id}
-                        renderItem={({ item }) => (
-                            <TouchableOpacity
-                                style={styles.modalItem}
-                                onPress={() => {
-                                    setSelectedCollection(item);
-                                    setShowCollectionModal(false);
-                                }}
-                            >
-                                <Text style={styles.modalItemText}>{item.name}</Text>
-                            </TouchableOpacity>
-                        )}
-                    />
-                    <TouchableOpacity
-                        style={styles.modalCloseButton}
-                        onPress={() => setShowCollectionModal(false)}
-                    >
-                        <Text style={styles.modalCloseText}>Close</Text>
-                    </TouchableOpacity>
-                </View>
-            </View>
-        </Modal>
-    );
+    const getStatusColor = () => {
+        switch (autoSaveStatus) {
+            case 'saving':
+                return '#F59E0B';
+            case 'saved':
+                return '#10B981';
+            case 'error':
+                return '#EF4444';
+            default:
+                return '#6B7280';
+        }
+    };
 
     return (
-        <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+        <SafeAreaView style={styles.container}>
             <LinearGradient colors={['#F3F4F6', '#E5E7EB']} style={styles.gradient}>
-                {/* Access Denied Dialog */}
-                {showAccessDenied && (
-                    <View style={styles.accessDeniedDialog}>
-                        <Text style={styles.accessDeniedTitle}>Link Cannot Be Analyzed</Text>
-                        <Text style={styles.accessDeniedMessage}>
-                            This link does not allow preview/analysis, but it will still be saved.
-                        </Text>
-                    </View>
-                )}
-                <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
-                    {/* Header */}
-                    <View style={styles.header}>
-                        <View style={styles.headerText}>
-                            <Text style={styles.title}>Add New Link</Text>
-                            <Text style={styles.subtitle}>Save and organize your web discoveries</Text>
-                        </View>
-                    </View>
-
-                    {/* Link Details Card */}
-                    <View style={styles.card}>
-                        <View style={styles.cardHeader}>
-                            <Text style={styles.cardHeaderIcon}>🌐</Text>
-                            <Text style={styles.cardTitle}>Link Details</Text>
-                        </View>
-
-                        {/* URL Input */}
-                        <View style={styles.inputGroup}>
-                            <Text style={styles.label}>URL <Text style={styles.required}>*</Text></Text>
-                            <TextInput
-                                style={styles.input}
-                                placeholder="https://example.com"
-                                value={url}
-                                onChangeText={handleUrlChange}
-                                keyboardType="url"
-                                autoCapitalize="none"
-                            />
-                            {loadingPreview && (
-                                <View style={{ marginTop: 16, alignItems: 'center' }}>
-                                    <ActivityIndicator size="large" color="#6D28D9" />
-                                    <Text style={styles.previewLoadingText}>Analyzing URL...</Text>
-                                </View>
-                            )}
-                        </View>
-
-                        {/* Show rest of the fields only after preview is loaded */}
-                        {!loadingPreview && previewData && (
-                            <>
-                                {/* Title Input */}
-                                <View style={styles.inputGroup}>
-                                    <Text style={styles.label}>Title <Text style={styles.required}>*</Text></Text>
-                                    <TextInput
-                                        style={styles.input}
-                                        placeholder="Enter a descriptive title"
-                                        value={title}
-                                        onChangeText={setTitle}
-                                    />
-                                </View>
-
-                                {/* Description Input */}
-                                <View style={styles.inputGroup}>
-                                    <Text style={styles.label}>Description</Text>
-                                    <TextInput
-                                        style={[styles.input, styles.textArea]}
-                                        placeholder="Brief description or notes about this link"
-                                        value={description}
-                                        onChangeText={setDescription}
-                                        multiline
-                                        numberOfLines={4}
-                                    />
-                                </View>
-
-                                {/* Author/Creator Input */}
-                                <View style={styles.inputGroup}>
-                                    <Text style={styles.label}>Author/Creator</Text>
-                                    <TextInput
-                                        style={[styles.input]}
-                                        placeholder="Enter author or creator information"
-                                        value={creator}
-                                        onChangeText={setCreator}
-                                    />
-                                </View>
-
-                                {/* Category Selector */}
-                                <View style={styles.inputGroup}>
-                                    <Text style={styles.label}>Category</Text>
-                                    <TouchableOpacity
-                                        style={styles.selector}
-                                        onPress={() => setShowCategoryModal(true)}
-                                    >
-                                        <View style={styles.selectorContent}>
-                                            <Text style={styles.selectorIcon}>🏷️</Text>
-                                            <View>
-                                                <Text style={styles.selectorTitle}>
-                                                    {selectedCategory ? selectedCategory.name : 'Select Category'}
-                                                </Text>
-                                                <Text style={styles.selectorSubtitle}>Choose a category for this link</Text>
-                                            </View>
-                                        </View>
-                                    </TouchableOpacity>
-                                </View>
-
-                                {/* Action Buttons */}
-                                <View style={styles.actionButtons}>
-                                    <TouchableOpacity style={styles.cancelButton} onPress={() => router.back()}>
-                                        <Text style={styles.cancelButtonText}>Cancel</Text>
-                                    </TouchableOpacity>
-                                    <TouchableOpacity style={styles.saveButton} onPress={handleSave} disabled={isSaving}>
-                                        <LinearGradient
-                                            colors={['#6D28D9', '#4F46E5']}
-                                            style={styles.saveButtonGradient}
-                                        >
-                                            {isSaving ? (
-                                                <ActivityIndicator color="white" size="small" />
-                                            ) : (
-                                                <>
-                                                    <Text style={styles.saveButtonIcon}>✓</Text>
-                                                    <Text style={styles.saveButtonText}>Save Link</Text>
-                                                </>
-                                            )}
-                                        </LinearGradient>
-                                    </TouchableOpacity>
-                                </View>
-                            </>
+                <View style={styles.content}>
+                    <Text style={styles.title}>Add New Link ✨</Text>
+                    <Text style={styles.subtitle}>Paste your link below and it will be saved automatically</Text>
+                    
+                    <View style={styles.inputContainer}>
+                        <TextInput
+                            style={styles.input}
+                            placeholder="Paste your link here..."
+                            value={url}
+                            onChangeText={handleUrlChange}
+                            autoCapitalize="none"
+                            keyboardType="url"
+                            autoCorrect={false}
+                        />
+                        
+                        {isAnalyzing && (
+                            <View style={styles.analyzingContainer}>
+                                <ActivityIndicator size="small" color="#6D28D9" />
+                                <Text style={styles.analyzingText}>Analyzing link...</Text>
+                            </View>
                         )}
-                    </View>
-
-                    {/* Preview Card */}
-                    <View style={styles.card}>
-                        <View style={styles.cardHeader}>
-                            <Text style={styles.cardHeaderIcon}>🌐</Text>
-                            <Text style={styles.cardTitle}>Preview</Text>
-                        </View>
-                        {loadingPreview ? (
-                            <View style={styles.previewLoading}>
-                                <ActivityIndicator size="large" color="#6D28D9" />
-                                {/* Skeleton loader */}
-                                <View style={{ width: '100%', marginTop: 24 }}>
-                                    <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}>
-                                        <View style={{ width: 40, height: 40, borderRadius: 8, backgroundColor: '#E5E7EB', marginRight: 12 }} />
-                                        <View style={{ flex: 1 }}>
-                                            <View style={{ width: '60%', height: 16, backgroundColor: '#E5E7EB', borderRadius: 4, marginBottom: 8 }} />
-                                            <View style={{ width: '40%', height: 12, backgroundColor: '#E5E7EB', borderRadius: 4 }} />
-                                        </View>
-                                    </View>
-                                    <View style={{ width: '100%', height: 14, backgroundColor: '#E5E7EB', borderRadius: 4, marginBottom: 8 }} />
-                                    <View style={{ width: '80%', height: 14, backgroundColor: '#E5E7EB', borderRadius: 4, marginBottom: 8 }} />
-                                    <View style={{ width: 80, height: 20, backgroundColor: '#E5E7EB', borderRadius: 10, marginBottom: 8 }} />
-                                </View>
-                                <Text style={styles.previewLoadingText}>Analyzing URL...</Text>
-                            </View>
-                        ) : previewData ? (
-                            <View style={styles.previewContent}>
-                                <View style={styles.previewHeader}>
-                                    {previewData.favicon && previewData.favicon.trim() !== '' ? (
-                                        <Image source={{ uri: previewData.favicon }} style={styles.previewFavicon} />
-                                    ) : (
-                                        <View style={[styles.previewFavicon, styles.fallbackFavicon]}>
-                                            <Text style={styles.fallbackFaviconText}>🌐</Text>
-                                        </View>
-                                    )}
-                                    <View style={styles.previewInfo}>
-                                        <Text style={styles.previewTitle}>{previewData.title}</Text>
-                                        <Text style={styles.previewDomain}>{previewData.domain}</Text>
-                                    </View>
-                                </View>
-                                <Text style={styles.previewDescription}>{previewData.description}</Text>
-                                {previewData.category && (
-                                    <View style={styles.previewBadge}>
-                                        <Text style={styles.previewBadgeText}>{previewData.category.name}</Text>
-                                    </View>
-                                )}
-                                {previewData.creator && (
-                                    <Text style={styles.previewCreator}>By {previewData.creator}</Text>
-                                )}
-                                {previewData.tags && previewData.tags.length > 0 && (
-                                    <View style={styles.previewTags}>
-                                        {previewData.tags.map((tag, index) => (
-                                            <View key={index} style={styles.previewTag}>
-                                                <Text style={styles.previewTagText}>{tag}</Text>
-                                            </View>
-                                        ))}
-                                    </View>
-                                )}
-                            </View>
-                        ) : (
-                            <View style={styles.previewEmpty}>
-                                <Text style={styles.previewEmptyIcon}>🌐</Text>
-                                <Text style={styles.previewEmptyText}>Enter a URL to see the preview</Text>
+                        
+                        {autoSaveStatus !== 'idle' && (
+                            <View style={styles.statusContainer}>
+                                <Text style={[styles.statusText, { color: getStatusColor() }]}>
+                                    {getStatusMessage()}
+                                </Text>
                             </View>
                         )}
                     </View>
 
-                    {/* Bottom Spacing */}
-                    <View style={styles.bottomSpacing} />
-                </ScrollView>
-
-                <CategoryModal />
-                <CollectionModal />
+                    {linkData && (
+                        <View style={styles.previewContainer}>
+                            <Text style={styles.previewTitle}>Link Preview:</Text>
+                            <View style={styles.previewCard}>
+                                <Text style={styles.previewLinkTitle}>{linkData.title}</Text>
+                                <Text style={styles.previewDomain}>{linkData.domain}</Text>
+                                <Text style={styles.previewDescription} numberOfLines={2}>
+                                    {linkData.description}
+                                </Text>
+                            </View>
+                        </View>
+                    )}
+                </View>
             </LinearGradient>
         </SafeAreaView>
     );
@@ -675,32 +268,31 @@ const styles = StyleSheet.create({
     gradient: {
         flex: 1,
     },
-    scrollView: {
+    content: {
         flex: 1,
-        padding: 16,
-    },
-    header: {
-        alignItems: 'center',
-        marginBottom: 24,
-    },
-    headerText: {
-        alignItems: 'center',
+        padding: 20,
     },
     title: {
-        fontSize: 28,
+        fontSize: 32,
         fontWeight: 'bold',
         color: '#1F2937',
+        marginBottom: 8,
     },
     subtitle: {
         fontSize: 16,
         color: '#6B7280',
-        marginTop: 4,
+        marginBottom: 32,
     },
-    card: {
+    inputContainer: {
+        marginBottom: 24,
+    },
+    input: {
         backgroundColor: 'white',
-        borderRadius: 16,
-        padding: 20,
-        marginBottom: 16,
+        borderRadius: 12,
+        padding: 16,
+        fontSize: 16,
+        borderWidth: 1,
+        borderColor: '#E5E7EB',
         shadowColor: '#000',
         shadowOffset: {
             width: 0,
@@ -710,350 +302,63 @@ const styles = StyleSheet.create({
         shadowRadius: 3.84,
         elevation: 5,
     },
-    cardHeader: {
+    analyzingContainer: {
         flexDirection: 'row',
         alignItems: 'center',
-        marginBottom: 20,
+        marginTop: 12,
+        paddingHorizontal: 4,
     },
-    cardHeaderIcon: {
-        fontSize: 20,
-        marginRight: 8,
+    analyzingText: {
+        marginLeft: 8,
+        fontSize: 14,
+        color: '#6D28D9',
+        fontWeight: '500',
     },
-    cardTitle: {
+    statusContainer: {
+        marginTop: 8,
+        paddingHorizontal: 4,
+    },
+    statusText: {
+        fontSize: 14,
+        fontWeight: '500',
+    },
+    previewContainer: {
+        marginBottom: 24,
+    },
+    previewTitle: {
         fontSize: 18,
         fontWeight: 'bold',
         color: '#1F2937',
+        marginBottom: 12,
     },
-    inputGroup: {
-        marginBottom: 20,
-    },
-    label: {
-        fontSize: 16,
-        fontWeight: '600',
-        color: '#374151',
-        marginBottom: 8,
-    },
-    required: {
-        color: '#EF4444',
-    },
-    input: {
-        backgroundColor: '#F9FAFB',
-        borderRadius: 12,
-        padding: 16,
-        fontSize: 16,
-        borderWidth: 1,
-        borderColor: '#E5E7EB',
-        color: '#1F2937',
-    },
-    textArea: {
-        height: 100,
-        textAlignVertical: 'top',
-    },
-    selector: {
-        backgroundColor: '#F9FAFB',
-        borderRadius: 12,
-        padding: 16,
-        borderWidth: 1,
-        borderColor: '#E5E7EB',
-    },
-    selectorContent: {
-        flexDirection: 'row',
-        alignItems: 'center',
-    },
-    selectorIcon: {
-        fontSize: 20,
-        marginRight: 12,
-    },
-    selectorTitle: {
-        fontSize: 16,
-        fontWeight: '600',
-        color: '#374151',
-    },
-    selectorSubtitle: {
-        fontSize: 14,
-        color: '#6B7280',
-        marginTop: 2,
-    },
-    tagsContainer: {
-        gap: 12,
-    },
-    tagsInputContainer: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 8,
-    },
-    tagInput: {
-        flex: 1,
-        backgroundColor: '#F9FAFB',
-        borderRadius: 12,
-        padding: 16,
-        fontSize: 16,
-        borderWidth: 1,
-        borderColor: '#E5E7EB',
-    },
-    addTagButton: {
-        backgroundColor: '#6D28D9',
-        borderRadius: 12,
-        width: 48,
-        height: 48,
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    addTagText: {
-        color: 'white',
-        fontSize: 20,
-        fontWeight: 'bold',
-    },
-    tagsDisplay: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        gap: 8,
-    },
-    tag: {
-        backgroundColor: '#E5E7EB',
-        borderRadius: 20,
-        paddingHorizontal: 12,
-        paddingVertical: 6,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 4,
-    },
-    tagText: {
-        fontSize: 14,
-        color: '#374151',
-    },
-    tagRemove: {
-        fontSize: 16,
-        color: '#6B7280',
-        fontWeight: 'bold',
-    },
-    dropdown: {
-        backgroundColor: '#F9FAFB',
-        borderRadius: 12,
-        padding: 16,
-        borderWidth: 1,
-        borderColor: '#E5E7EB',
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-    },
-    dropdownText: {
-        fontSize: 16,
-        color: '#6B7280',
-    },
-    dropdownArrow: {
-        fontSize: 12,
-        color: '#6B7280',
-    },
-    actionButtons: {
-        flexDirection: 'row',
-        gap: 12,
-        marginTop: 8,
-    },
-    cancelButton: {
-        flex: 1,
+    previewCard: {
         backgroundColor: 'white',
         borderRadius: 12,
         padding: 16,
-        borderWidth: 1,
-        borderColor: '#E5E7EB',
-        alignItems: 'center',
+        shadowColor: '#000',
+        shadowOffset: {
+            width: 0,
+            height: 2,
+        },
+        shadowOpacity: 0.1,
+        shadowRadius: 3.84,
+        elevation: 5,
     },
-    cancelButtonText: {
-        fontSize: 16,
-        fontWeight: '600',
-        color: '#374151',
-    },
-    saveButton: {
-        flex: 1,
-    },
-    saveButtonGradient: {
-        borderRadius: 12,
-        padding: 16,
-        flexDirection: 'row',
-        justifyContent: 'center',
-        alignItems: 'center',
-        gap: 8,
-    },
-    saveButtonIcon: {
-        color: 'white',
-        fontSize: 16,
-    },
-    saveButtonText: {
-        color: 'white',
-        fontSize: 16,
-        fontWeight: 'bold',
-    },
-    previewLoading: {
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingVertical: 40,
-    },
-    previewLoadingText: {
-        marginTop: 12,
-        fontSize: 16,
-        color: '#6B7280',
-    },
-    previewContent: {
-        gap: 12,
-    },
-    previewHeader: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 12,
-    },
-    previewFavicon: {
-        width: 40,
-        height: 40,
-        borderRadius: 8,
-    },
-    fallbackFavicon: {
-        backgroundColor: '#E5E7EB',
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    fallbackFaviconText: {
-        fontSize: 16,
-        color: '#6B7280',
-    },
-    previewInfo: {
-        flex: 1,
-    },
-    previewTitle: {
+    previewLinkTitle: {
         fontSize: 16,
         fontWeight: 'bold',
         color: '#1F2937',
+        marginBottom: 4,
     },
     previewDomain: {
         fontSize: 14,
         color: '#6B7280',
-        marginTop: 2,
+        marginBottom: 8,
     },
     previewDescription: {
         fontSize: 14,
         color: '#4B5563',
         lineHeight: 20,
-    },
-    previewBadge: {
-        backgroundColor: '#E5E7EB',
-        borderRadius: 12,
-        paddingHorizontal: 8,
-        paddingVertical: 4,
-        alignSelf: 'flex-start',
-    },
-    previewBadgeText: {
-        fontSize: 12,
-        color: '#4B5563',
-        fontWeight: '600',
-    },
-    previewCreator: {
-        fontSize: 14,
-        color: '#6B7280',
-    },
-    previewTags: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        gap: 6,
-    },
-    previewTag: {
-        backgroundColor: '#F3F4F6',
-        borderRadius: 8,
-        paddingHorizontal: 8,
-        paddingVertical: 4,
-    },
-    previewTagText: {
-        fontSize: 12,
-        color: '#6B7280',
-    },
-    previewEmpty: {
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingVertical: 40,
-    },
-    previewEmptyIcon: {
-        fontSize: 48,
-        marginBottom: 12,
-    },
-    previewEmptyText: {
-        fontSize: 16,
-        color: '#6B7280',
-    },
-    modalOverlay: {
-        flex: 1,
-        backgroundColor: 'rgba(0, 0, 0, 0.5)',
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    modalContent: {
-        backgroundColor: 'white',
-        borderRadius: 16,
-        padding: 20,
-        width: '90%',
-        maxHeight: '70%',
-    },
-    modalTitle: {
-        fontSize: 18,
-        fontWeight: 'bold',
-        color: '#1F2937',
-        marginBottom: 16,
-        textAlign: 'center',
-    },
-    modalItem: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        padding: 16,
-        borderBottomWidth: 1,
-        borderBottomColor: '#F3F4F6',
-    },
-    modalItemIcon: {
-        fontSize: 20,
-        marginRight: 12,
-    },
-    modalItemText: {
-        fontSize: 16,
-        color: '#374151',
-    },
-    modalCloseButton: {
-        backgroundColor: '#F3F4F6',
-        borderRadius: 12,
-        padding: 16,
-        alignItems: 'center',
-        marginTop: 16,
-    },
-    modalCloseText: {
-        fontSize: 16,
-        fontWeight: '600',
-        color: '#374151',
-    },
-    bottomSpacing: {
-        height: 20,
-    },
-    accessDeniedDialog: {
-        position: 'absolute',
-        top: 40,
-        left: 20,
-        right: 20,
-        backgroundColor: '#F87171',
-        borderRadius: 12,
-        padding: 20,
-        zIndex: 1000,
-        alignItems: 'center',
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.15,
-        shadowRadius: 6,
-        elevation: 8,
-    },
-    accessDeniedTitle: {
-        color: 'white',
-        fontWeight: 'bold',
-        fontSize: 16,
-        marginBottom: 6,
-    },
-    accessDeniedMessage: {
-        color: 'white',
-        fontSize: 14,
-        textAlign: 'center',
     },
 });
 

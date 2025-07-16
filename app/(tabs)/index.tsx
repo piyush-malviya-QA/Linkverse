@@ -1,14 +1,16 @@
 import { useIsFocused } from '@react-navigation/native';
+import * as Clipboard from 'expo-clipboard';
 import * as FileSystem from 'expo-file-system';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Linking from 'expo-linking';
-import { Link } from 'expo-router';
+import { Link, router } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
-import { FlatList, Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, FlatList, Image, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { icons } from '../../constants/icons';
 import { images } from '../../constants/images';
 import { Link as LinkType } from '../../interfaces/interfaces'; // Import the Link interface as LinkType
+import { useAuth } from '../auth/AuthContext';
 
 const StatCard = ({ theme, value, icon, label }: { theme: 'blue' | 'amber', value: string, icon: any, label: string }) => {
     return (
@@ -22,8 +24,10 @@ const StatCard = ({ theme, value, icon, label }: { theme: 'blue' | 'amber', valu
     );
 };
 
-const LinkCard = ({ item, isGridView }: { item: LinkType, isGridView: boolean }) => {
-    const handlePress = () => {
+const LinkCard = ({ item, isGridView, onDelete, onToggleFavorite }: { item: LinkType, isGridView: boolean, onDelete: (id: string) => void, onToggleFavorite: (id: string) => void }) => {
+    const [showActions, setShowActions] = useState(false);
+
+    const handleOpenLink = () => {
         if (item.url) {
             Linking.openURL(item.url);
         }
@@ -32,10 +36,49 @@ const LinkCard = ({ item, isGridView }: { item: LinkType, isGridView: boolean })
     const handleLongPress = () => {
         // Navigate to link details page on long press
         if (item.id) {
-            // Using expo-router navigation
-            const router = require('expo-router').router;
             router.push(`/links/${item.id}`);
         }
+    };
+
+    const handleCopy = async () => {
+        await Clipboard.setStringAsync(item.url);
+        Alert.alert('Copied!', 'Link copied to clipboard');
+        setShowActions(false);
+    };
+
+    const handleShare = async () => {
+        try {
+            await Share.share({
+                message: `${item.title}\n${item.url}`,
+                title: item.title,
+            });
+        } catch (error) {
+            console.error('Error sharing:', error);
+        }
+        setShowActions(false);
+    };
+
+    const handleToggleFavorite = () => {
+        onToggleFavorite(item.id);
+        setShowActions(false);
+    };
+
+    const handleDelete = () => {
+        Alert.alert(
+            'Delete Link',
+            'Are you sure you want to delete this link?',
+            [
+                { text: 'Cancel', style: 'cancel' },
+                { 
+                    text: 'Delete', 
+                    style: 'destructive',
+                    onPress: () => {
+                        onDelete(item.id);
+                        setShowActions(false);
+                    }
+                }
+            ]
+        );
     };
 
     // Prefer item.image, else nothing
@@ -47,7 +90,7 @@ const LinkCard = ({ item, isGridView }: { item: LinkType, isGridView: boolean })
     return (
         <TouchableOpacity
             activeOpacity={0.85}
-            onPress={handlePress}
+            onPress={() => setShowActions(!showActions)}
             onLongPress={handleLongPress}
             style={[styles.linkCard, isGridView ? styles.gridCard : styles.listCard]}
         >
@@ -56,9 +99,15 @@ const LinkCard = ({ item, isGridView }: { item: LinkType, isGridView: boolean })
             )}
             <View style={styles.linkCardHeader}>
                 <View style={styles.linkInfo}>
-                    <Text style={styles.linkTitle} numberOfLines={1}>{item.title}</Text>
+                    <View style={styles.titleRow}>
+                        <Text style={styles.linkTitle} numberOfLines={1}>{item.title}</Text>
+                        {item.isFavorite && <Text style={styles.favoriteIcon}>⭐</Text>}
+                    </View>
                     <Text style={styles.linkDomain} numberOfLines={1}>{item.domain}</Text>
                 </View>
+                <TouchableOpacity onPress={handleOpenLink} style={styles.openLinkButton}>
+                    <Text style={styles.openLinkIcon}>↗</Text>
+                </TouchableOpacity>
             </View>
             <Text style={styles.linkDescription} numberOfLines={isGridView ? 2 : 3}>{item.description}</Text>
             <View style={styles.linkMeta}>
@@ -67,6 +116,27 @@ const LinkCard = ({ item, isGridView }: { item: LinkType, isGridView: boolean })
                 </View>
                 {item.creator && <Text style={styles.creatorText} numberOfLines={1}>{item.creator}</Text>}
             </View>
+            
+            {showActions && (
+                <View style={styles.actionsContainer}>
+                    <TouchableOpacity onPress={handleCopy} style={styles.actionButton}>
+                        <Text style={styles.actionIcon}>📋</Text>
+                        <Text style={styles.actionText}>Copy</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity onPress={handleShare} style={styles.actionButton}>
+                        <Text style={styles.actionIcon}>📤</Text>
+                        <Text style={styles.actionText}>Share</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity onPress={handleToggleFavorite} style={styles.actionButton}>
+                        <Text style={styles.actionIcon}>{item.isFavorite ? '⭐' : '☆'}</Text>
+                        <Text style={styles.actionText}>{item.isFavorite ? 'Unfavorite' : 'Favorite'}</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity onPress={handleDelete} style={styles.actionButton}>
+                        <Text style={styles.actionIcon}>🗑️</Text>
+                        <Text style={styles.actionText}>Delete</Text>
+                    </TouchableOpacity>
+                </View>
+            )}
         </TouchableOpacity>
     );
 };
@@ -96,6 +166,9 @@ const Index = () => {
     const isFocused = useIsFocused();
     const refreshIntervalRef = useRef<number | null>(null);
     const lastFileModifiedRef = useRef<number>(0);
+    const { user } = useAuth();
+
+    // console.log('Current user:', user); // For debugging auth state
 
     const fetchLinks = async () => {
         try {
@@ -104,8 +177,36 @@ const Index = () => {
             const parsedLinks = JSON.parse(fileContent);
             // Don't reverse - links are already added in correct order (newest first)
             setLinks(parsedLinks);
-        } catch (e) {
+        } catch {
             setLinks([]);
+        }
+    };
+
+    const handleDeleteLink = async (linkId: string) => {
+        try {
+            const fileUri = FileSystem.documentDirectory + 'links.json';
+            const updatedLinks = links.filter(link => link.id !== linkId);
+            await FileSystem.writeAsStringAsync(fileUri, JSON.stringify(updatedLinks));
+            setLinks(updatedLinks);
+        } catch (error) {
+            console.error('Error deleting link:', error);
+            Alert.alert('Error', 'Failed to delete link');
+        }
+    };
+
+    const handleToggleFavorite = async (linkId: string) => {
+        try {
+            const fileUri = FileSystem.documentDirectory + 'links.json';
+            const updatedLinks = links.map(link => 
+                link.id === linkId 
+                    ? { ...link, isFavorite: !link.isFavorite }
+                    : link
+            );
+            await FileSystem.writeAsStringAsync(fileUri, JSON.stringify(updatedLinks));
+            setLinks(updatedLinks);
+        } catch (error) {
+            console.error('Error toggling favorite:', error);
+            Alert.alert('Error', 'Failed to update favorite status');
         }
     };
 
@@ -121,7 +222,7 @@ const Index = () => {
                     await fetchLinks();
                 }
             }
-        } catch (e) {
+        } catch {
             // Ignore errors in background checking
         }
     };
@@ -146,6 +247,7 @@ const Index = () => {
                 refreshIntervalRef.current = null;
             }
         }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isFocused]);
 
     
@@ -153,7 +255,9 @@ const Index = () => {
     const getFilteredLinks = () => {
         switch (activeTab) {
             case 'Recent':
-                return links.slice(0, 2); // Show only recent links
+                return links.slice(0, 10); // Show only recent 10 links
+            case 'Favorites':
+                return links.filter(link => link.isFavorite); // Show only favorite links
             default:
                 return links;
         }
@@ -171,7 +275,9 @@ const Index = () => {
         <View style={styles.header}>
             <View style={styles.headerTop}>
                 <View>
-                    <Text style={styles.title}>Your Linkverse ✨</Text>
+                    <Text style={styles.title}>
+                        {user?.name ? `${user.name}'s Linkverse` : 'Your Linkverse'} ✨
+                    </Text>
                     <Text style={styles.subtitle}>Manage your links effortlessly</Text>
                 </View>
                 
@@ -179,12 +285,12 @@ const Index = () => {
 
             <View style={styles.statsContainer}>
                 <StatCard theme="blue" value={String(links.length)} icon={icons.link} label="Total Links" />
-                <StatCard theme="amber" value="0" icon={icons.star} label="Favorites" />
+                <StatCard theme="amber" value={String(links.filter(link => link.isFavorite).length)} icon={icons.star} label="Favorites" />
             </View>
 
             <View style={styles.tabsContainer}>
                 <View style={styles.tabsWrapper}>
-                    {['All Links', 'Favorites'].map(tab => (
+                    {['All Links', 'Recent', 'Favorites'].map(tab => (
                         <TouchableOpacity
                             key={tab}
                             style={[styles.tab, activeTab === tab && styles.activeTab]}
@@ -219,7 +325,7 @@ const Index = () => {
             <LinearGradient colors={['#F3F4F6', '#E5E7EB']} style={styles.gradient}>
                 <FlatList
                     data={filteredLinks}
-                    renderItem={({ item }) => <LinkCard item={item} isGridView={isGridView} />}
+                    renderItem={({ item }) => <LinkCard item={item} isGridView={isGridView} onDelete={handleDeleteLink} onToggleFavorite={handleToggleFavorite} />}
                     key={isGridView ? 'grid' : 'list'}
                     keyExtractor={item => item.id}
                     ListHeaderComponent={renderHeader}
@@ -415,7 +521,19 @@ const styles = StyleSheet.create({
         marginLeft: 8,
         flexDirection: 'row',
         alignItems: 'center',
+        justifyContent: 'space-between',
         marginBottom: 5,
+    },
+    openLinkButton: {
+        padding: 8,
+        backgroundColor: '#F3F4F6',
+        borderRadius: 20,
+        marginRight: 8,
+    },
+    openLinkIcon: {
+        fontSize: 16,
+        color: '#6B7280',
+        fontWeight: 'bold',
     },
     favicon: {
         width: 40,
@@ -441,11 +559,21 @@ const styles = StyleSheet.create({
         flexShrink: 1,
         marginRight: 8,
     },
+    titleRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+    },
     linkTitle: {
         fontSize: 16,
         fontWeight: 'bold',
         color: '#1F2937',
         flexShrink: 1,
+        flex: 1,
+    },
+    favoriteIcon: {
+        fontSize: 16,
+        marginLeft: 4,
     },
     linkDomain: {
         fontSize: 14,
@@ -484,18 +612,36 @@ const styles = StyleSheet.create({
         marginTop: 4,
         marginBottom: 5
     },
+    actionsContainer: {
+        flexDirection: 'row',
+        justifyContent: 'space-around',
+        borderTopWidth: 1,
+        borderTopColor: '#E5E7EB',
+        paddingTop: 12,
+        marginTop: 8,
+        marginHorizontal: 8,
+    },
+    actionText: {
+        fontSize: 12,
+        color: '#4B5563',
+        marginTop: 4,
+        textAlign: 'center',
+    },
     linkActions: {
         flexDirection: 'row',
         justifyContent: 'flex-start',
         alignItems: 'center',
     },
     actionButton: {
-        padding: 8,
-        marginLeft: 4,
+        alignItems: 'center',
+        paddingVertical: 8,
+        paddingHorizontal: 12,
+        borderRadius: 8,
+        backgroundColor: '#F9FAFB',
+        minWidth: 60,
     },
     actionIcon: {
-        width: 20,
-        height: 20,
+        fontSize: 16,
     },
     
     moreText: {
