@@ -17,6 +17,21 @@ project.ext.react = [
     codegenDir: null // ✅ Optional: Keep null if facing codegen issues
 ]
 
+// Android SDK versions
+project.ext.ANDROID_COMPILE_SDK_VERSION = 35
+project.ext.ANDROID_BUILD_TOOLS_VERSION = "35.0.0"
+project.ext.ANDROID_MIN_SDK_VERSION = 24
+project.ext.ANDROID_TARGET_SDK_VERSION = 35
+
+// Legacy support for older variable names
+ext {
+    compileSdkVersion = project.ext.ANDROID_COMPILE_SDK_VERSION
+    buildToolsVersion = project.ext.ANDROID_BUILD_TOOLS_VERSION
+    minSdkVersion = project.ext.ANDROID_MIN_SDK_VERSION
+    targetSdkVersion = project.ext.ANDROID_TARGET_SDK_VERSION
+    ndkVersion = "27.0.12077973"
+}
+
 allprojects {
   repositories {
     google()
