@@ -1,12 +1,136 @@
 import * as FileSystem from 'expo-file-system';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Image, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Link } from '../../interfaces/interfaces';
 import { generateLinkId } from '../../utils/idGenerator';
-import { useAuth } from '../auth/AuthContext';
+
+// Dynamic HTML entity decoder for React Native
+const createHtmlEntityDecoder = () => {
+    // Comprehensive HTML entities map
+    const namedEntities: { [key: string]: string } = {
+        // Basic entities
+        '&quot;': '"', '&amp;': '&', '&lt;': '<', '&gt;': '>', '&apos;': "'",
+        '&#39;': "'", '&#x27;': "'", '&nbsp;': ' ',
+        // Extended entities
+        '&copy;': '©', '&reg;': '®', '&trade;': '™', '&euro;': '€', '&pound;': '£',
+        '&yen;': '¥', '&cent;': '¢', '&sect;': '§', '&para;': '¶', '&dagger;': '†',
+        '&Dagger;': '‡', '&bull;': '•', '&hellip;': '…', '&prime;': '′', '&Prime;': '″',
+        // Quotes and dashes
+        '&ldquo;': '"', '&rdquo;': '"', '&lsquo;': "'", '&rsquo;': "'",
+        '&sbquo;': '‚', '&bdquo;': '„', '&mdash;': '—', '&ndash;': '–',
+        // Math symbols
+        '&times;': '×', '&divide;': '÷', '&minus;': '−', '&plusmn;': '±',
+        '&sup1;': '¹', '&sup2;': '²', '&sup3;': '³', '&frac14;': '¼',
+        '&frac12;': '½', '&frac34;': '¾', '&deg;': '°', '&micro;': 'µ',
+        // Arrows
+        '&larr;': '←', '&uarr;': '↑', '&rarr;': '→', '&darr;': '↓',
+        '&harr;': '↔', '&crarr;': '↵', '&lArr;': '⇐', '&uArr;': '⇑',
+        '&rArr;': '⇒', '&dArr;': '⇓', '&hArr;': '⇔'
+    };
+
+    return {
+        decode: (text: string): string => {
+            if (!text) return text;
+
+            let decoded = text;
+
+            // Decode numeric entities (&#123; format)
+            decoded = decoded.replace(/&#(\d+);/g, (match, num) => {
+                const code = parseInt(num, 10);
+                return (code >= 0 && code <= 0x10FFFF) ? String.fromCharCode(code) : match;
+            });
+
+            // Decode hexadecimal entities (&#x1A; format)
+            decoded = decoded.replace(/&#x([a-fA-F0-9]+);/g, (match, hex) => {
+                const code = parseInt(hex, 16);
+                return (code >= 0 && code <= 0x10FFFF) ? String.fromCharCode(code) : match;
+            });
+
+            // Decode named entities
+            Object.entries(namedEntities).forEach(([entity, char]) => {
+                decoded = decoded.replace(new RegExp(entity.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), char);
+            });
+
+            return decoded;
+        },
+        
+        addEntity: (entity: string, character: string) => {
+            namedEntities[entity] = character;
+        }
+    };
+};
+
+// Create the decoder instance
+const htmlDecoder = createHtmlEntityDecoder();
+
+// Function to validate if input is a valid URL
+const validateUrl = (input: string): { isValid: boolean; url?: string; error?: string } => {
+    if (!input || !input.trim()) {
+        return { isValid: false, error: 'Please enter a URL' };
+    }
+
+    const trimmedInput = input.trim();
+    
+    // Check for basic URL patterns
+    const urlPatterns = [
+        // Standard URLs with protocol
+        /^https?:\/\/.+\..+/i,
+        // URLs without protocol but with domain
+        /^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*\.[a-zA-Z]{2,}(\/.*)?$/,
+        // IP addresses
+        /^https?:\/\/(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)(:\d+)?(\/.*)?$/,
+        // Localhost variations
+        /^https?:\/\/localhost(:\d+)?(\/.*)?$/i,
+        /^localhost(:\d+)?(\/.*)?$/i
+    ];
+
+    // Check if input matches any URL pattern
+    const matchesPattern = urlPatterns.some(pattern => pattern.test(trimmedInput));
+    
+    if (!matchesPattern) {
+        return { isValid: false, error: 'Please enter a valid URL (e.g., example.com or https://example.com)' };
+    }
+
+    // Try to construct a valid URL
+    let formattedUrl = trimmedInput;
+    if (!formattedUrl.startsWith('http://') && !formattedUrl.startsWith('https://')) {
+        formattedUrl = 'https://' + formattedUrl;
+    }
+
+    // Validate using URL constructor
+    try {
+        const urlObj = new URL(formattedUrl);
+        
+        // Additional validations
+        if (!urlObj.hostname) {
+            return { isValid: false, error: 'Invalid URL format' };
+        }
+
+        // Check for valid domain (must have at least one dot or be localhost)
+        if (!urlObj.hostname.includes('.') && !urlObj.hostname.toLowerCase().includes('localhost')) {
+            return { isValid: false, error: 'Please enter a valid domain name' };
+        }
+
+        return { isValid: true, url: formattedUrl };
+    } catch (error) {
+        return { isValid: false, error: 'Invalid URL format' };
+    }
+};
+
+// Function to sanitize HTML entities and clean up text
+const sanitizeText = (text: string): string => {
+    if (!text) return text;
+    
+    const decoded = htmlDecoder.decode(text);
+    
+    return decoded
+        // Remove extra whitespaces and normalize
+        .replace(/\s+/g, ' ')
+        .trim();
+};
 
 const AddLink = () => {
     const [url, setUrl] = useState('');
@@ -14,21 +138,45 @@ const AddLink = () => {
     const [autoSaveStatus, setAutoSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
     const [linkData, setLinkData] = useState<Partial<Link> | null>(null);
     const { sharedUrl } = useLocalSearchParams();
-    const { user } = useAuth();
+    const isMountedRef = useRef(true);
+    const timeoutRef = useRef<NodeJS.Timeout | null>(null);
+    const sharedUrlTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+    const processedSharedUrlRef = useRef<string | null>(null);
+    
+    // Default user data since auth is removed
+    const user = { name: 'Guest', email: 'guest@linkverse.com', sub: 'guest-user' };
+
+    // Helper function to clear all states consistently
+    const clearAllStates = useCallback(() => {
+        setUrl('');
+        setIsAnalyzing(false);
+        setAutoSaveStatus('idle');
+        setLinkData(null);
+        processedSharedUrlRef.current = null;
+        
+        // Clear any pending timeouts
+        if (timeoutRef.current) {
+            clearTimeout(timeoutRef.current);
+            timeoutRef.current = null;
+        }
+        if (sharedUrlTimeoutRef.current) {
+            clearTimeout(sharedUrlTimeoutRef.current);
+            sharedUrlTimeoutRef.current = null;
+        }
+    }, []);
 
     const analyzeLink = useCallback(async (linkUrl: string): Promise<Partial<Link> | null> => {
         try {
+            if (!isMountedRef.current) return null;
             setIsAnalyzing(true);
             
-            // Simple URL validation
-            if (!linkUrl || !linkUrl.trim()) {
-                throw new Error('Please enter a valid URL');
+            // Validate URL before proceeding
+            const validation = validateUrl(linkUrl);
+            if (!validation.isValid) {
+                throw new Error(validation.error || 'Invalid URL');
             }
 
-            let formattedUrl = linkUrl.trim();
-            if (!formattedUrl.startsWith('http://') && !formattedUrl.startsWith('https://')) {
-                formattedUrl = 'https://' + formattedUrl;
-            }
+            const formattedUrl = validation.url!;
 
             // Try to get URL info using fetch
             const response = await fetch(formattedUrl, {
@@ -64,25 +212,33 @@ const AddLink = () => {
 
             // Try to get better metadata using a simple HTML fetch
             try {
+                if (!isMountedRef.current) return null;
                 const htmlResponse = await fetch(formattedUrl);
                 const html = await htmlResponse.text();
                 
                 // Extract title from HTML
                 const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i);
                 if (titleMatch) {
-                    linkData.title = titleMatch[1].trim();
+                    linkData.title = sanitizeText(titleMatch[1]);
                 }
 
                 // Extract meta description
                 const descMatch = html.match(/<meta[^>]*name=["|']description["|'][^>]*content=["|']([^"|']+)["|']/i);
                 if (descMatch) {
-                    linkData.description = descMatch[1].trim();
+                    linkData.description = sanitizeText(descMatch[1]);
                 }
 
-                // Extract og:image
-                const imageMatch = html.match(/<meta[^>]*property=["|']og:image["|'][^>]*content=["|']([^"|']+)["|']/i);
+                // Extract og:image, twitter:image, or any other image meta tags
+                const imageMatch = html.match(/<meta[^>]*(?:property=["|']og:image["|']|name=["|']twitter:image["|']|property=["|']twitter:image["|'])[^>]*content=["|']([^"|']+)["|']/i);
                 if (imageMatch) {
-                    linkData.image = imageMatch[1].trim();
+                    let imageUrl = imageMatch[1].trim();
+                    // Handle relative URLs
+                    if (imageUrl.startsWith('/')) {
+                        imageUrl = urlObj.origin + imageUrl;
+                    } else if (!imageUrl.startsWith('http')) {
+                        imageUrl = urlObj.origin + '/' + imageUrl;
+                    }
+                    linkData.image = imageUrl;
                 }
             } catch (error) {
                 console.log('Could not fetch HTML metadata:', error);
@@ -93,46 +249,95 @@ const AddLink = () => {
             console.error('Error analyzing link:', error);
             throw error;
         } finally {
-            setIsAnalyzing(false);
+            if (isMountedRef.current) {
+                setIsAnalyzing(false);
+            }
         }
     }, [user]);
 
     const handleUrlChange = useCallback(async (newUrl: string) => {
+        if (!isMountedRef.current) return;
+        
         setUrl(newUrl);
         
         // Reset auto-save status and link data
         setAutoSaveStatus('idle');
         setLinkData(null);
         
-        // Only analyze if URL looks complete
-        if (newUrl.includes('.') && newUrl.length > 5) {
-            try {
-                const analyzed = await analyzeLink(newUrl);
-                setLinkData(analyzed);
-                
-                // Auto-save after analysis
-                if (analyzed) {
+        // Only analyze if URL looks complete and is valid
+        if (newUrl.trim().length > 3) {
+            const validation = validateUrl(newUrl);
+            
+            if (validation.isValid) {
+                try {
+                    const analyzed = await analyzeLink(newUrl);
+                    if (!isMountedRef.current || !analyzed) return;
+                    
+                    setLinkData(analyzed);
+                    
+                    // Auto-save after analysis
                     await handleAutoSave(analyzed);
+                } catch (error) {
+                    console.error('Auto-analysis failed:', error);
+                    if (isMountedRef.current) {
+                        setAutoSaveStatus('error');
+                        // Clear link data on error
+                        setLinkData(null);
+                    }
                 }
-            } catch (error) {
-                console.error('Auto-analysis failed:', error);
-                setAutoSaveStatus('error');
-                // Clear link data on error
-                setLinkData(null);
+            } else if (newUrl.includes('.') && newUrl.length > 5) {
+                // Show error for invalid URLs that look like they should be URLs
+                if (isMountedRef.current) {
+                    setAutoSaveStatus('error');
+                }
             }
         }
     }, [analyzeLink]);
 
-    // Handle shared URL when component mounts
+    // Clear all states when component mounts (fresh navigation)
     useEffect(() => {
-        if (sharedUrl && typeof sharedUrl === 'string') {
-            setUrl(sharedUrl);
-            handleUrlChange(sharedUrl);
+        // Clear states on component mount
+        clearAllStates();
+        isMountedRef.current = true;
+
+        // Cleanup function
+        return () => {
+            isMountedRef.current = false;
+            clearAllStates();
+        };
+    }, [clearAllStates]);
+
+    // Handle shared URL - process it whenever it changes and hasn't been processed yet
+    useEffect(() => {
+        const currentSharedUrl = typeof sharedUrl === 'string' ? sharedUrl : null;
+        
+        if (currentSharedUrl && 
+            currentSharedUrl !== processedSharedUrlRef.current && 
+            isMountedRef.current) {
+            
+            console.log('Processing shared URL:', currentSharedUrl);
+            processedSharedUrlRef.current = currentSharedUrl;
+            
+            // Clear existing states first
+            setAutoSaveStatus('idle');
+            setLinkData(null);
+            
+            // Set the URL and start analysis
+            setUrl(currentSharedUrl);
+            
+            // Use a small delay to ensure state updates are processed
+            sharedUrlTimeoutRef.current = setTimeout(() => {
+                if (isMountedRef.current) {
+                    handleUrlChange(currentSharedUrl);
+                }
+                sharedUrlTimeoutRef.current = null;
+            }, 100);
         }
-    }, [sharedUrl, handleUrlChange]);
+    }, [sharedUrl]);
 
     const handleAutoSave = async (linkToSave: Partial<Link>) => {
         try {
+            if (!isMountedRef.current) return;
             setAutoSaveStatus('saving');
             
             // Ensure we have all required fields
@@ -153,32 +358,97 @@ const AddLink = () => {
 
             // Check if link already exists
             const existingLinkIndex = existingLinks.findIndex(link => link.url === linkToSave.url);
+            
             if (existingLinkIndex !== -1) {
-                // Update existing link
-                existingLinks[existingLinkIndex] = linkToSave as Link;
-            } else {
-                // Add new link at the beginning (newest first)
-                existingLinks.unshift(linkToSave as Link);
+                // Link already exists - show duplicate alert
+                const existingLink = existingLinks[existingLinkIndex];
+                setAutoSaveStatus('idle');
+                
+                Alert.alert(
+                    'Duplicate Link Found',
+                    `This link already exists in your collection:\n\n"${existingLink.title}"\n\nWhat would you like to do?`,
+                    [
+                        {
+                            text: 'Cancel',
+                            style: 'cancel',
+                            onPress: () => {
+                                // Clear form and go back to home
+                                clearAllStates();
+                                router.push('/');
+                            }
+                        },
+                        {
+                            text: 'View Existing',
+                            onPress: () => {
+                                // Navigate to the existing link
+                                clearAllStates();
+                                router.push(`/links/${existingLink.id}`);
+                            }
+                        },
+                        {
+                            text: 'Update Link',
+                            onPress: async () => {
+                                try {
+                                    // Update existing link with new metadata
+                                    existingLinks[existingLinkIndex] = {
+                                        ...existingLink,
+                                        ...linkToSave,
+                                        id: existingLink.id, // Keep original ID
+                                        createdAt: existingLink.createdAt, // Keep original creation date
+                                        updatedAt: new Date().toISOString() // Add update timestamp
+                                    } as Link;
+
+                                    // Save updated links
+                                    await FileSystem.writeAsStringAsync(fileUri, JSON.stringify(existingLinks));
+                                    
+                                    if (isMountedRef.current) {
+                                        setAutoSaveStatus('saved');
+                                        
+                                        // Show success and navigate
+                                        timeoutRef.current = setTimeout(() => {
+                                            if (isMountedRef.current) {
+                                                clearAllStates();
+                                                router.push('/');
+                                            }
+                                        }, 1500);
+                                    }
+                                } catch (error) {
+                                    console.error('Failed to update existing link:', error);
+                                    if (isMountedRef.current) {
+                                        setAutoSaveStatus('error');
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    { cancelable: false }
+                );
+                return;
             }
+
+            // Add new link at the beginning (newest first)
+            existingLinks.unshift(linkToSave as Link);
 
             // Save to file
             await FileSystem.writeAsStringAsync(fileUri, JSON.stringify(existingLinks));
             
+            if (!isMountedRef.current) return;
             setAutoSaveStatus('saved');
             
             // Show success message briefly then navigate and clear form
-            setTimeout(() => {
-                // Clear all states before navigating
-                setUrl('');
-                setIsAnalyzing(false);
-                setAutoSaveStatus('idle');
-                setLinkData(null);
-                router.push('/');
+            timeoutRef.current = setTimeout(() => {
+                if (isMountedRef.current) {
+                    // Clear all states before navigating
+                    clearAllStates();
+                    router.push('/');
+                }
             }, 1500);
             
         } catch (error) {
             console.error('Auto-save failed:', error);
-            setAutoSaveStatus('error');
+            if (isMountedRef.current) {
+                setAutoSaveStatus('error');
+            }
         }
     };
 
@@ -246,11 +516,20 @@ const AddLink = () => {
                         <View style={styles.previewContainer}>
                             <Text style={styles.previewTitle}>Link Preview:</Text>
                             <View style={styles.previewCard}>
-                                <Text style={styles.previewLinkTitle}>{linkData.title}</Text>
-                                <Text style={styles.previewDomain}>{linkData.domain}</Text>
-                                <Text style={styles.previewDescription} numberOfLines={2}>
-                                    {linkData.description}
-                                </Text>
+                                {linkData.image && (
+                                    <Image 
+                                        source={{ uri: linkData.image }} 
+                                        style={styles.previewImage}
+                                        resizeMode="cover"
+                                    />
+                                )}
+                                <View style={styles.previewContent}>
+                                    <Text style={styles.previewLinkTitle}>{linkData.title}</Text>
+                                    <Text style={styles.previewDomain}>{linkData.domain}</Text>
+                                    <Text style={styles.previewDescription} numberOfLines={2}>
+                                        {linkData.description}
+                                    </Text>
+                                </View>
                             </View>
                         </View>
                     )}
@@ -334,7 +613,7 @@ const styles = StyleSheet.create({
     previewCard: {
         backgroundColor: 'white',
         borderRadius: 12,
-        padding: 16,
+        padding: 0,
         shadowColor: '#000',
         shadowOffset: {
             width: 0,
@@ -343,6 +622,16 @@ const styles = StyleSheet.create({
         shadowOpacity: 0.1,
         shadowRadius: 3.84,
         elevation: 5,
+        overflow: 'hidden',
+    },
+    previewImage: {
+        width: '100%',
+        height: 120,
+        borderTopLeftRadius: 12,
+        borderTopRightRadius: 12,
+    },
+    previewContent: {
+        padding: 16,
     },
     previewLinkTitle: {
         fontSize: 16,

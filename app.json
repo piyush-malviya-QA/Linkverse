@@ -54,12 +54,6 @@
           "resizeMode": "contain",
           "backgroundColor": "#ffffff"
         }
-      ],
-      [
-        "react-native-auth0",
-        {
-          "domain": "dev-3cs250s0g7fep7hw.us.auth0.com"
-        }
       ]
     ],
     "experiments": {

@@ -43,6 +43,8 @@ export const setupShareIntents = () => {
       handleSharedContent({ text: share.data });
     }
   });
+
+  console.log('Share intents setup completed');
 };
 
 export const setupDeepLinking = () => {

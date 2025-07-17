@@ -7,7 +7,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { icons } from '../../constants/icons';
 import { Link } from '../../interfaces/interfaces';
 import { getAppInfo } from '../../utils/idGenerator';
-import { useAuth } from '../auth/AuthContext';
 
 const StatCard = ({ value, label }: { value: string | number, label: string }) => (
     <View style={styles.statCard}>
@@ -23,7 +22,9 @@ const ProfileContent = () => {
     const [links, setLinks] = useState<Link[]>([]);
     const [appInfo, setAppInfo] = useState<{appId: string, timestamp: string} | null>(null);
     const isFocused = useIsFocused();
-    const { user, logout } = useAuth();
+    
+    // Default user data since auth is removed
+    const user = { name: 'Guest User', email: 'guest@linkverse.com' };
 
     const fetchLinks = async () => {
         try {
@@ -44,21 +45,9 @@ const ProfileContent = () => {
     const handleLogout = async () => {
         Alert.alert(
             'Logout',
-            'Are you sure you want to logout?',
+            'This feature is not available in guest mode.',
             [
-                { text: 'Cancel', style: 'cancel' },
-                { 
-                    text: 'Logout', 
-                    style: 'destructive',
-                    onPress: async () => {
-                        try {
-                            await logout();
-                        } catch (error) {
-                            console.error('Logout error:', error);
-                            Alert.alert('Error', 'Failed to logout. Please try again.');
-                        }
-                    }
-                }
+                { text: 'OK', style: 'default' }
             ]
         );
     };
