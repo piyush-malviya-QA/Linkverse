@@ -10,7 +10,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { icons } from '../../constants/icons';
 import { images } from '../../constants/images';
 import { Link as LinkType } from '../../interfaces/interfaces'; // Import the Link interface as LinkType
-import { useAuth } from '../auth/AuthContext';
 
 const StatCard = ({ theme, value, icon, label }: { theme: 'blue' | 'amber', value: string, icon: any, label: string }) => {
     return (
@@ -164,9 +163,11 @@ const Index = () => {
     const [activeTab, setActiveTab] = useState('All Links');
     const [links, setLinks] = useState<LinkType[]>([]);
     const isFocused = useIsFocused();
-    const refreshIntervalRef = useRef<number | null>(null);
+    const refreshIntervalRef = useRef<NodeJS.Timeout | null>(null);
     const lastFileModifiedRef = useRef<number>(0);
-    const { user } = useAuth();
+    
+    // Default user data since auth is removed
+    const user = { name: 'Guest' };
 
     // console.log('Current user:', user); // For debugging auth state
 

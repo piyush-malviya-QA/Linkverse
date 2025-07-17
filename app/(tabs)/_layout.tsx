@@ -2,22 +2,20 @@ import { Tabs } from 'expo-router';
 import React from 'react';
 import { Image } from 'react-native';
 import { icons } from '../../constants/icons';
-import ProtectedRoute from '../auth/ProtectedRoute';
 
 const Layout = () => {
     return (
-        <ProtectedRoute>
-            <Tabs
-                screenOptions={{
-                    tabBarShowLabel: true,
-                    headerShown: true,
-                    tabBarActiveTintColor: '#FBD8A0',
-                    tabBarInactiveTintColor: '#000',
-                    tabBarStyle: {
-                        backgroundColor: '#fff',
-                        borderTopWidth: 0,
-                    },
-                }}
+        <Tabs
+            screenOptions={{
+                tabBarShowLabel: true,
+                headerShown: true,
+                tabBarActiveTintColor: '#FBD8A0',
+                tabBarInactiveTintColor: '#000',
+                tabBarStyle: {
+                    backgroundColor: '#fff',
+                    borderTopWidth: 0,
+                },
+            }}
             >
             <Tabs.Screen
                 name="index"
@@ -72,7 +70,6 @@ const Layout = () => {
                 }}
             />
         </Tabs>
-        </ProtectedRoute>
     );
 };
 export default Layout;
