@@ -533,7 +533,7 @@ const AddLink = () => {
                                 <View style={styles.previewContent}>
                                     <Text style={styles.previewLinkTitle}>{linkData.title}</Text>
                                     <Text style={styles.previewDomain}>{linkData.domain}</Text>
-                                    <Text style={styles.previewDescription} numberOfLines={2}>
+                                    <Text style={styles.previewDescription} numberOfLines={5}>
                                         {linkData.description}
                                     </Text>
                                     
