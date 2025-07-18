@@ -1,7 +1,14 @@
 import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
-// @ts-ignore
-import ShareMenu from 'react-native-share-menu';
+
+// ShareMenu might not be available in development environment
+let ShareMenu: any;
+try {
+  // @ts-ignore
+  ShareMenu = require('react-native-share-menu'); // eslint-disable-line
+} catch {
+  ShareMenu = null;
+}
 
 export interface SharedContent {
   url?: string;
@@ -30,21 +37,39 @@ export const handleSharedContent = (content: SharedContent) => {
 };
 
 export const setupShareIntents = () => {
-  // Handle share menu intents
-  ShareMenu.getInitialShare((share: any) => {
-    if (share?.data) {
-      handleSharedContent({ text: share.data });
+  try {
+    // Check if ShareMenu is available and properly initialized
+    if (!ShareMenu) {
+      console.warn('ShareMenu module is not available');
+      return;
     }
-  });
 
-  // Listen for share intents
-  ShareMenu.addNewShareListener((share: any) => {
-    if (share?.data) {
-      handleSharedContent({ text: share.data });
+    // Handle default export vs named export
+    const shareMenuInstance = ShareMenu.default || ShareMenu;
+    
+    if (!shareMenuInstance || typeof shareMenuInstance.getInitialShare !== 'function') {
+      console.warn('ShareMenu is not properly initialized or methods are not available');
+      return;
     }
-  });
 
-  console.log('Share intents setup completed');
+    // Handle share menu intents
+    shareMenuInstance.getInitialShare((share: any) => {
+      if (share?.data) {
+        handleSharedContent({ text: share.data });
+      }
+    });
+
+    // Listen for share intents
+    shareMenuInstance.addNewShareListener((share: any) => {
+      if (share?.data) {
+        handleSharedContent({ text: share.data });
+      }
+    });
+
+    console.log('Share intents setup completed');
+  } catch (error) {
+    console.warn('Failed to setup share intents:', error);
+  }
 };
 
 export const setupDeepLinking = () => {

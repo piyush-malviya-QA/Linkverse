@@ -1,11 +1,13 @@
 import * as FileSystem from 'expo-file-system';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Image, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Link } from '../../interfaces/interfaces';
 import { generateLinkId } from '../../utils/idGenerator';
+import { categorizeLinkWithAI } from '../../utils/linkCategorization';
+
 
 // Dynamic HTML entity decoder for React Native
 const createHtmlEntityDecoder = () => {
@@ -115,7 +117,7 @@ const validateUrl = (input: string): { isValid: boolean; url?: string; error?: s
         }
 
         return { isValid: true, url: formattedUrl };
-    } catch (error) {
+    } catch {
         return { isValid: false, error: 'Invalid URL format' };
     }
 };
@@ -139,12 +141,12 @@ const AddLink = () => {
     const [linkData, setLinkData] = useState<Partial<Link> | null>(null);
     const { sharedUrl } = useLocalSearchParams();
     const isMountedRef = useRef(true);
-    const timeoutRef = useRef<NodeJS.Timeout | null>(null);
-    const sharedUrlTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+    const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const sharedUrlTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const processedSharedUrlRef = useRef<string | null>(null);
     
     // Default user data since auth is removed
-    const user = { name: 'Guest', email: 'guest@linkverse.com', sub: 'guest-user' };
+    const user = useMemo(() => ({ name: 'Guest', email: 'guest@linkverse.com', sub: 'guest-user' }), []);
 
     // Helper function to clear all states consistently
     const clearAllStates = useCallback(() => {
@@ -197,7 +199,8 @@ const AddLink = () => {
             // Generate unique link ID using app ID + user ID
             const uniqueId = await generateLinkId(user?.sub || user?.email);
             
-            // Create basic link data
+            // Create basic link data with smart categorization
+            const aiResult = await categorizeLinkWithAI(formattedUrl);
             const linkData: Partial<Link> = {
                 id: uniqueId,
                 url: formattedUrl,
@@ -205,7 +208,7 @@ const AddLink = () => {
                 description: `Link from ${domain}`,
                 domain: domain,
                 image: '', // No image for now
-                category: { id: 'general', name: 'General', icon: 'category' },
+                aiClassification: aiResult.aiClassification, // Store AI classification
                 creator: '',
                 createdAt: new Date().toISOString()
             };
@@ -227,6 +230,10 @@ const AddLink = () => {
                 if (descMatch) {
                     linkData.description = sanitizeText(descMatch[1]);
                 }
+
+                // Re-categorize with better metadata using AI
+                const updatedAiResult = await categorizeLinkWithAI(formattedUrl, linkData.title, linkData.description);
+                linkData.aiClassification = updatedAiResult.aiClassification;
 
                 // Extract og:image, twitter:image, or any other image meta tags
                 const imageMatch = html.match(/<meta[^>]*(?:property=["|']og:image["|']|name=["|']twitter:image["|']|property=["|']twitter:image["|'])[^>]*content=["|']([^"|']+)["|']/i);
@@ -255,87 +262,7 @@ const AddLink = () => {
         }
     }, [user]);
 
-    const handleUrlChange = useCallback(async (newUrl: string) => {
-        if (!isMountedRef.current) return;
-        
-        setUrl(newUrl);
-        
-        // Reset auto-save status and link data
-        setAutoSaveStatus('idle');
-        setLinkData(null);
-        
-        // Only analyze if URL looks complete and is valid
-        if (newUrl.trim().length > 3) {
-            const validation = validateUrl(newUrl);
-            
-            if (validation.isValid) {
-                try {
-                    const analyzed = await analyzeLink(newUrl);
-                    if (!isMountedRef.current || !analyzed) return;
-                    
-                    setLinkData(analyzed);
-                    
-                    // Auto-save after analysis
-                    await handleAutoSave(analyzed);
-                } catch (error) {
-                    console.error('Auto-analysis failed:', error);
-                    if (isMountedRef.current) {
-                        setAutoSaveStatus('error');
-                        // Clear link data on error
-                        setLinkData(null);
-                    }
-                }
-            } else if (newUrl.includes('.') && newUrl.length > 5) {
-                // Show error for invalid URLs that look like they should be URLs
-                if (isMountedRef.current) {
-                    setAutoSaveStatus('error');
-                }
-            }
-        }
-    }, [analyzeLink]);
-
-    // Clear all states when component mounts (fresh navigation)
-    useEffect(() => {
-        // Clear states on component mount
-        clearAllStates();
-        isMountedRef.current = true;
-
-        // Cleanup function
-        return () => {
-            isMountedRef.current = false;
-            clearAllStates();
-        };
-    }, [clearAllStates]);
-
-    // Handle shared URL - process it whenever it changes and hasn't been processed yet
-    useEffect(() => {
-        const currentSharedUrl = typeof sharedUrl === 'string' ? sharedUrl : null;
-        
-        if (currentSharedUrl && 
-            currentSharedUrl !== processedSharedUrlRef.current && 
-            isMountedRef.current) {
-            
-            console.log('Processing shared URL:', currentSharedUrl);
-            processedSharedUrlRef.current = currentSharedUrl;
-            
-            // Clear existing states first
-            setAutoSaveStatus('idle');
-            setLinkData(null);
-            
-            // Set the URL and start analysis
-            setUrl(currentSharedUrl);
-            
-            // Use a small delay to ensure state updates are processed
-            sharedUrlTimeoutRef.current = setTimeout(() => {
-                if (isMountedRef.current) {
-                    handleUrlChange(currentSharedUrl);
-                }
-                sharedUrlTimeoutRef.current = null;
-            }, 100);
-        }
-    }, [sharedUrl]);
-
-    const handleAutoSave = async (linkToSave: Partial<Link>) => {
+    const handleAutoSave = useCallback(async (linkToSave: Partial<Link>) => {
         try {
             if (!isMountedRef.current) return;
             setAutoSaveStatus('saving');
@@ -450,7 +377,87 @@ const AddLink = () => {
                 setAutoSaveStatus('error');
             }
         }
-    };
+    }, [clearAllStates]);
+
+    const handleUrlChange = useCallback(async (newUrl: string) => {
+        if (!isMountedRef.current) return;
+        
+        setUrl(newUrl);
+        
+        // Reset auto-save status and link data
+        setAutoSaveStatus('idle');
+        setLinkData(null);
+        
+        // Only analyze if URL looks complete and is valid
+        if (newUrl.trim().length > 3) {
+            const validation = validateUrl(newUrl);
+            
+            if (validation.isValid) {
+                try {
+                    const analyzed = await analyzeLink(newUrl);
+                    if (!isMountedRef.current || !analyzed) return;
+                    
+                    setLinkData(analyzed);
+                    
+                    // Auto-save after analysis
+                    await handleAutoSave(analyzed);
+                } catch (error) {
+                    console.error('Auto-analysis failed:', error);
+                    if (isMountedRef.current) {
+                        setAutoSaveStatus('error');
+                        // Clear link data on error
+                        setLinkData(null);
+                    }
+                }
+            } else if (newUrl.includes('.') && newUrl.length > 5) {
+                // Show error for invalid URLs that look like they should be URLs
+                if (isMountedRef.current) {
+                    setAutoSaveStatus('error');
+                }
+            }
+        }
+    }, [analyzeLink, handleAutoSave]);
+
+    // Clear all states when component mounts (fresh navigation)
+    useEffect(() => {
+        // Clear states on component mount
+        clearAllStates();
+        isMountedRef.current = true;
+
+        // Cleanup function
+        return () => {
+            isMountedRef.current = false;
+            clearAllStates();
+        };
+    }, [clearAllStates]);
+
+    // Handle shared URL - process it whenever it changes and hasn't been processed yet
+    useEffect(() => {
+        const currentSharedUrl = typeof sharedUrl === 'string' ? sharedUrl : null;
+        
+        if (currentSharedUrl && 
+            currentSharedUrl !== processedSharedUrlRef.current && 
+            isMountedRef.current) {
+            
+            console.log('Processing shared URL:', currentSharedUrl);
+            processedSharedUrlRef.current = currentSharedUrl;
+            
+            // Clear existing states first
+            setAutoSaveStatus('idle');
+            setLinkData(null);
+            
+            // Set the URL and start analysis
+            setUrl(currentSharedUrl);
+            
+            // Use a small delay to ensure state updates are processed
+            sharedUrlTimeoutRef.current = setTimeout(() => {
+                if (isMountedRef.current) {
+                    handleUrlChange(currentSharedUrl);
+                }
+                sharedUrlTimeoutRef.current = null;
+            }, 100);
+        }
+    }, [sharedUrl, handleUrlChange]);
 
     const getStatusMessage = () => {
         switch (autoSaveStatus) {
@@ -529,6 +536,31 @@ const AddLink = () => {
                                     <Text style={styles.previewDescription} numberOfLines={2}>
                                         {linkData.description}
                                     </Text>
+                                    
+                                    {/* AI Classification Preview */}
+                                    {linkData.aiClassification && (
+                                        <View style={styles.previewCategoryContainer}>
+                                            <View style={styles.previewCategoryBadge}>
+                                                <Text style={styles.previewCategoryText}>
+                                                    {linkData.aiClassification.category}
+                                                </Text>
+                                            </View>
+                                            {linkData.aiClassification.subcategory && linkData.aiClassification.subcategory !== 'Unknown' && (
+                                                <View style={styles.previewSubcategoryBadge}>
+                                                    <Text style={styles.previewSubcategoryText}>
+                                                        {linkData.aiClassification.subcategory}
+                                                    </Text>
+                                                </View>
+                                            )}
+                                            {linkData.aiClassification.platform && linkData.aiClassification.platform !== 'Unknown' && (
+                                                <View style={styles.previewPlatformBadge}>
+                                                    <Text style={styles.previewPlatformText}>
+                                                        🌐 {linkData.aiClassification.platform}
+                                                    </Text>
+                                                </View>
+                                            )}
+                                        </View>
+                                    )}
                                 </View>
                             </View>
                         </View>
@@ -649,6 +681,50 @@ const styles = StyleSheet.create({
         color: '#4B5563',
         lineHeight: 20,
     },
+    previewCategoryContainer: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        gap: 4,
+        marginTop: 12,
+    },
+    previewCategoryBadge: {
+        backgroundColor: '#E5E7EB',
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+        borderRadius: 12,
+        flexShrink: 1,
+    },
+    previewCategoryText: {
+        fontSize: 12,
+        color: '#4B5563',
+        fontWeight: '500',
+    },
+    previewSubcategoryBadge: {
+        backgroundColor: '#DBEAFE',
+        paddingHorizontal: 6,
+        paddingVertical: 2,
+        borderRadius: 8,
+        flexShrink: 1,
+    },
+    previewSubcategoryText: {
+        fontSize: 10,
+        color: '#1E40AF',
+        fontWeight: '500',
+    },
+    previewPlatformBadge: {
+        backgroundColor: '#FEF3C7',
+        paddingHorizontal: 6,
+        paddingVertical: 2,
+        borderRadius: 8,
+        flexShrink: 1,
+    },
+    previewPlatformText: {
+        fontSize: 10,
+        color: '#92400E',
+        fontWeight: '500',
+    },
 });
 
 export default AddLink;
+

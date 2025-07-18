@@ -3,7 +3,7 @@ import * as FileSystem from 'expo-file-system';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Linking from 'expo-linking';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Image, ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Link as LinkType } from '../../interfaces/interfaces';
@@ -170,8 +170,56 @@ const LinkDetails = () => {
                         {/* Meta Information */}
                         <View style={styles.metaContainer}>
                             {link.category && (
-                                <View style={styles.categoryBadge}>
-                                    <Text style={styles.categoryText}>{link.category.name}</Text>
+                                <View style={styles.categorySection}>
+                                    <View style={styles.categoryBadge}>
+                                        <Text style={styles.categoryText}>
+                                            {link.category.name}
+                                            {link.isAnalyzing && ' 🔄'}
+                                            {link.aiClassification && !link.isAnalyzing && ' ✓'}
+                                        </Text>
+                                    </View>
+                                    
+                                    {/* AI Enhanced Information */}
+                                    {link.aiClassification && (
+                                        <View style={styles.aiEnhancedSection}>
+                                            <Text style={styles.aiLabel}>🤖 AI Analysis:</Text>
+                                            
+                                            {link.aiClassification.category !== link.category.name && 
+                                             link.aiClassification.category !== 'Other' && (
+                                                <View style={styles.aiCategoryBadge}>
+                                                    <Text style={styles.aiCategoryText}>
+                                                        AI: {link.aiClassification.category}
+                                                    </Text>
+                                                </View>
+                                            )}
+                                            
+                                            {link.aiClassification.subcategory && 
+                                             link.aiClassification.subcategory !== 'Unknown' && (
+                                                <View style={styles.subcategoryBadge}>
+                                                    <Text style={styles.subcategoryText}>
+                                                        📂 {link.aiClassification.subcategory}
+                                                    </Text>
+                                                </View>
+                                            )}
+                                            
+                                            {link.aiClassification.platform && 
+                                             link.aiClassification.platform !== 'Unknown' && (
+                                                <View style={styles.platformBadge}>
+                                                    <Text style={styles.platformText}>
+                                                        🌐 {link.aiClassification.platform}
+                                                    </Text>
+                                                </View>
+                                            )}
+                                        </View>
+                                    )}
+                                    
+                                    {link.isAnalyzing && (
+                                        <View style={styles.analyzingContainer}>
+                                            <Text style={styles.analyzingText}>
+                                                🔄 AI analysis in progress...
+                                            </Text>
+                                        </View>
+                                    )}
                                 </View>
                             )}
                             
@@ -326,18 +374,88 @@ const styles = StyleSheet.create({
     metaContainer: {
         marginBottom: 32,
     },
+    categorySection: {
+        marginBottom: 16,
+    },
     categoryBadge: {
         backgroundColor: '#E5E7EB',
         paddingHorizontal: 12,
         paddingVertical: 6,
         borderRadius: 16,
         alignSelf: 'flex-start',
-        marginBottom: 8,
+        marginBottom: 12,
     },
     categoryText: {
         fontSize: 14,
         color: '#4B5563',
         fontWeight: '500',
+    },
+    aiEnhancedSection: {
+        backgroundColor: '#F0F9FF',
+        padding: 12,
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: '#E0F2FE',
+        marginBottom: 8,
+    },
+    aiLabel: {
+        fontSize: 13,
+        color: '#0369A1',
+        fontWeight: '600',
+        marginBottom: 8,
+    },
+    aiCategoryBadge: {
+        backgroundColor: '#DBEAFE',
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+        borderRadius: 12,
+        alignSelf: 'flex-start',
+        marginBottom: 6,
+    },
+    aiCategoryText: {
+        fontSize: 12,
+        color: '#1E40AF',
+        fontWeight: '500',
+    },
+    subcategoryBadge: {
+        backgroundColor: '#FEF3C7',
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+        borderRadius: 10,
+        alignSelf: 'flex-start',
+        marginBottom: 6,
+    },
+    subcategoryText: {
+        fontSize: 12,
+        color: '#92400E',
+        fontWeight: '500',
+    },
+    platformBadge: {
+        backgroundColor: '#F3E8FF',
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+        borderRadius: 10,
+        alignSelf: 'flex-start',
+        marginBottom: 6,
+    },
+    platformText: {
+        fontSize: 12,
+        color: '#7C3AED',
+        fontWeight: '500',
+    },
+    analyzingContainer: {
+        backgroundColor: '#FEF7CD',
+        padding: 8,
+        borderRadius: 8,
+        borderWidth: 1,
+        borderColor: '#FDE68A',
+        marginBottom: 8,
+    },
+    analyzingText: {
+        fontSize: 12,
+        color: '#92400E',
+        fontStyle: 'italic',
+        textAlign: 'center',
     },
     creatorText: {
         fontSize: 14,
