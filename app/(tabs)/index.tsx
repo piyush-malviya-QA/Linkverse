@@ -4,7 +4,7 @@ import * as FileSystem from 'expo-file-system';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Linking from 'expo-linking';
 import { Link, router } from 'expo-router';
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, FlatList, Image, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { icons } from '../../constants/icons';
@@ -110,30 +110,57 @@ const LinkCard = ({ item, isGridView, onDelete, onToggleFavorite }: { item: Link
             </View>
             <Text style={styles.linkDescription} numberOfLines={isGridView ? 2 : 3}>{item.description}</Text>
             <View style={styles.linkMeta}>
-                <View style={styles.categoryBadge}>
-                    <Text style={styles.categoryText} numberOfLines={1}>{item.category?.name || 'N/A'}</Text>
+                <View style={styles.categoryContainer}>
+                    <View style={styles.categoryBadge}>
+                        <Text style={styles.categoryText} numberOfLines={1}>
+                            {item.aiClassification?.category || item.category?.name || 'N/A'}
+                            {item.isAnalyzing && ' 🔄'}
+                            {item.aiClassification && !item.isAnalyzing && ' ✓'}
+                        </Text>
+                    </View>
+                    {item.aiClassification?.subcategory && item.aiClassification.subcategory !== 'Unknown' && (
+                        <View style={styles.subcategoryBadge}>
+                            <Text style={styles.subcategoryText} numberOfLines={1}>
+                                {item.aiClassification.subcategory}
+                            </Text>
+                        </View>
+                    )}
+                    {item.aiClassification?.platform && item.aiClassification.platform !== 'Unknown' && (
+                        <View style={styles.platformBadge}>
+                            <Text style={styles.platformText} numberOfLines={1}>
+                                🌐 {item.aiClassification.platform}
+                            </Text>
+                        </View>
+                    )}
                 </View>
                 {item.creator && <Text style={styles.creatorText} numberOfLines={1}>{item.creator}</Text>}
             </View>
             
             {showActions && (
-                <View style={styles.actionsContainer}>
-                    <TouchableOpacity onPress={handleCopy} style={styles.actionButton}>
-                        <Text style={styles.actionIcon}>📋</Text>
-                        <Text style={styles.actionText}>Copy</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity onPress={handleShare} style={styles.actionButton}>
-                        <Text style={styles.actionIcon}>📤</Text>
-                        <Text style={styles.actionText}>Share</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity onPress={handleToggleFavorite} style={styles.actionButton}>
-                        <Text style={styles.actionIcon}>{item.isFavorite ? '⭐' : '☆'}</Text>
-                        <Text style={styles.actionText}>{item.isFavorite ? 'Unfavorite' : 'Favorite'}</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity onPress={handleDelete} style={styles.actionButton}>
-                        <Text style={styles.actionIcon}>🗑️</Text>
-                        <Text style={styles.actionText}>Delete</Text>
-                    </TouchableOpacity>
+                <View style={styles.actionsOverlay}>
+                    <LinearGradient
+                        colors={['rgba(0,0,0,0.8)', 'rgba(0,0,0,0.6)', 'rgba(0,0,0,0.3)']}
+                        style={styles.overlayGradient}
+                    >
+                        <View style={styles.actionsContainer}>
+                            <TouchableOpacity onPress={handleCopy} style={styles.actionButton}>
+                                <Text style={styles.actionIcon}>📋</Text>
+                                <Text style={styles.actionText}>Copy</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity onPress={handleShare} style={styles.actionButton}>
+                                <Text style={styles.actionIcon}>📤</Text>
+                                <Text style={styles.actionText}>Share</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity onPress={handleToggleFavorite} style={styles.actionButton}>
+                                <Text style={styles.actionIcon}>{item.isFavorite ? '⭐' : '☆'}</Text>
+                                <Text style={styles.actionText}>{item.isFavorite ? 'Unfav' : 'Fav'}</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity onPress={handleDelete} style={styles.actionButton}>
+                                <Text style={styles.actionIcon}>🗑️</Text>
+                                <Text style={styles.actionText}>Delete</Text>
+                            </TouchableOpacity>
+                        </View>
+                    </LinearGradient>
                 </View>
             )}
         </TouchableOpacity>
@@ -163,7 +190,7 @@ const Index = () => {
     const [activeTab, setActiveTab] = useState('All Links');
     const [links, setLinks] = useState<LinkType[]>([]);
     const isFocused = useIsFocused();
-    const refreshIntervalRef = useRef<NodeJS.Timeout | null>(null);
+    const refreshIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
     const lastFileModifiedRef = useRef<number>(0);
     
     // Default user data since auth is removed
@@ -595,17 +622,46 @@ const styles = StyleSheet.create({
         alignItems: 'flex-start',
         marginBottom: 1,
     },
+    categoryContainer: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        gap: 4,
+    },
     categoryBadge: {
         backgroundColor: '#E5E7EB',
         paddingHorizontal: 8,
         paddingVertical: 4,
         borderRadius: 12,
         flexShrink: 1,
-        marginBottom: 4,
     },
     categoryText: {
         fontSize: 12,
         color: '#4B5563',
+    },
+    subcategoryBadge: {
+        backgroundColor: '#DBEAFE',
+        paddingHorizontal: 6,
+        paddingVertical: 2,
+        borderRadius: 8,
+        flexShrink: 1,
+    },
+    subcategoryText: {
+        fontSize: 10,
+        color: '#1E40AF',
+        fontWeight: '500',
+    },
+    platformBadge: {
+        backgroundColor: '#FEF3C7',
+        paddingHorizontal: 6,
+        paddingVertical: 2,
+        borderRadius: 8,
+        flexShrink: 1,
+    },
+    platformText: {
+        fontSize: 10,
+        color: '#92400E',
+        fontWeight: '500',
     },
     creatorText: {
         fontSize: 12,
@@ -613,20 +669,32 @@ const styles = StyleSheet.create({
         marginTop: 4,
         marginBottom: 5
     },
+    actionsOverlay: {
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        borderRadius: 8,
+        overflow: 'hidden',
+    },
+    overlayGradient: {
+        flex: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
     actionsContainer: {
-        flexDirection: 'row',
-        justifyContent: 'space-around',
-        borderTopWidth: 1,
-        borderTopColor: '#E5E7EB',
-        paddingTop: 12,
-        marginTop: 8,
-        marginHorizontal: 8,
+        flexDirection: 'column',
+        justifyContent: 'center',
+        alignItems: 'center',
+        paddingVertical: 20,
+        gap: 12,
     },
     actionText: {
-        fontSize: 12,
-        color: '#4B5563',
-        marginTop: 4,
-        textAlign: 'center',
+        fontSize: 14,
+        color: '#333',
+        textAlign: 'left',
+        fontWeight: '600',
     },
     linkActions: {
         flexDirection: 'row',
@@ -634,15 +702,18 @@ const styles = StyleSheet.create({
         alignItems: 'center',
     },
     actionButton: {
+        flexDirection: 'row',
         alignItems: 'center',
-        paddingVertical: 8,
-        paddingHorizontal: 12,
-        borderRadius: 8,
-        backgroundColor: '#F9FAFB',
-        minWidth: 60,
+        paddingVertical: 12,
+        paddingHorizontal: 16,
+        borderRadius: 25,
+        backgroundColor: 'rgba(255,255,255,0.9)',
+        minWidth: 120,
+        justifyContent: 'flex-start',
+        gap: 12,
     },
     actionIcon: {
-        fontSize: 16,
+        fontSize: 20,
     },
     
     moreText: {

@@ -83,6 +83,12 @@ export interface Link {
   description: string;
   creator?: string;
   category?: { id: string; name: string; icon: string };
+  aiClassification?: {
+    category: string;
+    subcategory: string;
+    platform: string;
+  };
+  isAnalyzing?: boolean;
   collection?: { id: string; name: string };
   tags?: string[];
   notes?: string;

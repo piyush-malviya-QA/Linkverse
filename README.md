@@ -1,6 +1,63 @@
-# Welcome to your Expo app 👋
+# Linkverse - Smart Link Management App �
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+This is a React Native [Expo](https://expo.dev) app for managing and organizing your links with smart categorization.
+
+## Features
+
+- **Smart Categorization**: Automatically categorizes links based on domain, URL patterns, and content
+- **Link Analysis**: Extracts title, description, and preview images from URLs
+- **Search & Filter**: Search links by title/description and filter by categories
+- **Favorites**: Mark important links as favorites
+- **Share Integration**: Share links from other apps directly into Linkverse
+- **Clean UI**: Modern, intuitive interface with grid/list view options
+
+## Smart Categorization System
+
+The app automatically categorizes links into the following categories:
+
+- **Social Media**: Facebook, Instagram, Twitter, LinkedIn, etc.
+- **Technology**: GitHub, Stack Overflow, dev blogs, documentation
+- **News**: CNN, BBC, Reuters, news websites
+- **Education**: Coursera, Udemy, educational content
+- **Entertainment**: Netflix, YouTube, streaming services
+- **Business**: Forbes, Bloomberg, business resources
+- **Design**: Dribbble, Behance, design tools
+- **Shopping**: Amazon, eBay, e-commerce sites
+- **Tools & Utilities**: Productivity tools, SaaS platforms
+- **Reference**: Wikipedia, dictionaries, reference materials
+- **General**: Default category for uncategorized links
+
+The categorization works by analyzing:
+1. Domain patterns (most reliable)
+2. URL path keywords
+3. Page title and description content
+4. Special content type detection (videos, documentation, blogs)
+
+## Project Structure
+
+```
+app/
+├── (tabs)/              # Tab-based navigation screens
+│   ├── index.tsx        # Home screen with link grid/list
+│   ├── addlink.tsx      # Add new link screen
+│   ├── searchscreen.tsx # Search and filter screen
+│   └── profile.tsx      # User profile screen
+├── links/
+│   └── [id].tsx         # Individual link detail screen
+└── auth/                # Authentication (if needed)
+
+utils/
+├── linkCategorization.ts # Smart categorization logic
+├── idGenerator.ts       # Unique ID generation
+├── shareHandler.ts      # Share functionality
+└── userAgentManager.ts  # User agent management
+
+interfaces/
+└── interfaces.d.ts     # TypeScript interfaces
+
+components/             # Reusable UI components
+constants/             # App constants (icons, images)
+```
 
 ## Get started
 
@@ -25,15 +82,34 @@ In the output, you'll find options to open the app in a
 
 You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
 
-## Get a fresh project
+## Development Notes
 
-When you're ready, run:
+### Customizing Categorization
 
-```bash
-npm run reset-project
+To modify or extend the categorization system, edit `utils/linkCategorization.ts`:
+
+```typescript
+// Add new categories
+export const CATEGORIES: Category[] = [
+  {
+    id: 'your-category',
+    name: 'Your Category',
+    icon: 'icon-name',
+    domains: ['example.com'],
+    keywords: ['keyword1', 'keyword2']
+  }
+  // ... existing categories
+];
+
+// Use the categorization function
+import { categorizeLink } from '../utils/linkCategorization';
+const category = categorizeLink(url, title, description);
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+### Data Storage
+
+Links are stored locally using Expo FileSystem in JSON format at:
+`FileSystem.documentDirectory + 'links.json'`
 
 ## Learn more
 

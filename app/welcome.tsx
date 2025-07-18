@@ -10,7 +10,7 @@ const WelcomeScreen = () => {
             <LinearGradient colors={['#6D28D9', '#4F46E5']} style={styles.gradient}>
                 <View style={styles.content}>
                     <Text style={styles.title}>Welcome to Linkverse! 🚀</Text>
-                    <Text style={styles.subtitle}>Your personal link management solution</Text>
+                    <Text style={styles.subtitle}>Your personal link management solution with power of AI</Text>
                     
                     <View style={styles.features}>
                         <View style={styles.feature}>

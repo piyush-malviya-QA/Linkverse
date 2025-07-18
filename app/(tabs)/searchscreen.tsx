@@ -1,30 +1,82 @@
 import { useIsFocused } from '@react-navigation/native';
 import * as FileSystem from 'expo-file-system';
 import { LinearGradient } from 'expo-linear-gradient';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { icons } from '../../constants/icons';
 import { Link } from '../../interfaces/interfaces';
 
 import { FlatList, Image, Modal, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-const LinkCard = ({ item }: { item: Link }) => (
-    <View style={styles.linkCard}>
-        <View style={styles.linkCardHeader}>
-            {item.favicon ? <Image source={{ uri: item.favicon }} style={styles.favicon} /> : <View style={styles.faviconFallback} />}
-            <View style={styles.linkInfo}>
-                <Text style={styles.linkTitle} numberOfLines={1}>{item.title}</Text>
-                <Text style={styles.linkDomain} numberOfLines={1}>{item.domain}</Text>
+// Helper function to get favicon URL
+const getFaviconUrl = (domain: string): string => {
+    if (!domain) return '';
+    
+    // Remove www. and get clean domain
+    const cleanDomain = domain.replace(/^www\./, '');
+    
+    // Use Google's favicon service as fallback
+    return `https://www.google.com/s2/favicons?sz=64&domain=${cleanDomain}`;
+};
+
+const FaviconImage = ({ domain, favicon }: { domain?: string, favicon?: string }) => {
+    const [imageError, setImageError] = useState(false);
+    const faviconUrl = favicon || getFaviconUrl(domain || '');
+    
+    if (!faviconUrl || imageError) {
+        return (
+            <View style={styles.faviconFallback}>
+                <Image source={icons.link} style={styles.faviconIcon} />
+            </View>
+        );
+    }
+    
+    return (
+        <Image 
+            source={{ uri: faviconUrl }} 
+            style={styles.favicon}
+            onError={() => setImageError(true)}
+        />
+    );
+};
+
+const LinkCard = ({ item }: { item: Link }) => {
+    return (
+        <View style={styles.linkCard}>
+            <View style={styles.linkCardHeader}>
+                <FaviconImage domain={item.domain} favicon={item.favicon} />
+                <View style={styles.linkInfo}>
+                    <Text style={styles.linkTitle} numberOfLines={1}>{item.title}</Text>
+                    <Text style={styles.linkDomain} numberOfLines={1}>{item.domain}</Text>
+                </View>
+            </View>
+            <Text style={styles.linkDescription} numberOfLines={2}>{item.description}</Text>
+            <View style={styles.categoryContainer}>
+                <View style={styles.categoryBadge}>
+                    <Text style={styles.categoryText}>
+                        {item.aiClassification?.category || item.category?.name || 'N/A'}
+                        {item.isAnalyzing && ' 🔄'}
+                        {item.aiClassification && !item.isAnalyzing && ' ✓'}
+                    </Text>
+                </View>
+                {item.aiClassification?.subcategory && item.aiClassification.subcategory !== 'Unknown' && (
+                    <View style={styles.subcategoryBadge}>
+                        <Text style={styles.subcategoryText}>
+                            {item.aiClassification.subcategory}
+                        </Text>
+                    </View>
+                )}
+                {item.aiClassification?.platform && item.aiClassification.platform !== 'Unknown' && (
+                    <View style={styles.platformBadge}>
+                        <Text style={styles.platformText}>
+                            🌐 {item.aiClassification.platform}
+                        </Text>
+                    </View>
+                )}
             </View>
         </View>
-        <Text style={styles.linkDescription} numberOfLines={2}>{item.description}</Text>
-        {item.category && (
-            <View style={styles.categoryBadge}>
-                <Text style={styles.categoryText}>{item.category.name}</Text>
-            </View>
-        )}
-    </View>
-);
+    );
+};
 
 const SearchScreen = () => {
     const [allLinks, setAllLinks] = useState<Link[]>([]);
@@ -32,13 +84,55 @@ const SearchScreen = () => {
     const [activeCategory, setActiveCategory] = useState<string | null>('All');
     const [creatorFilter, setCreatorFilter] = useState('All');
     const [domainFilter, setDomainFilter] = useState('All');
-    const [yearFilter, setYearFilter] = useState('All');
-    const [isYearModalVisible, setYearModalVisible] = useState(false);
+    const [monthFilter, setMonthFilter] = useState('All');
+    const [isMonthModalVisible, setMonthModalVisible] = useState(false);
 
     const [isCategoryModalVisible, setCategoryModalVisible] = useState(false);
     const [isCreatorModalVisible, setCreatorModalVisible] = useState(false);
     const [isDomainModalVisible, setDomainModalVisible] = useState(false);
     const isFocused = useIsFocused();
+
+    // Helper function to extract clean domain name
+    const getCleanDomainName = (domain: string): string => {
+        if (!domain) return domain;
+        
+        // Remove www. prefix
+        let cleanDomain = domain.replace(/^www\./, '');
+        
+        // Extract main domain name (remove subdomain and TLD for common cases)
+        const parts = cleanDomain.split('.');
+        if (parts.length >= 2) {
+            // For common TLDs, just take the main name
+            const commonTLDs = ['com', 'org', 'net', 'edu', 'gov', 'co', 'io', 'app'];
+            const lastPart = parts[parts.length - 1];
+            const secondLastPart = parts[parts.length - 2];
+            
+            if (commonTLDs.includes(lastPart)) {
+                return secondLastPart.charAt(0).toUpperCase() + secondLastPart.slice(1);
+            }
+        }
+        
+        // Fallback: capitalize first letter
+        return cleanDomain.charAt(0).toUpperCase() + cleanDomain.slice(1);
+    };
+
+    // Helper function to format month-year from link ID
+    const getMonthYearFromId = useCallback((linkId: string): string => {
+        try {
+            const date = new Date(parseInt(linkId));
+            const month = date.toLocaleDateString('en-US', { month: 'long' });
+            const year = date.getFullYear();
+            return `${month} ${year}`;
+        } catch {
+            return 'Unknown';
+        }
+    }, []);
+
+    // Helper function to check if month-year matches filter
+    const doesMonthYearMatch = useCallback((linkId: string, filterValue: string): boolean => {
+        if (filterValue === 'All') return true;
+        return getMonthYearFromId(linkId) === filterValue;
+    }, [getMonthYearFromId]);
 
     const fetchLinks = async () => {
         try {
@@ -59,44 +153,130 @@ const SearchScreen = () => {
         }
     }, [isFocused]);
 
-    const { categories, domains, years, creators } = useMemo(() => {
+    const { categories, domains, months, creators } = useMemo(() => {
         const allCategories = new Set<string>();
+        const allSubcategories = new Set<string>();
+        const allPlatforms = new Set<string>();
         const allDomains = new Set<string>();
-        const allYears = new Set<string>();
+        const allMonths = new Set<string>();
         const allCreators = new Set<string>();
 
         allLinks.forEach(link => {
+            // Add rule-based categories
             if (link.category?.name) allCategories.add(link.category.name);
-            if (link.domain) allDomains.add(link.domain);
+            
+            // Add AI-enhanced categories, subcategories, and platforms
+            if (link.aiClassification) {
+                if (link.aiClassification.category && link.aiClassification.category !== 'Other') {
+                    allCategories.add(link.aiClassification.category);
+                }
+                if (link.aiClassification.subcategory && link.aiClassification.subcategory !== 'Unknown') {
+                    allSubcategories.add(link.aiClassification.subcategory);
+                }
+                if (link.aiClassification.platform && link.aiClassification.platform !== 'Unknown') {
+                    allPlatforms.add(link.aiClassification.platform);
+                }
+            }
+            
+            if (link.domain) {
+                const cleanDomain = getCleanDomainName(link.domain);
+                allDomains.add(cleanDomain);
+            }
             if (link.creator) allCreators.add(link.creator);
             if (link.id) {
-                const year = new Date(parseInt(link.id)).getFullYear().toString();
-                if (year) allYears.add(year);
+                const monthYear = getMonthYearFromId(link.id);
+                if (monthYear !== 'Unknown') allMonths.add(monthYear);
+            }
+        });
+
+        // Combine categories with subcategories and platforms for a richer filter
+        const combinedCategories = new Set<string>();
+        combinedCategories.add('All');
+        
+        // Add main categories
+        Array.from(allCategories).forEach(cat => combinedCategories.add(cat));
+        
+        // Add subcategories with prefix
+        Array.from(allSubcategories).forEach(sub => combinedCategories.add(`📂 ${sub}`));
+        
+        // Add platforms with prefix
+        Array.from(allPlatforms).forEach(platform => combinedCategories.add(`🌐 ${platform}`));
+
+        // Sort months by date (most recent first)
+        const sortedMonths = Array.from(allMonths).sort((a, b) => {
+            if (a === 'Unknown' || b === 'Unknown') return 0;
+            
+            // Parse the month-year strings properly
+            try {
+                const dateA = new Date(Date.parse(a + " 1")); // Add day to make it parseable
+                const dateB = new Date(Date.parse(b + " 1"));
+                
+                if (isNaN(dateA.getTime()) || isNaN(dateB.getTime())) return 0;
+                
+                return dateB.getTime() - dateA.getTime();
+            } catch {
+                return 0;
             }
         });
 
         return {
-            categories: ['All', ...Array.from(allCategories)],
-            domains: ['All', ...Array.from(allDomains)],
-            years: ['All', ...Array.from(allYears)],
-            creators: ['All', ...Array.from(allCreators)],
+            categories: Array.from(combinedCategories).sort((a, b) => {
+                // Keep 'All' first
+                if (a === 'All') return -1;
+                if (b === 'All') return 1;
+                
+                // Sort main categories, then subcategories, then platforms
+                const aIsSubcategory = a.startsWith('📂');
+                const bIsSubcategory = b.startsWith('📂');
+                const aIsPlatform = a.startsWith('🌐');
+                const bIsPlatform = b.startsWith('🌐');
+                
+                if (!aIsSubcategory && !aIsPlatform && (bIsSubcategory || bIsPlatform)) return -1;
+                if ((aIsSubcategory || aIsPlatform) && !bIsSubcategory && !bIsPlatform) return 1;
+                if (aIsSubcategory && bIsPlatform) return -1;
+                if (aIsPlatform && bIsSubcategory) return 1;
+                
+                return a.localeCompare(b);
+            }),
+            domains: ['All', ...Array.from(allDomains).sort()],
+            months: ['All', ...sortedMonths],
+            creators: ['All', ...Array.from(allCreators).sort()],
         };
-    }, [allLinks]);
+    }, [allLinks, getMonthYearFromId]);
 
     const filteredLinks = useMemo(() => {
         let links = allLinks;
 
         if (activeCategory && activeCategory !== 'All') {
-            links = links.filter(link => link.category?.name === activeCategory);
+            links = links.filter(link => {
+                // Handle subcategory filtering (prefixed with 📂)
+                if (activeCategory.startsWith('📂 ')) {
+                    const subcategory = activeCategory.replace('📂 ', '');
+                    return link.aiClassification?.subcategory === subcategory;
+                }
+                
+                // Handle platform filtering (prefixed with 🌐)
+                if (activeCategory.startsWith('🌐 ')) {
+                    const platform = activeCategory.replace('🌐 ', '');
+                    return link.aiClassification?.platform === platform;
+                }
+                
+                // Handle main category filtering
+                return link.category?.name === activeCategory || 
+                       link.aiClassification?.category === activeCategory;
+            });
         }
         if (creatorFilter && creatorFilter !== 'All') {
             links = links.filter(link => link.creator === creatorFilter);
         }
         if (domainFilter && domainFilter !== 'All') {
-            links = links.filter(link => link.domain === domainFilter);
+            links = links.filter(link => {
+                const cleanDomain = getCleanDomainName(link.domain || '');
+                return cleanDomain === domainFilter;
+            });
         }
-        if (yearFilter && yearFilter !== 'All') {
-            links = links.filter(link => new Date(parseInt(link.id)).getFullYear().toString() === yearFilter);
+        if (monthFilter && monthFilter !== 'All') {
+            links = links.filter(link => doesMonthYearMatch(link.id, monthFilter));
         }
         if (searchQuery) {
             const lowercasedQuery = searchQuery.toLowerCase();
@@ -107,19 +287,19 @@ const SearchScreen = () => {
         }
 
         return links;
-    }, [allLinks, searchQuery, activeCategory, creatorFilter, domainFilter, yearFilter]);
+    }, [allLinks, searchQuery, activeCategory, creatorFilter, domainFilter, monthFilter, doesMonthYearMatch]);
 
     const clearAllFilters = () => {
         setSearchQuery('');
         setActiveCategory('All');
         setCreatorFilter('All');
         setDomainFilter('All');
-        setYearFilter('All');
+        setMonthFilter('All');
     };
 
     const areFiltersActive = useCallback(() => {
-        return searchQuery !== '' || activeCategory !== 'All' || creatorFilter !== 'All' || domainFilter !== 'All' || yearFilter !== 'All';
-    }, [searchQuery, activeCategory, creatorFilter, domainFilter, yearFilter]);
+        return searchQuery !== '' || activeCategory !== 'All' || creatorFilter !== 'All' || domainFilter !== 'All' || monthFilter !== 'All';
+    }, [searchQuery, activeCategory, creatorFilter, domainFilter, monthFilter]);
 
 
     const renderFilterModal = (visible: boolean, setVisible: (visible: boolean) => void, data: string[], onSelect: (value: string) => void, title: string) => (
@@ -185,18 +365,18 @@ const SearchScreen = () => {
             <View style={styles.filtersGrid}>
                 <View style={styles.filterRow}>
                     <TouchableOpacity style={styles.filterInput} onPress={() => setCreatorModalVisible(true)} activeOpacity={1}>
-                        <Text style={styles.filterText}>{creatorFilter === 'All' ? 'Creator/Author' : creatorFilter}</Text>
+                        <Text style={styles.filterText} numberOfLines={1}>{creatorFilter === 'All' ? 'Creator/Author' : creatorFilter}</Text>
                     </TouchableOpacity>
                     <TouchableOpacity style={styles.filterInput} onPress={() => setDomainModalVisible(true)} activeOpacity={1}>
-                        <Text style={styles.filterText}>{domainFilter === 'All' ? 'Domain/Platform' : domainFilter}</Text>
+                        <Text style={styles.filterText} numberOfLines={1}>{domainFilter === 'All' ? 'Domain/Platform' : domainFilter}</Text>
                     </TouchableOpacity>
                 </View>
                 <View style={styles.filterRow}>
-                    <TouchableOpacity style={styles.filterInput} onPress={() => setYearModalVisible(true)} activeOpacity={1}>
-                        <Text style={styles.filterText}>{yearFilter === 'All' ? 'Select Year' : yearFilter}</Text>
+                    <TouchableOpacity style={styles.filterInput} onPress={() => setMonthModalVisible(true)} activeOpacity={1}>
+                        <Text style={styles.filterText} numberOfLines={1}>{monthFilter === 'All' ? 'Select Month' : monthFilter}</Text>
                     </TouchableOpacity>
                     <TouchableOpacity style={styles.filterInput} onPress={() => setCategoryModalVisible(true)} activeOpacity={1}>
-                        <Text style={styles.filterText}>{activeCategory === 'All' ? 'Select Category' : activeCategory}</Text>
+                        <Text style={styles.filterText} numberOfLines={1}>{activeCategory === 'All' ? 'Select Category' : activeCategory}</Text>
                     </TouchableOpacity>
                 </View>
             </View>
@@ -215,7 +395,7 @@ const SearchScreen = () => {
 ), [
     creatorFilter,
     domainFilter,
-    yearFilter,
+    monthFilter,
     activeCategory,
     filteredLinks.length,
     areFiltersActive,
@@ -244,7 +424,7 @@ const SearchScreen = () => {
             {renderFilterModal(isCategoryModalVisible, setCategoryModalVisible, categories, setActiveCategory, 'Select Category')}
             {renderFilterModal(isCreatorModalVisible, setCreatorModalVisible, creators, setCreatorFilter, 'Select Creator')}
             {renderFilterModal(isDomainModalVisible, setDomainModalVisible, domains, setDomainFilter, 'Select Domain')}
-            {renderFilterModal(isYearModalVisible, setYearModalVisible, years, setYearFilter, 'Select Year')}
+            {renderFilterModal(isMonthModalVisible, setMonthModalVisible, months, setMonthFilter, 'Select Month')}
 
         </SafeAreaView>
     );
@@ -286,11 +466,14 @@ const styles = StyleSheet.create({
         shadowOffset: { width: 0, height: 1 },
         shadowOpacity: 0.05,
         shadowRadius: 2,
-        elevation: 2
+        elevation: 2,
+        minHeight: 44, // Fixed minimum height
+        justifyContent: 'center'
     },
     filterText: {
         fontSize: 14,
-        color: '#374151'
+        color: '#374151',
+        flexShrink: 1
     },
     categoriesSection: { marginTop: 24 },
     sectionTitle: {
@@ -341,12 +524,24 @@ const styles = StyleSheet.create({
         elevation: 3
     },
     linkCardHeader: { flexDirection: 'row', alignItems: 'center' },
-    favicon: { width: 40, height: 40, borderRadius: 8 },
+    favicon: { 
+        width: 40, 
+        height: 40, 
+        borderRadius: 8,
+        backgroundColor: '#F3F4F6' // Fallback background
+    },
     faviconFallback: {
         width: 40,
         height: 40,
         borderRadius: 8,
-        backgroundColor: '#E5E7EB'
+        backgroundColor: '#E5E7EB',
+        justifyContent: 'center',
+        alignItems: 'center'
+    },
+    faviconIcon: {
+        width: 20,
+        height: 20,
+        opacity: 0.6
     },
     linkInfo: { marginLeft: 12, flex: 1 },
     linkTitle: { fontSize: 16, fontWeight: 'bold', color: '#1F2937' },
@@ -356,9 +551,15 @@ const styles = StyleSheet.create({
         color: '#4B5563',
         fontSize: 14
     },
+    categoryContainer: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        marginTop: 12,
+        gap: 6,
+    },
     categoryBadge: {
         alignSelf: 'flex-start',
-        marginTop: 12,
         backgroundColor: '#E0E7FF',
         borderRadius: 20,
         paddingHorizontal: 12,
@@ -368,6 +569,28 @@ const styles = StyleSheet.create({
         color: '#4338CA',
         fontWeight: '600',
         fontSize: 12
+    },
+    subcategoryBadge: {
+        backgroundColor: '#FEF3C7',
+        borderRadius: 16,
+        paddingHorizontal: 8,
+        paddingVertical: 4
+    },
+    subcategoryText: {
+        color: '#92400E',
+        fontSize: 10,
+        fontWeight: '500'
+    },
+    platformBadge: {
+        backgroundColor: '#F3E8FF',
+        borderRadius: 16,
+        paddingHorizontal: 8,
+        paddingVertical: 4
+    },
+    platformText: {
+        color: '#7C3AED',
+        fontSize: 10,
+        fontWeight: '500'
     },
     emptyState: {
         alignItems: 'center',

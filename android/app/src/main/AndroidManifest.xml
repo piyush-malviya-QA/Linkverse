@@ -37,6 +37,10 @@
         <category android:name="android.intent.category.DEFAULT"/>
         <data android:mimeType="text/*"/>
       </intent-filter>
+      <intent-filter data-generated="true">
+        <action android:name="android.intent.action.android.intent.action.SEND"/>
+        <data android:mimeType="text/plain"/>
+      </intent-filter>
     </activity>
   </application>
 </manifest>
