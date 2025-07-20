@@ -1,74 +1,27 @@
 import * as FileSystem from 'expo-file-system';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
+import { decode } from 'he';
+import { decode as htmlEntitiesDecode } from 'html-entities';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Image, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import validator from 'validator';
 import { Link } from '../../interfaces/interfaces';
 import { generateLinkId } from '../../utils/idGenerator';
 import { categorizeLinkWithAI } from '../../utils/linkCategorization';
 
-
-// Dynamic HTML entity decoder for React Native
-const createHtmlEntityDecoder = () => {
-    // Comprehensive HTML entities map
-    const namedEntities: { [key: string]: string } = {
-        // Basic entities
-        '&quot;': '"', '&amp;': '&', '&lt;': '<', '&gt;': '>', '&apos;': "'",
-        '&#39;': "'", '&#x27;': "'", '&nbsp;': ' ',
-        // Extended entities
-        '&copy;': '©', '&reg;': '®', '&trade;': '™', '&euro;': '€', '&pound;': '£',
-        '&yen;': '¥', '&cent;': '¢', '&sect;': '§', '&para;': '¶', '&dagger;': '†',
-        '&Dagger;': '‡', '&bull;': '•', '&hellip;': '…', '&prime;': '′', '&Prime;': '″',
-        // Quotes and dashes
-        '&ldquo;': '"', '&rdquo;': '"', '&lsquo;': "'", '&rsquo;': "'",
-        '&sbquo;': '‚', '&bdquo;': '„', '&mdash;': '—', '&ndash;': '–',
-        // Math symbols
-        '&times;': '×', '&divide;': '÷', '&minus;': '−', '&plusmn;': '±',
-        '&sup1;': '¹', '&sup2;': '²', '&sup3;': '³', '&frac14;': '¼',
-        '&frac12;': '½', '&frac34;': '¾', '&deg;': '°', '&micro;': 'µ',
-        // Arrows
-        '&larr;': '←', '&uarr;': '↑', '&rarr;': '→', '&darr;': '↓',
-        '&harr;': '↔', '&crarr;': '↵', '&lArr;': '⇐', '&uArr;': '⇑',
-        '&rArr;': '⇒', '&dArr;': '⇓', '&hArr;': '⇔'
-    };
-
-    return {
-        decode: (text: string): string => {
-            if (!text) return text;
-
-            let decoded = text;
-
-            // Decode numeric entities (&#123; format)
-            decoded = decoded.replace(/&#(\d+);/g, (match, num) => {
-                const code = parseInt(num, 10);
-                return (code >= 0 && code <= 0x10FFFF) ? String.fromCharCode(code) : match;
-            });
-
-            // Decode hexadecimal entities (&#x1A; format)
-            decoded = decoded.replace(/&#x([a-fA-F0-9]+);/g, (match, hex) => {
-                const code = parseInt(hex, 16);
-                return (code >= 0 && code <= 0x10FFFF) ? String.fromCharCode(code) : match;
-            });
-
-            // Decode named entities
-            Object.entries(namedEntities).forEach(([entity, char]) => {
-                decoded = decoded.replace(new RegExp(entity.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), char);
-            });
-
-            return decoded;
-        },
-        
-        addEntity: (entity: string, character: string) => {
-            namedEntities[entity] = character;
-        }
-    };
+// LinkPreview API fetcher
+const fetchLinkPreview = async (url: string) => {
+    const apiKey = '044d8d9cc08923ddd7630cc7a1b6401e'; // Replace with your key
+    const apiUrl = `https://api.linkpreview.net/?key=${apiKey}&q=${encodeURIComponent(url)}`;
+    const response = await fetch(apiUrl);
+    if (!response.ok) throw new Error('LinkPreview API failed');
+    const data = await response.json();
+    return data;
 };
 
-// Create the decoder instance
-const htmlDecoder = createHtmlEntityDecoder();
-
-// Function to validate if input is a valid URL
+// Function to validate if input is a valid URL using validator package
 const validateUrl = (input: string): { isValid: boolean; url?: string; error?: string } => {
     if (!input || !input.trim()) {
         return { isValid: false, error: 'Please enter a URL' };
@@ -76,57 +29,36 @@ const validateUrl = (input: string): { isValid: boolean; url?: string; error?: s
 
     const trimmedInput = input.trim();
     
-    // Check for basic URL patterns
-    const urlPatterns = [
-        // Standard URLs with protocol
-        /^https?:\/\/.+\..+/i,
-        // URLs without protocol but with domain
-        /^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*\.[a-zA-Z]{2,}(\/.*)?$/,
-        // IP addresses
-        /^https?:\/\/(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)(:\d+)?(\/.*)?$/,
-        // Localhost variations
-        /^https?:\/\/localhost(:\d+)?(\/.*)?$/i,
-        /^localhost(:\d+)?(\/.*)?$/i
-    ];
-
-    // Check if input matches any URL pattern
-    const matchesPattern = urlPatterns.some(pattern => pattern.test(trimmedInput));
-    
-    if (!matchesPattern) {
-        return { isValid: false, error: 'Please enter a valid URL (e.g., example.com or https://example.com)' };
-    }
-
     // Try to construct a valid URL
     let formattedUrl = trimmedInput;
     if (!formattedUrl.startsWith('http://') && !formattedUrl.startsWith('https://')) {
         formattedUrl = 'https://' + formattedUrl;
     }
 
-    // Validate using URL constructor
-    try {
-        const urlObj = new URL(formattedUrl);
-        
-        // Additional validations
-        if (!urlObj.hostname) {
-            return { isValid: false, error: 'Invalid URL format' };
-        }
-
-        // Check for valid domain (must have at least one dot or be localhost)
-        if (!urlObj.hostname.includes('.') && !urlObj.hostname.toLowerCase().includes('localhost')) {
-            return { isValid: false, error: 'Please enter a valid domain name' };
-        }
-
-        return { isValid: true, url: formattedUrl };
-    } catch {
-        return { isValid: false, error: 'Invalid URL format' };
+    // Use validator.js to check if it's a valid URL
+    if (!validator.isURL(formattedUrl, { 
+        protocols: ['http', 'https'], 
+        require_protocol: true,
+        require_host: true,
+        require_valid_protocol: true 
+    })) {
+        return { isValid: false, error: 'Please enter a valid URL (e.g., example.com or https://example.com)' };
     }
+
+    return { isValid: true, url: formattedUrl };
 };
 
-// Function to sanitize HTML entities and clean up text
+// Function to sanitize HTML entities using the npm packages
 const sanitizeText = (text: string): string => {
     if (!text) return text;
     
-    const decoded = htmlDecoder.decode(text);
+    // Use 'he' package as primary decoder, fallback to html-entities
+    let decoded: string;
+    try {
+        decoded = decode(text);
+    } catch {
+        decoded = htmlEntitiesDecode(text);
+    }
     
     return decoded
         // Remove extra whitespaces and normalize
@@ -180,18 +112,6 @@ const AddLink = () => {
 
             const formattedUrl = validation.url!;
 
-            // Try to get URL info using fetch
-            const response = await fetch(formattedUrl, {
-                method: 'HEAD',
-                headers: {
-                    'User-Agent': 'Mozilla/5.0 (compatible; LinkBot/1.0)'
-                }
-            });
-
-            if (!response.ok) {
-                throw new Error('Unable to access the URL');
-            }
-
             // Extract domain from URL
             const urlObj = new URL(formattedUrl);
             const domain = urlObj.hostname;
@@ -199,8 +119,11 @@ const AddLink = () => {
             // Generate unique link ID using app ID + user ID
             const uniqueId = await generateLinkId(user?.sub || user?.email);
             
-            // Create basic link data with smart categorization
-            const aiResult = await categorizeLinkWithAI(formattedUrl);
+            // Start AI classification immediately (runs in parallel)
+            console.log('🤖 Starting AI classification...');
+            const aiClassificationPromise = categorizeLinkWithAI(formattedUrl);
+            
+            // Create basic link data
             const linkData: Partial<Link> = {
                 id: uniqueId,
                 url: formattedUrl,
@@ -208,47 +131,115 @@ const AddLink = () => {
                 description: `Link from ${domain}`,
                 domain: domain,
                 image: '', // No image for now
-                aiClassification: aiResult.aiClassification, // Store AI classification
                 creator: '',
                 createdAt: new Date().toISOString()
             };
 
-            // Try to get better metadata using a simple HTML fetch
+            // Try LinkPreview API first (priority method)
+            console.log('🔍 Trying LinkPreview API first for:', formattedUrl);
+            let metadataSuccess = false;
+            
+            // Use LinkPreview API to fetch metadata
             try {
-                if (!isMountedRef.current) return null;
-                const htmlResponse = await fetch(formattedUrl);
-                const html = await htmlResponse.text();
-                
-                // Extract title from HTML
-                const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i);
-                if (titleMatch) {
-                    linkData.title = sanitizeText(titleMatch[1]);
+                const linkPreviewData = await fetchLinkPreview(formattedUrl);
+                if (linkPreviewData) {
+                    console.log('✅ LinkPreview API successful');
+                    metadataSuccess = true;
+                    linkData.title = sanitizeText(linkPreviewData.title);
+                    linkData.description = sanitizeText(linkPreviewData.description);
+                    linkData.image = linkPreviewData.image;
                 }
-
-                // Extract meta description
-                const descMatch = html.match(/<meta[^>]*name=["|']description["|'][^>]*content=["|']([^"|']+)["|']/i);
-                if (descMatch) {
-                    linkData.description = sanitizeText(descMatch[1]);
-                }
-
-                // Re-categorize with better metadata using AI
-                const updatedAiResult = await categorizeLinkWithAI(formattedUrl, linkData.title, linkData.description);
-                linkData.aiClassification = updatedAiResult.aiClassification;
-
-                // Extract og:image, twitter:image, or any other image meta tags
-                const imageMatch = html.match(/<meta[^>]*(?:property=["|']og:image["|']|name=["|']twitter:image["|']|property=["|']twitter:image["|'])[^>]*content=["|']([^"|']+)["|']/i);
-                if (imageMatch) {
-                    let imageUrl = imageMatch[1].trim();
-                    // Handle relative URLs
-                    if (imageUrl.startsWith('/')) {
-                        imageUrl = urlObj.origin + imageUrl;
-                    } else if (!imageUrl.startsWith('http')) {
-                        imageUrl = urlObj.origin + '/' + imageUrl;
+            } catch (error: any) {
+                // Always try Microlink fallback if LinkPreview fails
+                try {
+                    const apiUrl = `https://api.microlink.io/?url=${encodeURIComponent(formattedUrl)}&meta=true`;
+                    const response = await fetch(apiUrl);
+                    const result = await response.json();
+                    if (result.status === 'success' && result.data) {
+                        linkData.title = sanitizeText(result.data.title);
+                        linkData.description = sanitizeText(result.data.description);
+                        linkData.image = result.data.image?.url || '';
+                        metadataSuccess = true;
+                        console.log('✅ Microlink HTTP fallback successful');
                     }
-                    linkData.image = imageUrl;
+                } catch (microlinkError) {
+                    console.log('Microlink HTTP fallback failed:', microlinkError);
+                }
+                // Log the original LinkPreview error for debugging
+                console.log('⚠️ LinkPreview API failed:', error);
+            }
+
+            // Fallback to HTML scraping if LinkPreview failed
+            if (!metadataSuccess) {
+                console.log('🔄 Falling back to HTML scraping');
+                
+                try {
+                    // Try to get URL info using fetch
+                    const response = await fetch(formattedUrl, {
+                        method: 'HEAD',
+                        headers: {
+                            'User-Agent': 'Mozilla/5.0 (compatible; LinkBot/1.0)'
+                        }
+                    });
+
+                    if (response.ok) {
+                        const htmlResponse = await fetch(formattedUrl);
+                        const html = await htmlResponse.text();
+                        
+                        // Extract title from HTML
+                        const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i);
+                        if (titleMatch) {
+                            linkData.title = sanitizeText(titleMatch[1]);
+                        }
+
+                        // Extract meta description
+                        const descMatch = html.match(/<meta[^>]*name=["|']description["|'][^>]*content=["|']([^"|']+)["|']/i);
+                        if (descMatch) {
+                            linkData.description = sanitizeText(descMatch[1]);
+                        }
+
+                        // Extract og:image, twitter:image, or any other image meta tags
+                        const imageMatch = html.match(/<meta[^>]*(?:property=["|']og:image["|']|name=["|']twitter:image["|']|property=["|']twitter:image["|'])[^>]*content=["|']([^"|']+)["|']/i);
+                        if (imageMatch) {
+                            let imageUrl = imageMatch[1].trim();
+                            // Handle relative URLs
+                            if (imageUrl.startsWith('/')) {
+                                imageUrl = urlObj.origin + imageUrl;
+                            } else if (!imageUrl.startsWith('http')) {
+                                imageUrl = urlObj.origin + '/' + imageUrl;
+                            }
+                            linkData.image = imageUrl;
+                        }
+                        
+                        console.log('✅ HTML scraping successful');
+                    }
+                } catch (error) {
+                    console.log('❌ HTML scraping also failed:', error);
+                }
+            }
+
+            // Wait for AI classification to complete (runs in parallel)
+            try {
+                console.log('⏳ Waiting for AI classification to complete...');
+                const aiResult = await aiClassificationPromise;
+                linkData.aiClassification = aiResult.aiClassification;
+                console.log('✅ AI classification completed');
+                
+                // If we have better metadata now, re-classify with enhanced data
+                if (metadataSuccess || linkData.title !== domain) {
+                    console.log('🔄 Re-running AI classification with enhanced metadata...');
+                    const enhancedAiResult = await categorizeLinkWithAI(formattedUrl, linkData.title, linkData.description);
+                    linkData.aiClassification = enhancedAiResult.aiClassification;
+                    console.log('✅ Enhanced AI classification completed');
                 }
             } catch (error) {
-                console.log('Could not fetch HTML metadata:', error);
+                console.log('❌ AI classification failed:', error);
+                // Set default classification
+                linkData.aiClassification = {
+                    category: 'Other',
+                    subcategory: 'Unknown',
+                    platform: 'Unknown'
+                };
             }
 
             return linkData;

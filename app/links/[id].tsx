@@ -197,7 +197,7 @@ const LinkDetails = () => {
                                              link.aiClassification.subcategory !== 'Unknown' && (
                                                 <View style={styles.subcategoryBadge}>
                                                     <Text style={styles.subcategoryText}>
-                                                        📂 {link.aiClassification.subcategory}
+                                                        {link.aiClassification.subcategory}
                                                     </Text>
                                                 </View>
                                             )}
@@ -226,6 +226,32 @@ const LinkDetails = () => {
                             {link.creator && (
                                 <Text style={styles.creatorText}>By: {link.creator}</Text>
                             )}
+                            
+                            {/* Date Information */}
+                            <View style={styles.dateSection}>
+                                {link.createdAt && (
+                                    <Text style={styles.dateText}>
+                                        📅 Added: {new Date(link.createdAt).toLocaleDateString('en-US', {
+                                            year: 'numeric',
+                                            month: 'short',
+                                            day: 'numeric',
+                                            hour: '2-digit',
+                                            minute: '2-digit'
+                                        })}
+                                    </Text>
+                                )}
+                                {link.updatedAt && link.updatedAt !== link.createdAt && (
+                                    <Text style={styles.dateText}>
+                                        🔄 Modified: {new Date(link.updatedAt).toLocaleDateString('en-US', {
+                                            year: 'numeric',
+                                            month: 'short',
+                                            day: 'numeric',
+                                            hour: '2-digit',
+                                            minute: '2-digit'
+                                        })}
+                                    </Text>
+                                )}
+                            </View>
                         </View>
 
                         {/* Action Buttons */}
@@ -461,6 +487,20 @@ const styles = StyleSheet.create({
         fontSize: 14,
         color: '#6B7280',
         fontStyle: 'italic',
+    },
+    dateSection: {
+        backgroundColor: '#F3F4F6',
+        borderRadius: 8,
+        padding: 12,
+        marginTop: 12,
+        borderWidth: 1,
+        borderColor: '#E5E7EB',
+    },
+    dateText: {
+        fontSize: 13,
+        color: '#4B5563',
+        marginBottom: 4,
+        fontWeight: '500',
     },
     actionsContainer: {
         flexDirection: 'row',

@@ -286,7 +286,7 @@ Return category, subcategory, and platform in JSON format exactly like this:
 {
   "category": "main category",
   "subcategory": "specific subcategory", 
-  "platform": "platform name or region"
+  "platform": "platform name"
 }
 
 Categories should be one of: Entertainment, E-commerce, Technology, Social Media, News, Finance, Education, Health, Government, Sports, Travel, Food, Fashion, Real Estate, Gaming, Business, or Other.
