@@ -201,11 +201,20 @@ const Index = () => {
     const fetchLinks = async () => {
         try {
             const fileUri = FileSystem.documentDirectory + 'links.json';
+            console.log('Index: Reading from file:', fileUri);
+            
             const fileContent = await FileSystem.readAsStringAsync(fileUri);
+            console.log('Index: Raw file content length:', fileContent.length);
+            console.log('Index: Raw file content preview:', fileContent.substring(0, 200));
+            
             const parsedLinks = JSON.parse(fileContent);
+            console.log('Index: Parsed links count:', parsedLinks.length);
+            console.log('Index: First link preview:', parsedLinks.length > 0 ? JSON.stringify(parsedLinks[0], null, 2) : 'No links');
+            
             // Don't reverse - links are already added in correct order (newest first)
             setLinks(parsedLinks);
-        } catch {
+        } catch (error) {
+            console.log('Index: Error loading links:', error);
             setLinks([]);
         }
     };
@@ -282,8 +291,27 @@ const Index = () => {
 
     const getFilteredLinks = () => {
         switch (activeTab) {
-            case 'Recent':
-                return links.slice(0, 10); // Show only recent 10 links
+            case 'Today':
+                // Show links added today
+                const today = new Date();
+                const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+                const todayEnd = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+                
+                return links.filter(link => {
+                    // Use createdAt if available, otherwise fall back to extracting date from ID
+                    let linkDate: Date;
+                    if (link.createdAt) {
+                        linkDate = new Date(link.createdAt);
+                    } else {
+                        // Fallback: extract timestamp from ID (for backward compatibility)
+                        try {
+                            linkDate = new Date(parseInt(link.id));
+                        } catch {
+                            return false; // Skip links with invalid dates
+                        }
+                    }
+                    return linkDate >= todayStart && linkDate < todayEnd;
+                });
             case 'Favorites':
                 return links.filter(link => link.isFavorite); // Show only favorite links
             default:
@@ -318,7 +346,7 @@ const Index = () => {
 
             <View style={styles.tabsContainer}>
                 <View style={styles.tabsWrapper}>
-                    {['All Links', 'Recent', 'Favorites'].map(tab => (
+                    {['All Links', 'Today', 'Favorites'].map(tab => (
                         <TouchableOpacity
                             key={tab}
                             style={[styles.tab, activeTab === tab && styles.activeTab]}

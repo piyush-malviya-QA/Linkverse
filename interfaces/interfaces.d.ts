@@ -95,7 +95,7 @@ export interface Link {
   image?: string;
   favicon?: string;
   domain?: string;
-  createdAt?: string;
-  updatedAt?: string;
+  createdAt: string; // Required field for tracking creation date
+  updatedAt?: string; // Optional field for tracking modification date
   isFavorite?: boolean;
 }

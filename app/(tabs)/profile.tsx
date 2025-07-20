@@ -1,10 +1,9 @@
 import { useIsFocused } from '@react-navigation/native';
 import * as FileSystem from 'expo-file-system';
 import { LinearGradient } from 'expo-linear-gradient';
-import React, { useEffect, useState } from 'react';
-import { Alert, Image, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { icons } from '../../constants/icons';
 import { Link } from '../../interfaces/interfaces';
 import { getAppInfo } from '../../utils/idGenerator';
 
@@ -17,14 +16,17 @@ const StatCard = ({ value, label }: { value: string | number, label: string }) =
 
 const ProfileContent = () => {
     const [activeTab, setActiveTab] = useState('profile');
-    const [autoAnalyze, setAutoAnalyze] = useState(false);
-    const [emailNotifications, setEmailNotifications] = useState(false);
     const [links, setLinks] = useState<Link[]>([]);
     const [appInfo, setAppInfo] = useState<{appId: string, timestamp: string} | null>(null);
+    const [userProfile, setUserProfile] = useState({
+        name: 'Guest User',
+        email: 'guest@linkverse.com',
+        mobile: ''
+    });
     const isFocused = useIsFocused();
     
     // Default user data since auth is removed
-    const user = { name: 'Guest User', email: 'guest@linkverse.com' };
+    const user = { name: userProfile.name, email: userProfile.email };
 
     const fetchLinks = async () => {
         try {
@@ -52,9 +54,35 @@ const ProfileContent = () => {
         );
     };
 
+    const saveProfile = async () => {
+        try {
+            const profileUri = FileSystem.documentDirectory + 'profile.json';
+            await FileSystem.writeAsStringAsync(profileUri, JSON.stringify(userProfile));
+            Alert.alert('Success', 'Profile saved successfully!');
+        } catch (error) {
+            console.error('Error saving profile:', error);
+            Alert.alert('Error', 'Failed to save profile');
+        }
+    };
+
+    const loadProfile = async () => {
+        try {
+            const profileUri = FileSystem.documentDirectory + 'profile.json';
+            const fileInfo = await FileSystem.getInfoAsync(profileUri);
+            if (fileInfo.exists) {
+                const profileContent = await FileSystem.readAsStringAsync(profileUri);
+                const savedProfile = JSON.parse(profileContent);
+                setUserProfile(savedProfile);
+            }
+        } catch (error) {
+            console.error('Error loading profile:', error);
+        }
+    };
+
     useEffect(() => {
         if (isFocused) {
             fetchLinks();
+            loadProfile();
             // Get app info for debugging
             getAppInfo().then(setAppInfo);
         }
@@ -62,26 +90,99 @@ const ProfileContent = () => {
 
     const getTopCategories = () => {
         const categoryCount: { [key: string]: number } = {};
+        const subcategorySet = new Set<string>();
+        
         links.forEach(link => {
-            if (link.category) {
-                categoryCount[link.category.name] = (categoryCount[link.category.name] || 0) + 1;
+            // Count primary categories (both manual and AI)
+            const primaryCategory = link.aiClassification?.category || link.category?.name;
+            if (primaryCategory && primaryCategory !== 'Other' && primaryCategory !== 'N/A') {
+                categoryCount[primaryCategory] = (categoryCount[primaryCategory] || 0) + 1;
+            }
+            
+            // Count subcategories from AI classification
+            if (link.aiClassification?.subcategory && 
+                link.aiClassification.subcategory !== 'Unknown' && 
+                link.aiClassification.subcategory !== 'Other') {
+                const subcategoryKey = link.aiClassification.subcategory;
+                categoryCount[subcategoryKey] = (categoryCount[subcategoryKey] || 0) + 1;
+                subcategorySet.add(subcategoryKey);
             }
         });
-        return Object.entries(categoryCount)
-            .sort(([, a], [, b]) => b - a)
-            .slice(0, 5)
-            .map(([name]) => name);
+        return {
+            categories: Object.entries(categoryCount)
+                .sort(([, a], [, b]) => b - a)
+                .slice(0, 8) // Show more categories to accommodate both primary and secondary
+                .map(([name, count]) => ({ name, count, isSubcategory: subcategorySet.has(name) })),
+            subcategorySet
+        };
     };
 
-    const exportData = async (format: 'json' | 'csv') => {
-        const content = format === 'json'
-            ? JSON.stringify(links, null, 2)
-            : 'URL,Title,Description\n' + links.map(l => `"${l.url}","${l.title}","${l.description}"`).join('\n');
-
-        const fileUri = FileSystem.documentDirectory + `links.${format}`;
-        await FileSystem.writeAsStringAsync(fileUri, content);
-        Alert.alert('Export Successful', `Your data has been exported to ${fileUri}`);
+    const getFavoritesCount = () => {
+        return links.filter(link => link.isFavorite).length;
     };
+
+    // const exportData = async () => {
+    //     try {
+    //         // Always fetch the latest links directly from the file
+    //         const fileUri = FileSystem.documentDirectory + 'links.json';
+    //         console.log('Export: Reading from file:', fileUri);
+            
+    //         const fileInfo = await FileSystem.getInfoAsync(fileUri);
+    //         console.log('Export: File exists:', fileInfo.exists);
+            
+    //         let linksToExport = [];
+    //         if (fileInfo.exists) {
+    //             const fileContent = await FileSystem.readAsStringAsync(fileUri);
+    //             console.log('Export: Raw file content length:', fileContent.length);
+    //             console.log('Export: Raw file content preview:', fileContent.substring(0, 200));
+                
+    //             linksToExport = JSON.parse(fileContent);
+    //             console.log('Export: Parsed links count:', linksToExport.length);
+    //             console.log('Export: First link preview:', linksToExport.length > 0 ? JSON.stringify(linksToExport[0], null, 2) : 'No links');
+    //         }
+            
+    //         if (linksToExport.length === 0) {
+    //             Alert.alert('No Data', 'There are no links to export.');
+    //             return;
+    //         }
+
+    //         const content = JSON.stringify(linksToExport, null, 2);
+    //         const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+    //         const fileName = `linkverse-export-${timestamp}.json`;
+            
+    //         // Create file in cache directory first (temporary location)
+    //         const exportFileUri = FileSystem.cacheDirectory + fileName;
+            
+    //         await FileSystem.writeAsStringAsync(exportFileUri, content);
+            
+    //         // Always use Share to let user choose where to save (including Downloads)
+    //         Alert.alert(
+    //             'Export Ready',
+    //             `Your ${linksToExport.length} links have been prepared for export.\n\nTap 'Save to Device' to choose where to save the file (Downloads, Cloud, etc.)`,
+    //             [
+    //                 {
+    //                     text: 'Save to Device',
+    //                     onPress: async () => {
+    //                         try {
+    //                             await Share.share({
+    //                                 url: exportFileUri,
+    //                                 title: 'Save Linkverse Export',
+    //                                 message: `Export your ${linksToExport.length} Linkverse links`,
+    //                             });
+    //                         } catch (error) {
+    //                             console.error('Share error:', error);
+    //                             Alert.alert('Export Failed', 'Unable to export the file. Please try again.');
+    //                         }
+    //                     }
+    //                 },
+    //                 { text: 'Cancel', style: 'cancel' }
+    //             ]
+    //         );
+    //     } catch (error) {
+    //         console.error('Export error:', error);
+    //         Alert.alert('Export Failed', 'There was an error exporting your data. Please try again.');
+    //     }
+    // };
 
     const deleteAllData = async () => {
         Alert.alert(
@@ -114,49 +215,27 @@ const ProfileContent = () => {
                         <TextInput 
                             placeholder="Full Name" 
                             style={styles.input} 
-                            value={user?.name || ''} 
-                            editable={false}
+                            value={userProfile.name} 
+                            onChangeText={(text) => setUserProfile(prev => ({...prev, name: text}))}
                         />
                         <TextInput 
                             placeholder="Email" 
                             style={styles.input} 
-                            value={user?.email || ''} 
-                            editable={false}
+                            value={userProfile.email} 
+                            onChangeText={(text) => setUserProfile(prev => ({...prev, email: text}))}
                         />
-                        <TextInput placeholder="Website" style={styles.input} />
-                        <TextInput placeholder="Location" style={styles.input} />
-                        <TextInput placeholder="Bio" multiline style={[styles.input, { height: 100 }]} />
-                        <TouchableOpacity style={styles.button}>
+                        <TextInput 
+                            placeholder="Mobile Number" 
+                            style={styles.input} 
+                            value={userProfile.mobile} 
+                            onChangeText={(text) => setUserProfile(prev => ({...prev, mobile: text}))}
+                        />
+                        <TouchableOpacity style={styles.button} onPress={saveProfile}>
                             <Text style={styles.buttonText}>Save Profile</Text>
                         </TouchableOpacity>
                     </View>
                 );
             case 'settings':
-                return (
-                    <View style={styles.contentCard}>
-                        <Text style={styles.contentTitle}>Account Settings</Text>
-                        <TouchableOpacity style={styles.settingItem}>
-                            <Text style={styles.settingText}>Theme</Text>
-                            <Image source={icons.arrow} style={styles.arrowIcon} />
-                        </TouchableOpacity>
-                        <TouchableOpacity style={styles.settingItem}>
-                            <Text style={styles.settingText}>Default View</Text>
-                            <Image source={icons.arrow} style={styles.arrowIcon} />
-                        </TouchableOpacity>
-                        <View style={styles.settingItem}>
-                            <Text style={styles.settingText}>Auto-analyze Links</Text>
-                            <Switch onValueChange={setAutoAnalyze} value={autoAnalyze} />
-                        </View>
-                        <View style={styles.settingItem}>
-                            <Text style={styles.settingText}>Email Notifications</Text>
-                            <Switch onValueChange={setEmailNotifications} value={emailNotifications} />
-                        </View>
-                        <TouchableOpacity style={styles.button}>
-                            <Text style={styles.buttonText}>Save Settings</Text>
-                        </TouchableOpacity>
-                    </View>
-                );
-            case 'data':
                 return (
                     <>
                         <View style={styles.contentCard}>
@@ -169,15 +248,12 @@ const ProfileContent = () => {
                                 </>
                             )}
                         </View>
-                        <View style={styles.contentCard}>
+                        {/* <View style={styles.contentCard}>
                             <Text style={styles.contentTitle}>Export Your Data</Text>
-                            <TouchableOpacity onPress={() => exportData('json')} style={[styles.button, { backgroundColor: '#10B981' }]}>
+                            <TouchableOpacity onPress={exportData} style={[styles.button, { backgroundColor: '#10B981' }]}>
                                 <Text style={styles.buttonText}>Export as JSON</Text>
                             </TouchableOpacity>
-                            <TouchableOpacity onPress={() => exportData('csv')} style={[styles.button, { backgroundColor: '#3B82F6', marginTop: 12 }]}>
-                                <Text style={styles.buttonText}>Export as CSV</Text>
-                            </TouchableOpacity>
-                        </View>
+                        </View> */}
                         <View style={[styles.contentCard, { backgroundColor: '#FEE2E2', borderColor: '#FCA5A5', borderWidth: 1 }]}>
                             <Text style={[styles.contentTitle, { color: '#DC2626' }]}>Danger Zone</Text>
                             <TouchableOpacity onPress={deleteAllData} style={[styles.button, { backgroundColor: '#DC2626' }]}>
@@ -203,31 +279,41 @@ const ProfileContent = () => {
                     </View>
                     <View style={styles.profileSection}>
                         <View style={styles.avatar}>
-                            <Text style={styles.avatarText}>{(user?.name?.[0] || user?.email?.[0] || "U").toUpperCase()}</Text>
+                            <Text style={styles.avatarText}>{(userProfile.name?.[0] || userProfile.email?.[0] || "U").toUpperCase()}</Text>
                         </View>
-                        <Text style={styles.username}>{user?.name || "User"}</Text>
-                        <Text style={styles.email}>{user?.email || "user@example.com"}</Text>
+                        <Text style={styles.username}>{userProfile.name || "User"}</Text>
+                        <Text style={styles.email}>{userProfile.email || "user@example.com"}</Text>
                     </View>
 
                     <View style={styles.statsContainer}>
                         <StatCard value={links.length} label="Total Links" />
-                        <StatCard value={getTopCategories().length} label="Categories" />
-                        <StatCard value="0" label="Favorites" />
+                        <StatCard value={getTopCategories().categories.length} label="Categories" />
+                        <StatCard value={getFavoritesCount()} label="Favorites" />
                     </View>
 
                     <View style={styles.card}>
                         <Text style={styles.cardTitle}>Top Categories</Text>
                         <View style={styles.categoriesContainer}>
-                            {getTopCategories().map((category, index) => (
-                                <View key={index} style={styles.categoryBadge}>
-                                    <Text style={styles.categoryText}>{category}</Text>
+                            {getTopCategories().categories.map((category, index) => (
+                                <View key={index} style={[
+                                    styles.categoryBadge, 
+                                    category.isSubcategory ? styles.subcategoryBadge : {}
+                                ]}>
+                                    <Text style={[
+                                        styles.categoryText,
+                                        category.isSubcategory ? styles.subcategoryText : {}
+                                    ]}>{category.name}</Text>
+                                    <Text style={[
+                                        styles.categoryCount,
+                                        category.isSubcategory ? styles.subcategoryCount : {}
+                                    ]}>({category.count})</Text>
                                 </View>
                             ))}
                         </View>
                     </View>
 
                     <View style={styles.tabsWrapper}>
-                        {['profile', 'settings', 'data'].map(tab => (
+                        {['profile', 'settings'].map(tab => (
                             <TouchableOpacity
                                 key={tab}
                                 style={[styles.tab, activeTab === tab && styles.activeTab]}
@@ -265,8 +351,12 @@ const styles = StyleSheet.create({
     card: { backgroundColor: 'white', borderRadius: 16, margin: 24, padding: 24, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 4, elevation: 3 },
     cardTitle: { fontSize: 20, fontWeight: 'bold', color: '#1F2937', marginBottom: 16 },
     categoriesContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-    categoryBadge: { backgroundColor: '#E0E7FF', borderRadius: 20, paddingHorizontal: 12, paddingVertical: 6 },
+    categoryBadge: { backgroundColor: '#E0E7FF', borderRadius: 20, paddingHorizontal: 12, paddingVertical: 6, flexDirection: 'row', alignItems: 'center' },
     categoryText: { color: '#4338CA', fontWeight: '600' },
+    categoryCount: { color: '#4338CA', fontWeight: '400', fontSize: 12, marginLeft: 4 },
+    subcategoryBadge: { backgroundColor: '#DBEAFE' },
+    subcategoryText: { color: '#1E40AF', fontSize: 12 },
+    subcategoryCount: { color: '#1E40AF', fontSize: 11 },
     tabsWrapper: { flexDirection: 'row', backgroundColor: '#E5E7EB', borderRadius: 25, marginHorizontal: 24, padding: 4 },
     tab: { flex: 1, paddingVertical: 10, alignItems: 'center', borderRadius: 25 },
     activeTab: { backgroundColor: 'white', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 4, elevation: 3 },

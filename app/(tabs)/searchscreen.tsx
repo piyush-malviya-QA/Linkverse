@@ -117,9 +117,16 @@ const SearchScreen = () => {
     };
 
     // Helper function to format month-year from link ID
-    const getMonthYearFromId = useCallback((linkId: string): string => {
+    const getMonthYearFromLink = useCallback((link: Link): string => {
         try {
-            const date = new Date(parseInt(linkId));
+            // Use createdAt field if available, otherwise fall back to ID extraction
+            let date: Date;
+            if (link.createdAt) {
+                date = new Date(link.createdAt);
+            } else {
+                // Fallback: extract timestamp from ID (for backward compatibility)
+                date = new Date(parseInt(link.id));
+            }
             const month = date.toLocaleDateString('en-US', { month: 'long' });
             const year = date.getFullYear();
             return `${month} ${year}`;
@@ -129,10 +136,10 @@ const SearchScreen = () => {
     }, []);
 
     // Helper function to check if month-year matches filter
-    const doesMonthYearMatch = useCallback((linkId: string, filterValue: string): boolean => {
+    const doesMonthYearMatch = useCallback((link: Link, filterValue: string): boolean => {
         if (filterValue === 'All') return true;
-        return getMonthYearFromId(linkId) === filterValue;
-    }, [getMonthYearFromId]);
+        return getMonthYearFromLink(link) === filterValue;
+    }, [getMonthYearFromLink]);
 
     const fetchLinks = async () => {
         try {
@@ -153,7 +160,7 @@ const SearchScreen = () => {
         }
     }, [isFocused]);
 
-    const { categories, domains, months, creators } = useMemo(() => {
+    const { categories, domains, months, creators, subcategories } = useMemo(() => {
         const allCategories = new Set<string>();
         const allSubcategories = new Set<string>();
         const allPlatforms = new Set<string>();
@@ -184,23 +191,22 @@ const SearchScreen = () => {
             }
             if (link.creator) allCreators.add(link.creator);
             if (link.id) {
-                const monthYear = getMonthYearFromId(link.id);
+                const monthYear = getMonthYearFromLink(link);
                 if (monthYear !== 'Unknown') allMonths.add(monthYear);
             }
         });
 
-        // Combine categories with subcategories and platforms for a richer filter
+        // Combine categories with subcategories for the filter (exclude platforms)
         const combinedCategories = new Set<string>();
         combinedCategories.add('All');
         
         // Add main categories
         Array.from(allCategories).forEach(cat => combinedCategories.add(cat));
         
-        // Add subcategories with prefix
-        Array.from(allSubcategories).forEach(sub => combinedCategories.add(`📂 ${sub}`));
+        // Add subcategories without prefix
+        Array.from(allSubcategories).forEach(sub => combinedCategories.add(sub));
         
-        // Add platforms with prefix
-        Array.from(allPlatforms).forEach(platform => combinedCategories.add(`🌐 ${platform}`));
+        // Platforms are shown in individual link cards, not in category filter
 
         // Sort months by date (most recent first)
         const sortedMonths = Array.from(allMonths).sort((a, b) => {
@@ -225,40 +231,31 @@ const SearchScreen = () => {
                 if (a === 'All') return -1;
                 if (b === 'All') return 1;
                 
-                // Sort main categories, then subcategories, then platforms
-                const aIsSubcategory = a.startsWith('📂');
-                const bIsSubcategory = b.startsWith('📂');
-                const aIsPlatform = a.startsWith('🌐');
-                const bIsPlatform = b.startsWith('🌐');
+                // Sort main categories first, then subcategories
+                const aIsSubcategory = allSubcategories.has(a);
+                const bIsSubcategory = allSubcategories.has(b);
                 
-                if (!aIsSubcategory && !aIsPlatform && (bIsSubcategory || bIsPlatform)) return -1;
-                if ((aIsSubcategory || aIsPlatform) && !bIsSubcategory && !bIsPlatform) return 1;
-                if (aIsSubcategory && bIsPlatform) return -1;
-                if (aIsPlatform && bIsSubcategory) return 1;
+                // Main categories before subcategories
+                if (!aIsSubcategory && bIsSubcategory) return -1;
+                if (aIsSubcategory && !bIsSubcategory) return 1;
                 
                 return a.localeCompare(b);
             }),
             domains: ['All', ...Array.from(allDomains).sort()],
             months: ['All', ...sortedMonths],
             creators: ['All', ...Array.from(allCreators).sort()],
+            subcategories: allSubcategories, // Add subcategories to the returned object
         };
-    }, [allLinks, getMonthYearFromId]);
+    }, [allLinks, getMonthYearFromLink]);
 
     const filteredLinks = useMemo(() => {
         let links = allLinks;
 
         if (activeCategory && activeCategory !== 'All') {
             links = links.filter(link => {
-                // Handle subcategory filtering (prefixed with 📂)
-                if (activeCategory.startsWith('📂 ')) {
-                    const subcategory = activeCategory.replace('📂 ', '');
-                    return link.aiClassification?.subcategory === subcategory;
-                }
-                
-                // Handle platform filtering (prefixed with 🌐)
-                if (activeCategory.startsWith('🌐 ')) {
-                    const platform = activeCategory.replace('🌐 ', '');
-                    return link.aiClassification?.platform === platform;
+                // Check if the selected category is a subcategory
+                if (subcategories.has(activeCategory)) {
+                    return link.aiClassification?.subcategory === activeCategory;
                 }
                 
                 // Handle main category filtering
@@ -276,7 +273,7 @@ const SearchScreen = () => {
             });
         }
         if (monthFilter && monthFilter !== 'All') {
-            links = links.filter(link => doesMonthYearMatch(link.id, monthFilter));
+            links = links.filter(link => doesMonthYearMatch(link, monthFilter));
         }
         if (searchQuery) {
             const lowercasedQuery = searchQuery.toLowerCase();
