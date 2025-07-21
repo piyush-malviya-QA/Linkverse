@@ -1,12 +1,13 @@
 import { useIsFocused } from '@react-navigation/native';
 import * as FileSystem from 'expo-file-system';
 import { LinearGradient } from 'expo-linear-gradient';
+import * as Linking from 'expo-linking';
+import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Alert, FlatList, Image, Modal, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { icons } from '../../constants/icons';
 import { Link } from '../../interfaces/interfaces';
-
-import { FlatList, Image, Modal, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 // Helper function to get favicon URL
 const getFaviconUrl = (domain: string): string => {
@@ -19,62 +20,98 @@ const getFaviconUrl = (domain: string): string => {
     return `https://www.google.com/s2/favicons?sz=64&domain=${cleanDomain}`;
 };
 
-const FaviconImage = ({ domain, favicon }: { domain?: string, favicon?: string }) => {
-    const [imageError, setImageError] = useState(false);
-    const faviconUrl = favicon || getFaviconUrl(domain || '');
-    
-    if (!faviconUrl || imageError) {
-        return (
-            <View style={styles.faviconFallback}>
-                <Image source={icons.link} style={styles.faviconIcon} />
-            </View>
-        );
-    }
-    
-    return (
-        <Image 
-            source={{ uri: faviconUrl }} 
-            style={styles.favicon}
-            onError={() => setImageError(true)}
-        />
-    );
-};
-
 const LinkCard = ({ item }: { item: Link }) => {
+    const handlePress = async () => {
+        try {
+            if (item.url) {
+                await Linking.openURL(item.url);
+            }
+        } catch {
+            Alert.alert('Error', 'Unable to open the link');
+        }
+    };
+
+    const handleLongPress = () => {
+        router.push(`/links/${item.id}`);
+    };
+
+    // Get thumbnail image (either the extracted image or favicon)
+    const getThumbnail = () => {
+        if (item.image) {
+            return item.image;
+        }
+        return getFaviconUrl(item.domain || '');
+    };
+
+    const [imageError, setImageError] = useState(false);
+
     return (
-        <View style={styles.linkCard}>
-            <View style={styles.linkCardHeader}>
-                <FaviconImage domain={item.domain} favicon={item.favicon} />
-                <View style={styles.linkInfo}>
-                    <Text style={styles.linkTitle} numberOfLines={1}>{item.title}</Text>
-                    <Text style={styles.linkDomain} numberOfLines={1}>{item.domain}</Text>
+        <TouchableOpacity 
+            style={styles.linkCard}
+            onPress={handlePress}
+            onLongPress={handleLongPress}
+            activeOpacity={0.7}
+            delayLongPress={500}
+        >
+            <View style={styles.cardContent}>
+                {/* Thumbnail */}
+                <View style={styles.thumbnailContainer}>
+                    {!imageError ? (
+                        <Image 
+                            source={{ uri: getThumbnail() }}
+                            style={styles.thumbnail}
+                            resizeMode="cover"
+                            onError={() => setImageError(true)}
+                        />
+                    ) : (
+                        <View style={[styles.thumbnail, styles.thumbnailFallback]}>
+                            <Image source={icons.link} style={styles.thumbnailIcon} />
+                        </View>
+                    )}
                 </View>
-            </View>
-            <Text style={styles.linkDescription} numberOfLines={2}>{item.description}</Text>
-            <View style={styles.categoryContainer}>
-                <View style={styles.categoryBadge}>
-                    <Text style={styles.categoryText}>
-                        {item.aiClassification?.category || item.category?.name || 'N/A'}
-                        {item.isAnalyzing && ' 🔄'}
-                        {item.aiClassification && !item.isAnalyzing && ' ✓'}
+
+                {/* Content */}
+                <View style={styles.contentContainer}>
+                    {/* Title */}
+                    <Text style={styles.linkTitle} numberOfLines={1}>
+                        {item.title}
                     </Text>
+                    
+                    {/* Domain */}
+                    <Text style={styles.linkDomain} numberOfLines={1}>
+                        {item.domain}
+                    </Text>
+                    
+                    {/* Description */}
+                    {item.description && (
+                        <Text style={styles.linkDescription} numberOfLines={2}>
+                            {item.description}
+                        </Text>
+                    )}
+                    
+                    {/* Badges */}
+                    <View style={styles.badgeContainer}>
+                        {/* Category Badge */}
+                        <View style={styles.categoryBadge}>
+                            <Text style={styles.categoryText}>
+                                {item.aiClassification?.category || item.category?.name || 'General'}
+                                {item.isAnalyzing && ' 🔄'}
+                                {item.aiClassification && !item.isAnalyzing && ' ✓'}
+                            </Text>
+                        </View>
+                        
+                        {/* Domain Badge */}
+                        {item.domain && (
+                            <View style={styles.domainBadge}>
+                                <Text style={styles.domainText}>
+                                    {item.domain.replace(/^www\./, '')}
+                                </Text>
+                            </View>
+                        )}
+                    </View>
                 </View>
-                {item.aiClassification?.subcategory && item.aiClassification.subcategory !== 'Unknown' && (
-                    <View style={styles.subcategoryBadge}>
-                        <Text style={styles.subcategoryText}>
-                            {item.aiClassification.subcategory}
-                        </Text>
-                    </View>
-                )}
-                {item.aiClassification?.platform && item.aiClassification.platform !== 'Unknown' && (
-                    <View style={styles.platformBadge}>
-                        <Text style={styles.platformText}>
-                            🌐 {item.aiClassification.platform}
-                        </Text>
-                    </View>
-                )}
             </View>
-        </View>
+        </TouchableOpacity>
     );
 };
 
@@ -520,74 +557,77 @@ const styles = StyleSheet.create({
         shadowRadius: 4,
         elevation: 3
     },
-    linkCardHeader: { flexDirection: 'row', alignItems: 'center' },
-    favicon: { 
-        width: 40, 
-        height: 40, 
-        borderRadius: 8,
-        backgroundColor: '#F3F4F6' // Fallback background
+    cardContent: {
+        flexDirection: 'row',
+        alignItems: 'flex-start'
     },
-    faviconFallback: {
-        width: 40,
-        height: 40,
-        borderRadius: 8,
-        backgroundColor: '#E5E7EB',
+    thumbnailContainer: {
+        marginRight: 16
+    },
+    thumbnail: {
+        width: 80,
+        height: 80,
+        borderRadius: 12,
+        backgroundColor: '#F3F4F6'
+    },
+    thumbnailFallback: {
         justifyContent: 'center',
-        alignItems: 'center'
+        alignItems: 'center',
+        backgroundColor: '#E5E7EB'
     },
-    faviconIcon: {
-        width: 20,
-        height: 20,
+    thumbnailIcon: {
+        width: 30,
+        height: 30,
         opacity: 0.6
     },
-    linkInfo: { marginLeft: 12, flex: 1 },
-    linkTitle: { fontSize: 16, fontWeight: 'bold', color: '#1F2937' },
-    linkDomain: { fontSize: 14, color: '#6B7280' },
-    linkDescription: {
-        marginTop: 12,
-        color: '#4B5563',
-        fontSize: 14
+    contentContainer: {
+        flex: 1,
+        justifyContent: 'flex-start'
     },
-    categoryContainer: {
+    linkTitle: { 
+        fontSize: 16, 
+        fontWeight: 'bold', 
+        color: '#1F2937',
+        marginBottom: 4
+    },
+    linkDomain: { 
+        fontSize: 14, 
+        color: '#6B7280',
+        marginBottom: 6
+    },
+    linkDescription: {
+        color: '#4B5563',
+        fontSize: 14,
+        lineHeight: 20,
+        marginBottom: 8
+    },
+    badgeContainer: {
         flexDirection: 'row',
         flexWrap: 'wrap',
         alignItems: 'center',
-        marginTop: 12,
-        gap: 6,
+        gap: 6
     },
     categoryBadge: {
-        alignSelf: 'flex-start',
         backgroundColor: '#E0E7FF',
-        borderRadius: 20,
-        paddingHorizontal: 12,
-        paddingVertical: 6
+        borderRadius: 16,
+        paddingHorizontal: 10,
+        paddingVertical: 4
     },
     categoryText: {
         color: '#4338CA',
         fontWeight: '600',
-        fontSize: 12
+        fontSize: 11
     },
-    subcategoryBadge: {
-        backgroundColor: '#FEF3C7',
+    domainBadge: {
+        backgroundColor: '#F3F4F6',
         borderRadius: 16,
-        paddingHorizontal: 8,
+        paddingHorizontal: 10,
         paddingVertical: 4
     },
-    subcategoryText: {
-        color: '#92400E',
-        fontSize: 10,
-        fontWeight: '500'
-    },
-    platformBadge: {
-        backgroundColor: '#F3E8FF',
-        borderRadius: 16,
-        paddingHorizontal: 8,
-        paddingVertical: 4
-    },
-    platformText: {
-        color: '#7C3AED',
-        fontSize: 10,
-        fontWeight: '500'
+    domainText: {
+        color: '#6B7280',
+        fontWeight: '500',
+        fontSize: 11
     },
     emptyState: {
         alignItems: 'center',

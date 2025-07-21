@@ -71,7 +71,7 @@ const AddLink = () => {
     const [isAnalyzing, setIsAnalyzing] = useState(false);
     const [autoSaveStatus, setAutoSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
     const [linkData, setLinkData] = useState<Partial<Link> | null>(null);
-    const { sharedUrl } = useLocalSearchParams();
+    const { sharedUrl, contentType } = useLocalSearchParams();
     const isMountedRef = useRef(true);
     const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const sharedUrlTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -98,6 +98,50 @@ const AddLink = () => {
             sharedUrlTimeoutRef.current = null;
         }
     }, []);
+
+    const analyzeImage = useCallback(async (imageUri: string): Promise<Partial<Link> | null> => {
+        try {
+            if (!isMountedRef.current) return null;
+            setIsAnalyzing(true);
+            
+            // Generate unique link ID using app ID + user ID
+            const uniqueId = await generateLinkId(user?.sub || user?.email);
+            
+            // Create basic link data for image
+            const linkData: Partial<Link> = {
+                id: uniqueId,
+                url: imageUri,
+                title: 'Shared Image',
+                description: 'Image shared from another app',
+                domain: 'local',
+                image: imageUri,
+                aiClassification: {
+                    category: 'Media',
+                    subcategory: 'Image',
+                    platform: 'Unknown'
+                },
+                creator: '',
+                createdAt: new Date().toISOString()
+            };
+
+            // Try to categorize the image using AI if it's accessible
+            try {
+                const aiResult = await categorizeLinkWithAI(imageUri, 'Shared Image', 'Image shared from another app');
+                linkData.aiClassification = aiResult.aiClassification;
+            } catch (error) {
+                console.log('Could not categorize image with AI:', error);
+            }
+
+            return linkData;
+        } catch (error) {
+            console.error('Error analyzing image:', error);
+            throw error;
+        } finally {
+            if (isMountedRef.current) {
+                setIsAnalyzing(false);
+            }
+        }
+    }, [user]);
 
     const analyzeLink = useCallback(async (linkUrl: string): Promise<Partial<Link> | null> => {
         try {
@@ -370,7 +414,7 @@ const AddLink = () => {
         }
     }, [clearAllStates]);
 
-    const handleUrlChange = useCallback(async (newUrl: string) => {
+    const handleUrlChange = useCallback(async (newUrl: string, isImageContent: boolean = false) => {
         if (!isMountedRef.current) return;
         
         setUrl(newUrl);
@@ -378,6 +422,26 @@ const AddLink = () => {
         // Reset auto-save status and link data
         setAutoSaveStatus('idle');
         setLinkData(null);
+        
+        // Handle image content differently
+        if (isImageContent) {
+            try {
+                const analyzed = await analyzeImage(newUrl);
+                if (!isMountedRef.current || !analyzed) return;
+                
+                setLinkData(analyzed);
+                
+                // Auto-save after analysis
+                await handleAutoSave(analyzed);
+            } catch (error) {
+                console.error('Auto-analysis of image failed:', error);
+                if (isMountedRef.current) {
+                    setAutoSaveStatus('error');
+                    setLinkData(null);
+                }
+            }
+            return;
+        }
         
         // Only analyze if URL looks complete and is valid
         if (newUrl.trim().length > 3) {
@@ -407,7 +471,7 @@ const AddLink = () => {
                 }
             }
         }
-    }, [analyzeLink, handleAutoSave]);
+    }, [analyzeLink, analyzeImage, handleAutoSave]);
 
     // Clear all states when component mounts (fresh navigation)
     useEffect(() => {
@@ -440,24 +504,56 @@ const AddLink = () => {
             // Set the URL and start analysis
             setUrl(currentSharedUrl);
             
+            // Check if this is image content
+            const isImageContent = contentType === 'image';
+            
             // Use a small delay to ensure state updates are processed
             sharedUrlTimeoutRef.current = setTimeout(() => {
                 if (isMountedRef.current) {
-                    handleUrlChange(currentSharedUrl);
+                    handleUrlChange(currentSharedUrl, isImageContent);
                 }
                 sharedUrlTimeoutRef.current = null;
             }, 100);
         }
-    }, [sharedUrl, handleUrlChange]);
+    }, [sharedUrl, contentType, handleUrlChange]);
+
+    // Debug: Log when component mounts and receives shared URL
+    useEffect(() => {
+        console.log('AddLink component mounted, sharedUrl:', sharedUrl, 'contentType:', contentType);
+        
+        // If we have a shared URL but it's not being processed, try again
+        if (sharedUrl && !processedSharedUrlRef.current) {
+            console.log('Retrying shared URL processing after mount');
+            setTimeout(() => {
+                if (isMountedRef.current && sharedUrl) {
+                    const currentSharedUrl = typeof sharedUrl === 'string' ? sharedUrl : null;
+                    if (currentSharedUrl) {
+                        processedSharedUrlRef.current = currentSharedUrl;
+                        setUrl(currentSharedUrl);
+                        const isImageContent = contentType === 'image';
+                        handleUrlChange(currentSharedUrl, isImageContent);
+                    }
+                }
+            }, 200);
+        }
+    }, [sharedUrl, contentType, handleUrlChange]);
+
+    useEffect(() => {
+        console.log('sharedUrl changed to:', sharedUrl);
+    }, [sharedUrl]);
 
     const getStatusMessage = () => {
+        const isImageContent = contentType === 'image';
+        
         switch (autoSaveStatus) {
             case 'saving':
-                return 'Saving link...';
+                return isImageContent ? 'Saving image...' : 'Saving link...';
             case 'saved':
-                return 'Link saved successfully!';
+                return isImageContent ? 'Image saved successfully!' : 'Link saved successfully!';
             case 'error':
-                return 'Failed to analyze or save link. Please check URL and try again.';
+                return isImageContent ? 
+                    'Failed to save image. Please try again.' : 
+                    'Failed to analyze or save link. Please check URL and try again.';
             default:
                 return '';
         }
@@ -476,28 +572,40 @@ const AddLink = () => {
         }
     };
 
+    const isImageContent = contentType === 'image';
+    
     return (
         <SafeAreaView style={styles.container}>
             <LinearGradient colors={['#F3F4F6', '#E5E7EB']} style={styles.gradient}>
                 <View style={styles.content}>
-                    <Text style={styles.title}>Add New Link ✨</Text>
-                    <Text style={styles.subtitle}>Paste your link below and it will be saved automatically</Text>
+                    <Text style={styles.title}>
+                        {isImageContent ? 'Save Image 📸' : 'Add New Link ✨'}
+                    </Text>
+                    <Text style={styles.subtitle}>
+                        {isImageContent ? 
+                            'Your shared image will be saved automatically' : 
+                            'Paste your link below and it will be saved automatically'
+                        }
+                    </Text>
                     
                     <View style={styles.inputContainer}>
                         <TextInput
                             style={styles.input}
-                            placeholder="Paste your link here..."
+                            placeholder={isImageContent ? "Image path..." : "Paste your link here..."}
                             value={url}
-                            onChangeText={handleUrlChange}
+                            onChangeText={(text) => handleUrlChange(text, false)}
                             autoCapitalize="none"
                             keyboardType="url"
                             autoCorrect={false}
+                            editable={!isImageContent}
                         />
                         
                         {isAnalyzing && (
                             <View style={styles.analyzingContainer}>
                                 <ActivityIndicator size="small" color="#6D28D9" />
-                                <Text style={styles.analyzingText}>Analyzing link...</Text>
+                                <Text style={styles.analyzingText}>
+                                    {isImageContent ? 'Processing image...' : 'Analyzing link...'}
+                                </Text>
                             </View>
                         )}
                         
@@ -512,7 +620,9 @@ const AddLink = () => {
 
                     {linkData && (
                         <View style={styles.previewContainer}>
-                            <Text style={styles.previewTitle}>Link Preview:</Text>
+                            <Text style={styles.previewTitle}>
+                                {isImageContent ? 'Image Preview:' : 'Link Preview:'}
+                            </Text>
                             <View style={styles.previewCard}>
                                 {linkData.image && (
                                     <Image 
