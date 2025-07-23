@@ -1,6 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { Link } from 'expo-router';
-import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -18,7 +17,7 @@ const WelcomeScreen = () => {
                             <Text style={styles.featureText}>Save and organize your links</Text>
                         </View>
                         <View style={styles.feature}>
-                            <Text style={styles.featureIcon}>⭐</Text>
+                            <Text style={styles.featureIcon}>❤️</Text>
                             <Text style={styles.featureText}>Mark favorites for quick access</Text>
                         </View>
                         <View style={styles.feature}>

@@ -61,7 +61,9 @@ const sanitizeText = (text: string): string => {
     }
     
     return decoded
-        // Remove extra whitespaces and normalize
+        // Only remove block characters used as separators
+        .replace(/▀+/g, '')
+        // Clean up extra whitespaces and normalize
         .replace(/\s+/g, ' ')
         .trim();
 };

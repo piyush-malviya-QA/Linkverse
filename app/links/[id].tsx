@@ -3,10 +3,37 @@ import * as FileSystem from 'expo-file-system';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Linking from 'expo-linking';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert, Image, ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Link as LinkType } from '../../interfaces/interfaces';
+
+// Component to render text with clickable URLs
+const ClickableText = ({ text, style }: { text: string, style: any }) => {
+    const urlRegex = /(https?:\/\/[^\s]+)/g;
+    
+    const parts = text.split(urlRegex);
+    
+    return (
+        <Text style={style}>
+            {parts.map((part, index) => {
+                if (part.match(urlRegex)) {
+                    return (
+                        <Text
+                            key={index}
+                            style={[style, styles.clickableUrl]}
+                            onPress={() => Linking.openURL(part)}
+                        >
+                            {part}
+                        </Text>
+                    );
+                } else {
+                    return part;
+                }
+            })}
+        </Text>
+    );
+};
 
 const LinkDetails = () => {
     const { id } = useLocalSearchParams();
@@ -14,11 +41,7 @@ const LinkDetails = () => {
     const [link, setLink] = useState<LinkType | null>(null);
     const [loading, setLoading] = useState(true);
 
-    useEffect(() => {
-        fetchLinkDetails();
-    }, [id]);
-
-    const fetchLinkDetails = async () => {
+    const fetchLinkDetails = useCallback(async () => {
         try {
             const fileUri = FileSystem.documentDirectory + 'links.json';
             
@@ -40,7 +63,11 @@ const LinkDetails = () => {
         } finally {
             setLoading(false);
         }
-    };
+    }, [id]);
+
+    useEffect(() => {
+        fetchLinkDetails();
+    }, [fetchLinkDetails]);
 
     const handleOpenLink = () => {
         if (link?.url) {
@@ -55,7 +82,6 @@ const LinkDetails = () => {
     const handleCopy = async () => {
         if (link?.url) {
             await Clipboard.setStringAsync(link.url);
-            Alert.alert('Copied!', 'Link copied to clipboard');
         }
     };
 
@@ -130,7 +156,6 @@ const LinkDetails = () => {
                 );
                 await FileSystem.writeAsStringAsync(fileUri, JSON.stringify(updatedLinks));
                 setLink({ ...link, isFavorite: !link.isFavorite });
-                Alert.alert('Updated!', `Link ${link.isFavorite ? 'removed from' : 'added to'} favorites`);
             } catch (error) {
                 console.error('Error toggling favorite:', error);
                 Alert.alert('Error', 'Failed to update favorite status');
@@ -189,7 +214,7 @@ const LinkDetails = () => {
                         </View>
                         
                         {link.description && (
-                            <Text style={styles.linkDescription}>{link.description}</Text>
+                            <ClickableText text={link.description} style={styles.linkDescription} />
                         )}
 
                         {/* Meta Information */}
@@ -290,7 +315,7 @@ const LinkDetails = () => {
                                 <Text style={styles.actionText}>Share</Text>
                             </TouchableOpacity>
                             <TouchableOpacity onPress={handleToggleFavorite} style={styles.actionButton}>
-                                <Text style={styles.actionIcon}>{link.isFavorite ? '⭐' : '☆'}</Text>
+                                <Text style={styles.actionIcon}>{link.isFavorite ? '❤️' : '🤍'}</Text>
                                 <Text style={styles.actionText}>{link.isFavorite ? 'Unfavorite' : 'Favorite'}</Text>
                             </TouchableOpacity>
                             <TouchableOpacity onPress={handleDelete} style={styles.actionButton}>
@@ -573,6 +598,11 @@ const styles = StyleSheet.create({
         color: 'white',
         fontSize: 18,
         fontWeight: '600',
+    },
+    clickableUrl: {
+        color: '#3B82F6',
+        textDecorationLine: 'underline',
+        fontWeight: '500',
     },
 });
 
