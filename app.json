@@ -76,20 +76,6 @@
       "eas": {
         "projectId": "97149373-d1da-43ac-845f-44460fd4b975"
       }
-    },
-    "linking": {
-      "prefixes": ["linkverse://", "com.save.linkverse://"],
-      "config": {
-        "screens": {
-          "(tabs)": {
-            "screens": {
-              "addlink": {
-                "path": "/addlink"
-              }
-            }
-          }
-        }
-      }
     }
   }
 }

@@ -47,7 +47,10 @@ const LinkCard = ({ item }: { item: Link }) => {
 
     return (
         <TouchableOpacity 
-            style={styles.linkCard}
+            style={[
+                styles.linkCard,
+                item.isFavorite && styles.favoriteCard
+            ]}
             onPress={handlePress}
             onLongPress={handleLongPress}
             activeOpacity={0.7}
@@ -73,7 +76,7 @@ const LinkCard = ({ item }: { item: Link }) => {
                 {/* Content */}
                 <View style={styles.contentContainer}>
                     {/* Title */}
-                    <Text style={styles.linkTitle} numberOfLines={1}>
+                    <Text style={styles.linkTitle} numberOfLines={3}>
                         {item.title}
                     </Text>
                     
@@ -84,7 +87,7 @@ const LinkCard = ({ item }: { item: Link }) => {
                     
                     {/* Description */}
                     {item.description && (
-                        <Text style={styles.linkDescription} numberOfLines={2}>
+                        <Text style={styles.linkDescription} numberOfLines={3}>
                             {item.description}
                         </Text>
                     )}
@@ -100,14 +103,32 @@ const LinkCard = ({ item }: { item: Link }) => {
                             </Text>
                         </View>
                         
+                        {/* Subcategory Badge */}
+                        {item.aiClassification?.subcategory && item.aiClassification.subcategory !== 'Unknown' && (
+                            <View style={styles.subcategoryBadge}>
+                                <Text style={styles.subcategoryText}>
+                                    {item.aiClassification.subcategory}
+                                </Text>
+                            </View>
+                        )}
+                        
+                        {/* Platform Badge */}
+                        {item.aiClassification?.platform && item.aiClassification.platform !== 'Unknown' && (
+                            <View style={styles.platformBadge}>
+                                <Text style={styles.platformText}>
+                                    🌐 {item.aiClassification.platform}
+                                </Text>
+                            </View>
+                        )}
+                        
                         {/* Domain Badge */}
-                        {item.domain && (
+                        {/* {item.domain && (
                             <View style={styles.domainBadge}>
                                 <Text style={styles.domainText}>
                                     {item.domain.replace(/^www\./, '')}
                                 </Text>
                             </View>
-                        )}
+                        )} */}
                     </View>
                 </View>
             </View>
@@ -563,6 +584,10 @@ const styles = StyleSheet.create({
         shadowRadius: 4,
         elevation: 3
     },
+    favoriteCard: {
+        borderLeftWidth: 4,
+        borderLeftColor: '#EF4444',
+    },
     cardContent: {
         flexDirection: 'row',
         alignItems: 'flex-start'
@@ -623,6 +648,28 @@ const styles = StyleSheet.create({
         color: '#4338CA',
         fontWeight: '600',
         fontSize: 11
+    },
+    subcategoryBadge: {
+        backgroundColor: '#DBEAFE',
+        borderRadius: 12,
+        paddingHorizontal: 8,
+        paddingVertical: 3
+    },
+    subcategoryText: {
+        color: '#1E40AF',
+        fontWeight: '500',
+        fontSize: 10
+    },
+    platformBadge: {
+        backgroundColor: '#FEF3C7',
+        borderRadius: 12,
+        paddingHorizontal: 8,
+        paddingVertical: 3
+    },
+    platformText: {
+        color: '#92400E',
+        fontWeight: '500',
+        fontSize: 10
     },
     domainBadge: {
         backgroundColor: '#F3F4F6',
