@@ -577,7 +577,7 @@ const AddLink = () => {
     const isImageContent = contentType === 'image';
     
     return (
-        <SafeAreaView style={styles.container}>
+        <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
             <LinearGradient colors={['#F3F4F6', '#E5E7EB']} style={styles.gradient}>
                 <View style={styles.content}>
                     <Text style={styles.title}>
@@ -678,7 +678,6 @@ const AddLink = () => {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#F9FAFB',
     },
     gradient: {
         flex: 1,

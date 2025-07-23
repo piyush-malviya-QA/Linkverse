@@ -4,7 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, FlatList, Image, Modal, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, FlatList, Image, ImageStyle, Modal, StyleSheet, Text, TextInput, TextStyle, TouchableOpacity, View, ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { icons } from '../../constants/icons';
 import { Link } from '../../interfaces/interfaces';
@@ -140,13 +140,11 @@ const SearchScreen = () => {
     const [allLinks, setAllLinks] = useState<Link[]>([]);
     const [searchQuery, setSearchQuery] = useState('');
     const [activeCategory, setActiveCategory] = useState<string | null>('All');
-    const [creatorFilter, setCreatorFilter] = useState('All');
     const [domainFilter, setDomainFilter] = useState('All');
     const [monthFilter, setMonthFilter] = useState('All');
     const [isMonthModalVisible, setMonthModalVisible] = useState(false);
 
     const [isCategoryModalVisible, setCategoryModalVisible] = useState(false);
-    const [isCreatorModalVisible, setCreatorModalVisible] = useState(false);
     const [isDomainModalVisible, setDomainModalVisible] = useState(false);
     const isFocused = useIsFocused();
 
@@ -219,7 +217,7 @@ const SearchScreen = () => {
         }
     }, [isFocused]);
 
-    const { categories, domains, months, creators, subcategories } = useMemo(() => {
+    const { categories, domains, months, subcategories } = useMemo(() => {
         const allCategories = new Set<string>();
         const allSubcategories = new Set<string>();
         const allPlatforms = new Set<string>();
@@ -302,7 +300,6 @@ const SearchScreen = () => {
             }),
             domains: ['All', ...Array.from(allDomains).sort()],
             months: ['All', ...sortedMonths],
-            creators: ['All', ...Array.from(allCreators).sort()],
             subcategories: allSubcategories, // Add subcategories to the returned object
         };
     }, [allLinks, getMonthYearFromLink]);
@@ -321,9 +318,6 @@ const SearchScreen = () => {
                 return link.category?.name === activeCategory || 
                        link.aiClassification?.category === activeCategory;
             });
-        }
-        if (creatorFilter && creatorFilter !== 'All') {
-            links = links.filter(link => link.creator === creatorFilter);
         }
         if (domainFilter && domainFilter !== 'All') {
             links = links.filter(link => {
@@ -348,19 +342,18 @@ const SearchScreen = () => {
             const dateB = new Date(b.createdAt || 0).getTime();
             return dateB - dateA; // Newest first
         });
-    }, [allLinks, searchQuery, activeCategory, creatorFilter, domainFilter, monthFilter, doesMonthYearMatch, subcategories]);
+    }, [allLinks, searchQuery, activeCategory, domainFilter, monthFilter, doesMonthYearMatch, subcategories]);
 
     const clearAllFilters = () => {
         setSearchQuery('');
         setActiveCategory('All');
-        setCreatorFilter('All');
         setDomainFilter('All');
         setMonthFilter('All');
     };
 
     const areFiltersActive = useCallback(() => {
-        return searchQuery !== '' || activeCategory !== 'All' || creatorFilter !== 'All' || domainFilter !== 'All' || monthFilter !== 'All';
-    }, [searchQuery, activeCategory, creatorFilter, domainFilter, monthFilter]);
+        return searchQuery !== '' || activeCategory !== 'All' || domainFilter !== 'All' || monthFilter !== 'All';
+    }, [searchQuery, activeCategory, domainFilter, monthFilter]);
 
 
     const renderFilterModal = (visible: boolean, setVisible: (visible: boolean) => void, data: string[], onSelect: (value: string) => void, title: string) => (
@@ -425,18 +418,15 @@ const SearchScreen = () => {
             <Text style={styles.sectionTitle}>Filters</Text>
             <View style={styles.filtersGrid}>
                 <View style={styles.filterRow}>
-                    <TouchableOpacity style={styles.filterInput} onPress={() => setCreatorModalVisible(true)} activeOpacity={1}>
-                        <Text style={styles.filterText} numberOfLines={1}>{creatorFilter === 'All' ? 'Creator/Author' : creatorFilter}</Text>
-                    </TouchableOpacity>
                     <TouchableOpacity style={styles.filterInput} onPress={() => setDomainModalVisible(true)} activeOpacity={1}>
                         <Text style={styles.filterText} numberOfLines={1}>{domainFilter === 'All' ? 'Domain/Platform' : domainFilter}</Text>
                     </TouchableOpacity>
-                </View>
-                <View style={styles.filterRow}>
                     <TouchableOpacity style={styles.filterInput} onPress={() => setMonthModalVisible(true)} activeOpacity={1}>
                         <Text style={styles.filterText} numberOfLines={1}>{monthFilter === 'All' ? 'Select Month' : monthFilter}</Text>
                     </TouchableOpacity>
-                    <TouchableOpacity style={styles.filterInput} onPress={() => setCategoryModalVisible(true)} activeOpacity={1}>
+                </View>
+                <View style={styles.filterRow}>
+                    <TouchableOpacity style={styles.fullWidthFilter} onPress={() => setCategoryModalVisible(true)} activeOpacity={1}>
                         <Text style={styles.filterText} numberOfLines={1}>{activeCategory === 'All' ? 'Select Category' : activeCategory}</Text>
                     </TouchableOpacity>
                 </View>
@@ -454,7 +444,6 @@ const SearchScreen = () => {
         </Text>
     </View>
 ), [
-    creatorFilter,
     domainFilter,
     monthFilter,
     activeCategory,
@@ -483,7 +472,6 @@ const SearchScreen = () => {
             />
             </LinearGradient>
             {renderFilterModal(isCategoryModalVisible, setCategoryModalVisible, categories, setActiveCategory, 'Select Category')}
-            {renderFilterModal(isCreatorModalVisible, setCreatorModalVisible, creators, setCreatorFilter, 'Select Creator')}
             {renderFilterModal(isDomainModalVisible, setDomainModalVisible, domains, setDomainFilter, 'Select Domain')}
             {renderFilterModal(isMonthModalVisible, setMonthModalVisible, months, setMonthFilter, 'Select Month')}
 
@@ -492,10 +480,22 @@ const SearchScreen = () => {
 };
 
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F9FAFB' },
-    gradient: { flex: 1 },
-    header: { paddingHorizontal: 16, paddingTop: 12 }, // Reduced horizontal padding to align left
-    title: { fontSize: 32, fontWeight: 'bold', color: '#1F2937' },
+    container: { 
+        flex: 1, 
+        backgroundColor: '#F9FAFB' 
+    } as ViewStyle,
+    gradient: { 
+        flex: 1 
+    } as ViewStyle,
+    header: { 
+        paddingHorizontal: 16, 
+        paddingTop: 12 
+    } as ViewStyle,
+    title: { 
+        fontSize: 32, 
+        fontWeight: 'bold', 
+        color: '#1F2937' 
+    } as TextStyle,
     searchBar: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -508,15 +508,24 @@ const styles = StyleSheet.create({
         shadowOpacity: 0.05,
         shadowRadius: 4,
         elevation: 3
-    },
-    searchIcon: { width: 24, height: 24, opacity: 0.4, marginRight: 8 },
-    searchInput: { flex: 1, fontSize: 16, paddingVertical: 12 },
+    } as ViewStyle,
+    searchIcon: { 
+        width: 24, 
+        height: 24, 
+        opacity: 0.4, 
+        marginRight: 8 
+    } as ImageStyle,
+    searchInput: { 
+        flex: 1, 
+        fontSize: 16, 
+        paddingVertical: 12 
+    } as TextStyle,
     filtersContainer: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         marginTop: 16,
         gap: 8
-    },
+    } as ViewStyle,
     filterInput: {
         flex: 1,
         backgroundColor: 'white',
@@ -528,51 +537,71 @@ const styles = StyleSheet.create({
         shadowOpacity: 0.05,
         shadowRadius: 2,
         elevation: 2,
-        minHeight: 44, // Fixed minimum height
+        minHeight: 44,
         justifyContent: 'center'
-    },
+    } as ViewStyle,
     filterText: {
         fontSize: 14,
         color: '#374151',
         flexShrink: 1
-    },
-    categoriesSection: { marginTop: 24 },
+    } as TextStyle,
+    categoriesSection: { 
+        marginTop: 24 
+    } as ViewStyle,
     sectionTitle: {
         fontSize: 18,
         fontWeight: 'bold',
         color: '#374151',
         marginBottom: 12
-    },
+    } as TextStyle,
     clearButton: {
         backgroundColor: '#EF4444',
         borderRadius: 12,
         padding: 12,
         alignItems: 'center',
         marginTop: 16
-    },
+    } as ViewStyle,
     combinedFiltersSection: {
-    marginTop: 24
-    },
+        marginTop: 24
+    } as ViewStyle,
     filtersGrid: {
-    flexDirection: 'column',
-    gap: 12
-    },
+        flexDirection: 'column',
+        gap: 12
+    } as ViewStyle,
     filterRow: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         gap: 12
-    },
-
-
-    clearButtonText: { color: 'white', fontWeight: 'bold' },
+    } as ViewStyle,
+    fullWidthFilter: {
+        backgroundColor: 'white',
+        borderRadius: 12,
+        padding: 12,
+        fontSize: 14,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.05,
+        shadowRadius: 2,
+        elevation: 2,
+        minHeight: 44,
+        justifyContent: 'center',
+        width: '100%'
+    } as ViewStyle,
+    clearButtonText: { 
+        color: 'white', 
+        fontWeight: 'bold' 
+    } as TextStyle,
     resultsCount: {
         marginTop: 24,
-        marginBottom: 16, // Added space below "43 links found"
-        paddingHorizontal: 16, // Match left alignment with header
+        marginBottom: 16,
+        paddingHorizontal: 16,
         color: '#6B7280',
         fontWeight: '600'
-    },
-    listContent: { paddingHorizontal: 16, paddingTop: 12 }, // Match with header
+    } as TextStyle,
+    listContent: { 
+        paddingHorizontal: 16, 
+        paddingTop: 12 
+    } as ViewStyle,
     linkCard: {
         backgroundColor: 'white',
         borderRadius: 16,
@@ -583,117 +612,120 @@ const styles = StyleSheet.create({
         shadowOpacity: 0.05,
         shadowRadius: 4,
         elevation: 3
-    },
+    } as ViewStyle,
     favoriteCard: {
         borderLeftWidth: 4,
         borderLeftColor: '#EF4444',
-    },
+    } as ViewStyle,
     cardContent: {
         flexDirection: 'row',
         alignItems: 'flex-start'
-    },
+    } as ViewStyle,
     thumbnailContainer: {
         marginRight: 16
-    },
+    } as ViewStyle,
     thumbnail: {
         width: 80,
         height: 80,
         borderRadius: 12,
         backgroundColor: '#F3F4F6'
-    },
+    } as ImageStyle,
     thumbnailFallback: {
         justifyContent: 'center',
         alignItems: 'center',
         backgroundColor: '#E5E7EB'
-    },
+    } as ViewStyle,
     thumbnailIcon: {
         width: 30,
         height: 30,
         opacity: 0.6
-    },
+    } as ImageStyle,
     contentContainer: {
         flex: 1,
         justifyContent: 'flex-start'
-    },
+    } as ViewStyle,
     linkTitle: { 
         fontSize: 16, 
         fontWeight: 'bold', 
         color: '#1F2937',
         marginBottom: 4
-    },
+    } as TextStyle,
     linkDomain: { 
         fontSize: 14, 
         color: '#6B7280',
         marginBottom: 6
-    },
+    } as TextStyle,
     linkDescription: {
         color: '#4B5563',
         fontSize: 14,
         lineHeight: 20,
         marginBottom: 8
-    },
+    } as TextStyle,
     badgeContainer: {
         flexDirection: 'row',
         flexWrap: 'wrap',
         alignItems: 'center',
         gap: 6
-    },
+    } as ViewStyle,
     categoryBadge: {
         backgroundColor: '#E0E7FF',
         borderRadius: 16,
         paddingHorizontal: 10,
         paddingVertical: 4
-    },
+    } as ViewStyle,
     categoryText: {
         color: '#4338CA',
         fontWeight: '600',
         fontSize: 11
-    },
+    } as TextStyle,
     subcategoryBadge: {
         backgroundColor: '#DBEAFE',
         borderRadius: 12,
         paddingHorizontal: 8,
         paddingVertical: 3
-    },
+    } as ViewStyle,
     subcategoryText: {
         color: '#1E40AF',
         fontWeight: '500',
         fontSize: 10
-    },
+    } as TextStyle,
     platformBadge: {
         backgroundColor: '#FEF3C7',
         borderRadius: 12,
         paddingHorizontal: 8,
         paddingVertical: 3
-    },
+    } as ViewStyle,
     platformText: {
         color: '#92400E',
         fontWeight: '500',
         fontSize: 10
-    },
+    } as TextStyle,
     domainBadge: {
         backgroundColor: '#F3F4F6',
         borderRadius: 16,
         paddingHorizontal: 10,
         paddingVertical: 4
-    },
+    } as ViewStyle,
     domainText: {
         color: '#6B7280',
         fontWeight: '500',
         fontSize: 11
-    },
+    } as TextStyle,
     emptyState: {
         alignItems: 'center',
         justifyContent: 'center',
         marginTop: 80
-    },
-    emptyText: { fontSize: 18, color: '#6B7280' },
+    } as ViewStyle,
+    emptyText: { 
+        fontSize: 18, 
+        color: '#6B7280' 
+    } as TextStyle,
     modalContainer: {
         flex: 1,
         justifyContent: 'center',
         alignItems: 'center',
         backgroundColor: 'rgba(0,0,0,0.2)',
-    },
+    } as ViewStyle,
     modalContent: {
         width: '80%',
         backgroundColor: 'white',
@@ -701,37 +733,36 @@ const styles = StyleSheet.create({
         padding: 20,
         maxHeight: '60%',
         elevation: 5,
-        // Use only elevation on Android and skip shadow props for iOS for better performance
-    },
+    } as ViewStyle,
     modalTitle: {
         fontSize: 20,
         fontWeight: 'bold',
         marginBottom: 20,
         textAlign: 'center',
-    },
+    } as TextStyle,
     modalItem: {
         height: 52,
         paddingVertical: 15,
         borderBottomWidth: 1,
         borderBottomColor: '#eee',
         backgroundColor: 'white',
-    },
+    } as ViewStyle,
     modalItemText: {
         fontSize: 16,
         textAlign: 'center',
         fontWeight: '500',
-    },
+    } as TextStyle,
     modalCloseButton: {
         marginTop: 20,
         backgroundColor: '#4F46E5',
         borderRadius: 10,
         padding: 15,
-    },
+    } as ViewStyle,
     modalCloseButtonText: {
         color: 'white',
         textAlign: 'center',
         fontWeight: 'bold',
-    },
+    } as TextStyle,
 });
 
 
