@@ -21,6 +21,15 @@ const LinkDetails = () => {
     const fetchLinkDetails = async () => {
         try {
             const fileUri = FileSystem.documentDirectory + 'links.json';
+            
+            // Check if file exists first
+            const fileInfo = await FileSystem.getInfoAsync(fileUri);
+            if (!fileInfo.exists) {
+                console.log('Links file does not exist');
+                setLink(null);
+                return;
+            }
+            
             const fileContent = await FileSystem.readAsStringAsync(fileUri);
             const links: LinkType[] = JSON.parse(fileContent);
             const foundLink = links.find(link => link.id === id);
@@ -75,6 +84,14 @@ const LinkDetails = () => {
                     onPress: async () => {
                         try {
                             const fileUri = FileSystem.documentDirectory + 'links.json';
+                            
+                            // Check if file exists first
+                            const fileInfo = await FileSystem.getInfoAsync(fileUri);
+                            if (!fileInfo.exists) {
+                                Alert.alert('Error', 'No links file found');
+                                return;
+                            }
+                            
                             const fileContent = await FileSystem.readAsStringAsync(fileUri);
                             const links: LinkType[] = JSON.parse(fileContent);
                             const updatedLinks = links.filter(l => l.id !== id);
@@ -96,6 +113,14 @@ const LinkDetails = () => {
         if (link) {
             try {
                 const fileUri = FileSystem.documentDirectory + 'links.json';
+                
+                // Check if file exists first
+                const fileInfo = await FileSystem.getInfoAsync(fileUri);
+                if (!fileInfo.exists) {
+                    Alert.alert('Error', 'No links file found');
+                    return;
+                }
+                
                 const fileContent = await FileSystem.readAsStringAsync(fileUri);
                 const links: LinkType[] = JSON.parse(fileContent);
                 const updatedLinks = links.map(l => 

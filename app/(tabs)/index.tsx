@@ -203,6 +203,14 @@ const Index = () => {
             const fileUri = FileSystem.documentDirectory + 'links.json';
             console.log('Index: Reading from file:', fileUri);
             
+            // Check if file exists first
+            const fileInfo = await FileSystem.getInfoAsync(fileUri);
+            if (!fileInfo.exists) {
+                console.log('Index: Links file does not exist yet, setting empty array');
+                setLinks([]);
+                return;
+            }
+            
             const fileContent = await FileSystem.readAsStringAsync(fileUri);
             console.log('Index: Raw file content length:', fileContent.length);
             console.log('Index: Raw file content preview:', fileContent.substring(0, 200));
