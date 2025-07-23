@@ -13,18 +13,23 @@ import { Link as LinkType } from '../../interfaces/interfaces'; // Import the Li
 
 const StatCard = ({ theme, value, icon, label }: { theme: 'blue' | 'amber', value: string, icon: any, label: string }) => {
     return (
-        <View style={[styles.statCard, theme === 'blue' ? styles.blueCard : styles.amberCard]}>
-            <View style={styles.statCardTop}>
-                <Text style={[styles.statValue, theme === 'blue' ? styles.blueText : styles.amberText]}>{value}</Text>
-                <Image source={icon} style={styles.statIcon} resizeMode="contain" />
+        <View style={styles.statItem}>
+            <View style={[styles.statIconContainer, theme === 'blue' ? styles.blueIconContainer : styles.amberIconContainer]}>
+                {theme === 'amber' && label === 'Favorites' ? (
+                    <Text style={styles.heartIcon}>❤️</Text>
+                ) : (
+                    <Image source={icon} style={styles.statIcon} resizeMode="contain" />
+                )}
             </View>
-            <Text style={[styles.statLabel, theme === 'blue' ? styles.blueLabelText : styles.amberLabelText]}>{label}</Text>
+            <View style={styles.statContent}>
+                <Text style={[styles.statValue, theme === 'blue' ? styles.blueText : styles.amberText]}>{value}</Text>
+                <Text style={[styles.statLabel, theme === 'blue' ? styles.blueLabelText : styles.amberLabelText]}>{label}</Text>
+            </View>
         </View>
     );
 };
 
-const LinkCard = ({ item, isGridView, onDelete, onToggleFavorite }: { item: LinkType, isGridView: boolean, onDelete: (id: string) => void, onToggleFavorite: (id: string) => void }) => {
-    const [showActions, setShowActions] = useState(false);
+const LinkCard = ({ item, isGridView, onDelete, onToggleFavorite, showActions, onToggleActions }: { item: LinkType, isGridView: boolean, onDelete: (id: string) => void, onToggleFavorite: (id: string) => void, showActions: boolean, onToggleActions: () => void }) => {
 
     const handleOpenLink = () => {
         if (item.url) {
@@ -41,8 +46,7 @@ const LinkCard = ({ item, isGridView, onDelete, onToggleFavorite }: { item: Link
 
     const handleCopy = async () => {
         await Clipboard.setStringAsync(item.url);
-        Alert.alert('Copied!', 'Link copied to clipboard');
-        setShowActions(false);
+        onToggleActions();
     };
 
     const handleShare = async () => {
@@ -54,12 +58,12 @@ const LinkCard = ({ item, isGridView, onDelete, onToggleFavorite }: { item: Link
         } catch (error) {
             console.error('Error sharing:', error);
         }
-        setShowActions(false);
+        onToggleActions();
     };
 
     const handleToggleFavorite = () => {
         onToggleFavorite(item.id);
-        setShowActions(false);
+        onToggleActions();
     };
 
     const handleDelete = () => {
@@ -73,7 +77,7 @@ const LinkCard = ({ item, isGridView, onDelete, onToggleFavorite }: { item: Link
                     style: 'destructive',
                     onPress: () => {
                         onDelete(item.id);
-                        setShowActions(false);
+                        onToggleActions();
                     }
                 }
             ]
@@ -89,7 +93,7 @@ const LinkCard = ({ item, isGridView, onDelete, onToggleFavorite }: { item: Link
     return (
         <TouchableOpacity
             activeOpacity={0.85}
-            onPress={() => setShowActions(!showActions)}
+            onPress={onToggleActions}
             onLongPress={handleLongPress}
             style={[
                 styles.linkCard, 
@@ -157,7 +161,7 @@ const LinkCard = ({ item, isGridView, onDelete, onToggleFavorite }: { item: Link
                                 <Text style={styles.actionText}>Share</Text>
                             </TouchableOpacity>
                             <TouchableOpacity onPress={handleToggleFavorite} style={styles.actionButton}>
-                                <Text style={styles.actionIcon}>{item.isFavorite ? '⭐' : '☆'}</Text>
+                                <Text style={styles.actionIcon}>{item.isFavorite ? '❤️' : '🤍'}</Text>
                                 <Text style={styles.actionText}>{item.isFavorite ? 'Unfav' : 'Fav'}</Text>
                             </TouchableOpacity>
                             <TouchableOpacity onPress={handleDelete} style={styles.actionButton}>
@@ -194,6 +198,7 @@ const Index = () => {
     const [isGridView, setIsGridView] = useState(true);
     const [activeTab, setActiveTab] = useState('All Links');
     const [links, setLinks] = useState<LinkType[]>([]);
+    const [activeCardId, setActiveCardId] = useState<string | null>(null);
     const isFocused = useIsFocused();
     const refreshIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
     const lastFileModifiedRef = useRef<number>(0);
@@ -260,6 +265,10 @@ const Index = () => {
         }
     };
 
+    const handleToggleActions = (linkId: string) => {
+        setActiveCardId(activeCardId === linkId ? null : linkId);
+    };
+
     const checkForUpdates = async () => {
         try {
             const fileUri = FileSystem.documentDirectory + 'links.json';
@@ -299,6 +308,11 @@ const Index = () => {
         }
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isFocused]);
+
+    // Close actions when tab changes
+    useEffect(() => {
+        setActiveCardId(null);
+    }, [activeTab, isGridView]);
 
     
 
@@ -353,38 +367,46 @@ const Index = () => {
             </View>
 
             <View style={styles.statsContainer}>
-                <StatCard theme="blue" value={String(links.length)} icon={icons.link} label="Total Links" />
-                <StatCard theme="amber" value={String(links.filter(link => link.isFavorite).length)} icon={icons.star} label="Favorites" />
+                <LinearGradient
+                    colors={['#FFFFFF', '#F9FAFB']}
+                    style={styles.statsCard}
+                >
+                    <StatCard theme="blue" value={String(links.length)} icon={icons.link} label="Total Links" />
+                    <View style={styles.statsDivider} />
+                    <StatCard theme="amber" value={String(links.filter(link => link.isFavorite).length)} icon={icons.star} label="Favorites" />
+                </LinearGradient>
             </View>
 
             <View style={styles.tabsContainer}>
-                <View style={styles.tabsWrapper}>
-                    {['All Links', 'Today', 'Favorites'].map(tab => (
+                <View style={styles.tabsAndToggleWrapper}>
+                    <View style={styles.tabsWrapper}>
+                        {['All Links', 'Today', 'Favorites'].map(tab => (
+                            <TouchableOpacity
+                                key={tab}
+                                style={[styles.tab, activeTab === tab && styles.activeTab]}
+                                onPress={() => setActiveTab(tab)}
+                            >
+                                <Text style={[styles.tabText, activeTab === tab && styles.activeTabText]}>{tab}</Text>
+                            </TouchableOpacity>
+                        ))}
+                    </View>
+                    
+                    <View style={styles.viewToggle}>
                         <TouchableOpacity
-                            key={tab}
-                            style={[styles.tab, activeTab === tab && styles.activeTab]}
-                            onPress={() => setActiveTab(tab)}
+                            style={[styles.toggleButton, isGridView && styles.activeToggle]}
+                            onPress={() => setIsGridView(true)}
                         >
-                            <Text style={[styles.tabText, activeTab === tab && styles.activeTabText]}>{tab}</Text>
+                            <Text style={[styles.toggleText, isGridView && styles.activeToggleText]}>⊞</Text>
                         </TouchableOpacity>
-                    ))}
+                        <TouchableOpacity
+                            style={[styles.toggleButton, !isGridView && styles.activeToggle]}
+                            onPress={() => setIsGridView(false)}
+                        >
+                            <Text style={[styles.toggleText, !isGridView && styles.activeToggleText]}>☰</Text>
+                        </TouchableOpacity>
+                    </View>
                 </View>
                 {/* <Text style={styles.linkCounter}>{filteredLinks.length} links</Text> */}
-            </View>
-
-            <View style={styles.viewToggle}>
-                <TouchableOpacity
-                    style={[styles.toggleButton, isGridView && styles.activeToggle]}
-                    onPress={() => setIsGridView(true)}
-                >
-                    <Text style={styles.toggleText}>⊞</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                    style={[styles.toggleButton, !isGridView && styles.activeToggle]}
-                    onPress={() => setIsGridView(false)}
-                >
-                    <Text style={styles.toggleText}>☰</Text>
-                </TouchableOpacity>
             </View>
         </View>
     );
@@ -394,14 +416,29 @@ const Index = () => {
             <LinearGradient colors={['#F3F4F6', '#E5E7EB']} style={styles.gradient}>
                 <FlatList
                     data={filteredLinks}
-                    renderItem={({ item }) => <LinkCard item={item} isGridView={isGridView} onDelete={handleDeleteLink} onToggleFavorite={handleToggleFavorite} />}
-                    key={isGridView ? 'grid' : 'list'}
+                    renderItem={({ item }) => (
+                        <LinkCard 
+                            item={item} 
+                            isGridView={isGridView} 
+                            onDelete={handleDeleteLink} 
+                            onToggleFavorite={handleToggleFavorite}
+                            showActions={activeCardId === item.id}
+                            onToggleActions={() => handleToggleActions(item.id)}
+                        />
+                    )}
+                    key={`flatlist-${isGridView ? 'grid' : 'list'}`}
                     keyExtractor={item => item.id}
                     ListHeaderComponent={renderHeader}
                     ListEmptyComponent={<EmptyState />}
                     contentContainerStyle={styles.listContent}
                     numColumns={isGridView ? 2 : 1}
                     columnWrapperStyle={isGridView ? styles.row : null}
+                    onScrollBeginDrag={() => setActiveCardId(null)}
+                    removeClippedSubviews={false}
+                    maxToRenderPerBatch={20}
+                    windowSize={21}
+                    initialNumToRender={10}
+                    updateCellsBatchingPeriod={50}
                 />
             </LinearGradient>
         </SafeAreaView>
@@ -424,7 +461,7 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        marginBottom: 24,
+        marginBottom: 20,
     },
     title: {
         fontSize: 32,
@@ -447,47 +484,74 @@ const styles = StyleSheet.create({
         fontSize: 16,
     },
     statsContainer: {
-        flexDirection: 'row',
-        justifyContent: 'center',
-        gap: 16,
-        marginBottom: 24,
-        paddingHorizontal: 8,
+        marginBottom: 20,
+        paddingHorizontal: 16,
     },
-    statCard: {
-        height: 112,
-        width: 160,
+    statsCard: {
         borderRadius: 16,
-        padding: 26,
-        justifyContent: 'space-between',
-    },
-    blueCard: {
-        backgroundColor: '#DBEAFE',
-    },
-    amberCard: {
-        backgroundColor: '#FEF3C7',
-    },
-    statCardTop: {
+        padding: 20,
         flexDirection: 'row',
-        justifyContent: 'space-between',
         alignItems: 'center',
+        shadowColor: '#000',
+        shadowOffset: {
+            width: 0,
+            height: 4,
+        },
+        shadowOpacity: 0.1,
+        shadowRadius: 8,
+        elevation: 8,
+    },
+    statItem: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        flex: 1,
+    },
+    statIconContainer: {
+        width: 40,
+        height: 40,
+        borderRadius: 10,
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginRight: 8,
+    },
+    statIcon: {
+        width: 20,
+        height: 20,
+    },
+    heartIcon: {
+        fontSize: 20,
+        textAlign: 'center',
+    },
+    statContent: {
+        flex: 1,
     },
     statValue: {
         fontSize: 24,
         fontWeight: 'bold',
+        marginBottom: 2,
+    },
+    statLabel: {
+        fontSize: 13,
+        fontWeight: '600',
+        opacity: 0.8,
+    },
+    statsDivider: {
+        width: 1,
+        height: 40,
+        backgroundColor: '#E5E7EB',
+        marginHorizontal: 12,
+    },
+    blueIconContainer: {
+        backgroundColor: '#DBEAFE',
+    },
+    amberIconContainer: {
+        backgroundColor: '#FEF3C7',
     },
     blueText: {
         color: '#1E40AF',
     },
     amberText: {
         color: '#92400E',
-    },
-    statIcon: {
-        width: 32,
-        height: 32,
-    },
-    statLabel: {
-        fontSize: 14,
-        fontWeight: '600',
     },
     blueLabelText: {
         color: '#2563EB',
@@ -498,12 +562,18 @@ const styles = StyleSheet.create({
     tabsContainer: {
         marginBottom: 16,
     },
+    tabsAndToggleWrapper: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        gap: 12,
+    },
     tabsWrapper: {
+        flex: 1,
         flexDirection: 'row',
         backgroundColor: '#E5E7EB',
         borderRadius: 25,
         padding: 4,
-        marginBottom: 8,
     },
     linkCounter: {
         fontSize: 14,
@@ -513,9 +583,10 @@ const styles = StyleSheet.create({
     },
     tab: {
         flex: 1,
-        paddingVertical: 8,
+        paddingVertical: 10,
+        paddingHorizontal: 8,
         alignItems: 'center',
-        borderRadius: 25,
+        borderRadius: 20,
     },
     activeTab: {
         backgroundColor: 'white',
@@ -523,32 +594,45 @@ const styles = StyleSheet.create({
     tabText: {
         fontWeight: 'bold',
         color: '#6B7280',
+        fontSize: 13,
     },
     activeTabText: {
         color: '#2563EB',
     },
     viewToggle: {
         flexDirection: 'row',
-        justifyContent: 'flex-end',
-        marginBottom: 16,
+        gap: 8,
     },
     toggleButton: {
-        padding: 10,
-        borderRadius: 50,
-        backgroundColor: '#E5E7EB',
-        marginLeft: 8,
+        width: 40,
+        height: 40,
+        borderRadius: 20,
+        backgroundColor: '#F3F4F6',
+        justifyContent: 'center',
+        alignItems: 'center',
+        shadowColor: '#000',
+        shadowOffset: {
+            width: 0,
+            height: 1,
+        },
+        shadowOpacity: 0.1,
+        shadowRadius: 2,
+        elevation: 2,
     },
     activeToggle: {
-        backgroundColor: '#DBEAFE',
+        backgroundColor: '#6366F1',
     },
     toggleIcon: {
         width: 24,
         height: 24,
     },
     toggleText: {
-        fontSize: 18,
+        fontSize: 16,
         fontWeight: 'bold',
-        color: '#4B5563',
+        color: '#6B7280',
+    },
+    activeToggleText: {
+        color: '#FFFFFF',
     },
     listContent: {
         paddingHorizontal: 16,
@@ -751,21 +835,25 @@ const styles = StyleSheet.create({
     },
     overlayGradient: {
         flex: 1,
-        justifyContent: 'center',
+        justifyContent: 'flex-end',
         alignItems: 'center',
+        paddingBottom: 8,
     },
     actionsContainer: {
-        flexDirection: 'column',
+        flexDirection: 'row',
         justifyContent: 'center',
         alignItems: 'center',
-        paddingVertical: 20,
-        gap: 12,
+        paddingVertical: 16,
+        paddingHorizontal: 12,
+        gap: 8,
+        flexWrap: 'wrap',
     },
     actionText: {
-        fontSize: 14,
+        fontSize: 11,
         color: '#333',
-        textAlign: 'left',
+        textAlign: 'center',
         fontWeight: '600',
+        marginTop: 2,
     },
     linkActions: {
         flexDirection: 'row',
@@ -773,18 +861,20 @@ const styles = StyleSheet.create({
         alignItems: 'center',
     },
     actionButton: {
-        flexDirection: 'row',
+        flexDirection: 'column',
         alignItems: 'center',
-        paddingVertical: 12,
-        paddingHorizontal: 16,
-        borderRadius: 25,
-        backgroundColor: 'rgba(255,255,255,0.9)',
-        minWidth: 120,
-        justifyContent: 'flex-start',
-        gap: 12,
+        paddingVertical: 8,
+        paddingHorizontal: 8,
+        borderRadius: 12,
+        backgroundColor: 'rgba(255,255,255,0.95)',
+        minWidth: 60,
+        maxWidth: 80,
+        justifyContent: 'center',
+        gap: 4,
+        flex: 1,
     },
     actionIcon: {
-        fontSize: 20,
+        fontSize: 16,
     },
     
     moreText: {
