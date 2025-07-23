@@ -4,7 +4,12 @@ import { setupDeepLinking } from "../utils/shareHandler";
 
 export default function RootLayout() {
   useEffect(() => {
-    setupDeepLinking();
+    // Ensure layout is mounted before setting up deep linking
+    const timer = setTimeout(() => {
+      setupDeepLinking();
+    }, 500);
+
+    return () => clearTimeout(timer);
   }, []);
 
   return (

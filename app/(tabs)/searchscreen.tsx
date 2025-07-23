@@ -184,7 +184,8 @@ const SearchScreen = () => {
             const fileInfo = await FileSystem.getInfoAsync(fileUri);
             if (fileInfo.exists) {
                 const fileContent = await FileSystem.readAsStringAsync(fileUri);
-                setAllLinks(JSON.parse(fileContent).reverse());
+                // Links are already stored in newest-first order due to unshift() in addlink
+                setAllLinks(JSON.parse(fileContent));
             }
         } catch (e) {
             console.error("Failed to fetch links:", e);
@@ -320,8 +321,13 @@ const SearchScreen = () => {
             );
         }
 
-        return links;
-    }, [allLinks, searchQuery, activeCategory, creatorFilter, domainFilter, monthFilter, doesMonthYearMatch]);
+        // Sort by creation date (newest first) to maintain consistent ordering
+        return links.sort((a, b) => {
+            const dateA = new Date(a.createdAt || 0).getTime();
+            const dateB = new Date(b.createdAt || 0).getTime();
+            return dateB - dateA; // Newest first
+        });
+    }, [allLinks, searchQuery, activeCategory, creatorFilter, domainFilter, monthFilter, doesMonthYearMatch, subcategories]);
 
     const clearAllFilters = () => {
         setSearchQuery('');

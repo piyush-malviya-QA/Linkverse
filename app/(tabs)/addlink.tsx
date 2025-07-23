@@ -592,6 +592,7 @@ const AddLink = () => {
                         <TextInput
                             style={styles.input}
                             placeholder={isImageContent ? "Image path..." : "Paste your link here..."}
+                            placeholderTextColor="#9CA3AF"
                             value={url}
                             onChangeText={(text) => handleUrlChange(text, false)}
                             autoCapitalize="none"
@@ -703,6 +704,7 @@ const styles = StyleSheet.create({
         borderRadius: 12,
         padding: 16,
         fontSize: 16,
+        color: '#1F2937', // Dark gray text color for visibility
         borderWidth: 1,
         borderColor: '#E5E7EB',
         shadowColor: '#000',
