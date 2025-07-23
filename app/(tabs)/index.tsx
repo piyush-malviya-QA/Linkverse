@@ -91,22 +91,27 @@ const LinkCard = ({ item, isGridView, onDelete, onToggleFavorite }: { item: Link
             activeOpacity={0.85}
             onPress={() => setShowActions(!showActions)}
             onLongPress={handleLongPress}
-            style={[styles.linkCard, isGridView ? styles.gridCard : styles.listCard]}
+            style={[
+                styles.linkCard, 
+                isGridView ? styles.gridCard : styles.listCard,
+                item.isFavorite && styles.favoriteCard
+            ]}
         >
             {imageSource && (
-                <Image source={imageSource} style={styles.linkImage} resizeMode="cover" />
+                <View style={styles.imageContainer}>
+                    <Image source={imageSource} style={styles.linkImage} resizeMode="cover" />
+                    <TouchableOpacity onPress={handleOpenLink} style={styles.openLinkFloatingButton}>
+                        <View style={styles.openLinkIconContainer}>
+                            <Text style={styles.openLinkIcon}>↗</Text>
+                        </View>
+                    </TouchableOpacity>
+                </View>
             )}
             <View style={styles.linkCardHeader}>
                 <View style={styles.linkInfo}>
-                    <View style={styles.titleRow}>
-                        <Text style={styles.linkTitle} numberOfLines={1}>{item.title}</Text>
-                        {item.isFavorite && <Text style={styles.favoriteIcon}>⭐</Text>}
-                    </View>
+                    <Text style={styles.linkTitle} numberOfLines={3}>{item.title}</Text>
                     <Text style={styles.linkDomain} numberOfLines={1}>{item.domain}</Text>
                 </View>
-                <TouchableOpacity onPress={handleOpenLink} style={styles.openLinkButton}>
-                    <Text style={styles.openLinkIcon}>↗</Text>
-                </TouchableOpacity>
             </View>
             <Text style={styles.linkDescription} numberOfLines={isGridView ? 2 : 3}>{item.description}</Text>
             <View style={styles.linkMeta}>
@@ -581,23 +586,51 @@ const styles = StyleSheet.create({
         borderRadius: 8,
         marginBottom: 8,
     },
+    imageContainer: {
+        position: 'relative',
+        width: '100%',
+    },
+    favoriteOverlay: {
+        position: 'absolute',
+        top: 8,
+        right: 8,
+        backgroundColor: 'rgba(0, 0, 0, 0.6)',
+        borderRadius: 16,
+        padding: 4,
+        paddingHorizontal: 8,
+    },
     linkCardHeader: {
         marginLeft: 8,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        marginBottom: 5,
+        marginBottom: 8,
+    },
+    openLinkFloatingButton: {
+        position: 'absolute',
+        top: 8,
+        right: 8,
+        zIndex: 10,
     },
     openLinkButton: {
-        padding: 8,
-        backgroundColor: '#F3F4F6',
-        borderRadius: 20,
-        marginRight: 8,
+        padding: 6,
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    openLinkIconContainer: {
+        width: 28,
+        height: 28,
+        backgroundColor: 'rgba(255, 255, 255, 0.9)',
+        borderRadius: 14,
+        justifyContent: 'center',
+        alignItems: 'center',
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.2,
+        shadowRadius: 3,
+        elevation: 4,
     },
     openLinkIcon: {
-        fontSize: 16,
-        color: '#6B7280',
-        fontWeight: 'bold',
+        fontSize: 12,
+        color: '#374151',
+        fontWeight: '600',
     },
     favicon: {
         width: 40,
@@ -620,8 +653,6 @@ const styles = StyleSheet.create({
     },
     linkInfo: {
         flex: 1,
-        flexShrink: 1,
-        marginRight: 8,
     },
     titleRow: {
         flexDirection: 'row',
@@ -630,14 +661,18 @@ const styles = StyleSheet.create({
     },
     linkTitle: {
         fontSize: 16,
-        fontWeight: 'bold',
+        fontWeight: '600',
         color: '#1F2937',
-        flexShrink: 1,
-        flex: 1,
+        lineHeight: 22,
+        marginBottom: 2,
+    },
+    favoriteCard: {
+        borderLeftWidth: 4,
+        borderLeftColor: '#EF4444',
     },
     favoriteIcon: {
-        fontSize: 16,
-        marginLeft: 4,
+        fontSize: 14,
+        color: '#FFD700',
     },
     linkDomain: {
         fontSize: 14,
