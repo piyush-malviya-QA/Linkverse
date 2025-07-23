@@ -28,9 +28,9 @@ export const handleSharedContent = (content: SharedContent) => {
     // Try multiple navigation strategies to ensure reliability
     const tryNavigation = (attempt: number = 1) => {
       const maxAttempts = 3;
-      // Increased initial delay and incremental delays to ensure app is mounted
-      const baseDelay = 1000; // Start with 1 second delay
-      const delay = baseDelay + (attempt * 500); // Increasing delay for each attempt
+      // Much faster navigation with minimal delays
+      const baseDelay = 100; // Start with just 100ms delay
+      const delay = baseDelay + (attempt * 200); // Smaller incremental delays
       
       setTimeout(() => {
         try {
@@ -42,32 +42,29 @@ export const handleSharedContent = (content: SharedContent) => {
             contentType: contentType
           };
           
-          // First try: Navigate to tabs first to ensure layout is mounted
+          // First try: Direct navigation (fastest approach)
           if (attempt === 1) {
+            router.push({
+              pathname: '/(tabs)/addlink',
+              params
+            });
+          }
+          // Second try: Navigate to tabs first to ensure layout is mounted
+          else if (attempt === 2) {
             router.replace('/(tabs)');
             setTimeout(() => {
               router.push({
                 pathname: '/(tabs)/addlink',
                 params
               });
-            }, 500);
+            }, 100);
           }
-          // Second try: Direct navigation with replace
-          else if (attempt === 2) {
+          // Third try: Navigate with replace
+          else {
             router.replace({
               pathname: '/(tabs)/addlink',
               params
             });
-          }
-          // Third try: Navigate to home first, then to addlink
-          else {
-            router.replace('/');
-            setTimeout(() => {
-              router.push({
-                pathname: '/(tabs)/addlink',
-                params
-              });
-            }, 500);
           }
           
         } catch (error) {
@@ -174,7 +171,7 @@ export const setupDeepLinking = () => {
       // Handle custom scheme URLs
       if (parsedUrl.path === '/add' && parsedUrl.queryParams?.url) {
         const sharedUrl = parsedUrl.queryParams.url as string;
-        // Use longer delay to ensure app is fully mounted
+        // Much faster navigation
         setTimeout(() => {
           try {
             // First navigate to tabs to ensure layout is ready
@@ -184,11 +181,11 @@ export const setupDeepLinking = () => {
                 pathname: '/(tabs)/addlink',
                 params: { sharedUrl }
               });
-            }, 500);
+            }, 100); // Reduced from 500ms to 100ms
           } catch (error) {
             console.error('Failed to navigate via deep link:', error);
           }
-        }, 1000);
+        }, 200); // Reduced from 1000ms to 200ms
       }
     }
   };
