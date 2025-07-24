@@ -7,6 +7,7 @@ import { Link, router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, FlatList, Image, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { SharedLinkBadge } from '../../components';
 import { icons } from '../../constants/icons';
 import { images } from '../../constants/images';
 import { Link as LinkType } from '../../interfaces/interfaces'; // Import the Link interface as LinkType
@@ -50,14 +51,35 @@ const LinkCard = ({ item, isGridView, onDelete, onToggleFavorite, showActions, o
     };
 
     const handleShare = async () => {
-        try {
-            await Share.share({
-                message: `${item.title}\n${item.url}`,
-                title: item.title,
-            });
-        } catch (error) {
-            // Error sharing handled silently
-        }
+        // Show options: regular share or share with friends
+        Alert.alert(
+            'Share Link',
+            'Choose how you want to share this link:',
+            [
+                {
+                    text: 'Share with Friends',
+                    onPress: () => {
+                        // This would open the FriendsList with the link to share
+                        // For now, just show a message
+                        Alert.alert('Share with Friends', 'This feature will open your friends list to share directly with them.');
+                    }
+                },
+                {
+                    text: 'Share via System',
+                    onPress: async () => {
+                        try {
+                            await Share.share({
+                                message: `${item.title}\n${item.url}`,
+                                title: item.title,
+                            });
+                        } catch (error) {
+                            // Error sharing handled silently
+                        }
+                    }
+                },
+                { text: 'Cancel', style: 'cancel' }
+            ]
+        );
         onToggleActions();
     };
 
@@ -118,6 +140,10 @@ const LinkCard = ({ item, isGridView, onDelete, onToggleFavorite, showActions, o
                 </View>
             </View>
             <Text style={styles.linkDescription} numberOfLines={isGridView ? 2 : 3}>{item.description}</Text>
+            
+            {/* Show shared link badge if this link was shared by a friend */}
+            <SharedLinkBadge link={item} />
+            
             <View style={styles.linkMeta}>
                 <View style={styles.categoryContainer}>
                     <View style={styles.categoryBadge}>
