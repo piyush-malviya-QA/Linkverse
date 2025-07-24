@@ -324,7 +324,6 @@ Focus primarily on the domain, then consider context from title/description and 
                             platform: classification.platform || 'Unknown'
                         };
                     } catch (parseError) {
-                        console.warn('AI JSON parsing failed:', parseError);
                         return this.getFallbackClassification();
                     }
                 }
@@ -332,7 +331,6 @@ Focus primarily on the domain, then consider context from title/description and 
             
             return this.getFallbackClassification();
         } catch {
-            console.warn('AI classification failed');
             return this.getFallbackClassification();
         }
     }
@@ -396,8 +394,6 @@ export async function categorizeLinkWithAI(
             aiClassification
         };
     } catch (error) {
-        console.warn('AI classification failed:', error);
-        
         // Fallback to general category
         const fallbackClassification: AIClassification = {
             category: 'Other',

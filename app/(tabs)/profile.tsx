@@ -4,8 +4,10 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useAuth } from '../../contexts/AuthContext';
 import { Link } from '../../interfaces/interfaces';
 import { getAppInfo } from '../../utils/idGenerator';
+import { supabase } from '../../utils/supabase';
 
 const StatCard = ({ value, label }: { value: string | number, label: string }) => (
     <View style={styles.statCard}>
@@ -19,15 +21,13 @@ const ProfileContent = () => {
     const [links, setLinks] = useState<Link[]>([]);
     const [appInfo, setAppInfo] = useState<{appId: string, timestamp: string} | null>(null);
     const [userProfile, setUserProfile] = useState({
-        name: 'Guest User',
-        email: 'guest@linkverse.com',
+        name: '',
+        email: '',
         mobile: ''
     });
     const isFocused = useIsFocused();
+    const { user, signOut, updateProfile, loading } = useAuth();
     
-    // Default user data since auth is removed
-    const user = { name: userProfile.name, email: userProfile.email };
-
     const fetchLinks = async () => {
         try {
             const fileUri = FileSystem.documentDirectory + 'links.json';
@@ -39,7 +39,6 @@ const ProfileContent = () => {
                 setLinks([]);
             }
         } catch (e) {
-            console.error("Failed to fetch links:", e);
             setLinks([]);
         }
     };
@@ -47,46 +46,100 @@ const ProfileContent = () => {
     const handleLogout = async () => {
         Alert.alert(
             'Logout',
-            'This feature is not available in guest mode.',
+            'Are you sure you want to logout?',
             [
-                { text: 'OK', style: 'default' }
+                { text: 'Cancel', style: 'cancel' },
+                { 
+                    text: 'Logout', 
+                    style: 'destructive',
+                    onPress: () => signOut()
+                }
             ]
         );
     };
 
     const saveProfile = async () => {
         try {
+            // Update profile in Supabase
+            await updateProfile({ name: userProfile.name });
+            
+            // Also save locally for backward compatibility
             const profileUri = FileSystem.documentDirectory + 'profile.json';
             await FileSystem.writeAsStringAsync(profileUri, JSON.stringify(userProfile));
+            
             Alert.alert('Success', 'Profile saved successfully!');
         } catch (error) {
-            console.error('Error saving profile:', error);
             Alert.alert('Error', 'Failed to save profile');
         }
     };
 
     const loadProfile = async () => {
         try {
-            const profileUri = FileSystem.documentDirectory + 'profile.json';
-            const fileInfo = await FileSystem.getInfoAsync(profileUri);
-            if (fileInfo.exists) {
-                const profileContent = await FileSystem.readAsStringAsync(profileUri);
-                const savedProfile = JSON.parse(profileContent);
-                setUserProfile(savedProfile);
+            if (!user) return;
+
+            // Immediately set basic user info to reduce perceived delay
+            const basicProfile = {
+                name: user.user_metadata?.full_name || '',
+                email: user.email || '',
+                mobile: userProfile.mobile || ''
+            };
+            setUserProfile(basicProfile);
+
+            // Then try to get enhanced profile from Supabase
+            const { data, error } = await supabase
+                .from('profiles')
+                .select('name')
+                .eq('id', user.id)
+                .single();
+            
+            if (data && !error && data.name) {
+                setUserProfile(prev => ({
+                    ...prev,
+                    name: data.name
+                }));
+            } else {
+                // Fallback to local storage for additional data
+                try {
+                    const profileUri = FileSystem.documentDirectory + 'profile.json';
+                    const fileInfo = await FileSystem.getInfoAsync(profileUri);
+                    if (fileInfo.exists) {
+                        const profileContent = await FileSystem.readAsStringAsync(profileUri);
+                        const savedProfile = JSON.parse(profileContent);
+                        setUserProfile(prev => ({
+                            ...prev,
+                            mobile: savedProfile.mobile || prev.mobile
+                        }));
+                    }
+                } catch (localError) {
+                    // Error loading local profile
+                }
             }
         } catch (error) {
-            console.error('Error loading profile:', error);
+            // Ensure we still show basic user info even if there's an error
+            if (user) {
+                setUserProfile({
+                    name: user.user_metadata?.full_name || '',
+                    email: user.email || '',
+                    mobile: ''
+                });
+            }
         }
     };
 
     useEffect(() => {
         if (isFocused) {
             fetchLinks();
-            loadProfile();
             // Get app info for debugging
             getAppInfo().then(setAppInfo);
         }
     }, [isFocused]);
+
+    // Separate effect for loading profile when user changes
+    useEffect(() => {
+        if (user && !loading) {
+            loadProfile();
+        }
+    }, [user, loading]);
 
     const getTopCategories = () => {
         const categoryCount: { [key: string]: number } = {};
@@ -197,7 +250,6 @@ const ProfileContent = () => {
                             setLinks([]);
                             Alert.alert('Success', 'All your data has been deleted.');
                         } catch (error) {
-                            console.error('Error deleting data:', error);
                             Alert.alert('Error', 'Could not delete data.');
                         }
                     }

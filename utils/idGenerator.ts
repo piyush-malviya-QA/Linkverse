@@ -20,7 +20,6 @@ export const getAppId = async (): Promise<string> => {
         }
         return appId;
     } catch (error) {
-        console.error('Error getting app ID:', error);
         // Fallback to generating a new one
         return generateAppId();
     }
@@ -43,7 +42,6 @@ export const generateLinkId = async (userId?: string): Promise<string> => {
         
         return `${appId}_${userPart}_${timestamp}_${counterNum}_${random}`;
     } catch (error) {
-        console.error('Error generating link ID:', error);
         // Fallback to simple unique ID
         return `lv_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
     }
@@ -56,7 +54,7 @@ export const resetUserCounter = async (userId?: string): Promise<void> => {
         const counterKey = `${USER_COUNTER_KEY}_${userPart}`;
         await AsyncStorage.removeItem(counterKey);
     } catch (error) {
-        console.error('Error resetting user counter:', error);
+        // Error resetting user counter
     }
 };
 

@@ -56,7 +56,7 @@ const LinkCard = ({ item, isGridView, onDelete, onToggleFavorite, showActions, o
                 title: item.title,
             });
         } catch (error) {
-            console.error('Error sharing:', error);
+            // Error sharing handled silently
         }
         onToggleActions();
     };
@@ -211,28 +211,21 @@ const Index = () => {
     const fetchLinks = async () => {
         try {
             const fileUri = FileSystem.documentDirectory + 'links.json';
-            console.log('Index: Reading from file:', fileUri);
             
             // Check if file exists first
             const fileInfo = await FileSystem.getInfoAsync(fileUri);
             if (!fileInfo.exists) {
-                console.log('Index: Links file does not exist yet, setting empty array');
                 setLinks([]);
                 return;
             }
             
             const fileContent = await FileSystem.readAsStringAsync(fileUri);
-            console.log('Index: Raw file content length:', fileContent.length);
-            console.log('Index: Raw file content preview:', fileContent.substring(0, 200));
             
             const parsedLinks = JSON.parse(fileContent);
-            console.log('Index: Parsed links count:', parsedLinks.length);
-            console.log('Index: First link preview:', parsedLinks.length > 0 ? JSON.stringify(parsedLinks[0], null, 2) : 'No links');
             
             // Don't reverse - links are already added in correct order (newest first)
             setLinks(parsedLinks);
         } catch (error) {
-            console.log('Index: Error loading links:', error);
             setLinks([]);
         }
     };
@@ -244,7 +237,6 @@ const Index = () => {
             await FileSystem.writeAsStringAsync(fileUri, JSON.stringify(updatedLinks));
             setLinks(updatedLinks);
         } catch (error) {
-            console.error('Error deleting link:', error);
             Alert.alert('Error', 'Failed to delete link');
         }
     };
@@ -260,7 +252,6 @@ const Index = () => {
             await FileSystem.writeAsStringAsync(fileUri, JSON.stringify(updatedLinks));
             setLinks(updatedLinks);
         } catch (error) {
-            console.error('Error toggling favorite:', error);
             Alert.alert('Error', 'Failed to update favorite status');
         }
     };

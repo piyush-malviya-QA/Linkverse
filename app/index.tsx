@@ -14,7 +14,6 @@ export default function IndexScreen() {
         const initialUrl = await Linking.getInitialURL();
         
         if (initialUrl) {
-          console.log('App launched with URL:', initialUrl);
           // Let the deep link handler in setupDeepLinking handle this
           // Just wait a bit for the deep link handling to complete
           setTimeout(() => {
@@ -26,7 +25,6 @@ export default function IndexScreen() {
         // No deep link, proceed with normal navigation logic
         await checkFirstTime();
       } catch (error) {
-        console.error('Error checking initial navigation:', error);
         // If there's an error, show welcome screen to be safe
         router.replace('/welcome');
         setIsLoading(false);
