@@ -25,6 +25,10 @@ const ProfileContent = () => {
         email: '',
         mobile: ''
     });
+    const [showQRDisplay, setShowQRDisplay] = useState(false);
+    const [showQRScanner, setShowQRScanner] = useState(false);
+    const [friendsCount, setFriendsCount] = useState(0);
+    const [pendingRequestsCount, setPendingRequestsCount] = useState(0);
     const isFocused = useIsFocused();
     const { user, signOut, updateProfile, loading } = useAuth();
     
