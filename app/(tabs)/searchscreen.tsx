@@ -207,7 +207,7 @@ const SearchScreen = () => {
                 setAllLinks(JSON.parse(fileContent));
             }
         } catch (e) {
-            console.error("Failed to fetch links:", e);
+            // Failed to fetch links
         }
     };
 

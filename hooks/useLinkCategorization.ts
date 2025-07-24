@@ -88,7 +88,6 @@ export function useLinkCategorization(initialLinks: EnhancedLink[] = []): UseLin
                     : link
             ));
         } catch (error) {
-            console.error('AI categorization failed:', error);
             // Update to show failed state
             setLinks(prev => prev.map(link => 
                 link.id === id 
@@ -124,7 +123,6 @@ export function useLinkCategorization(initialLinks: EnhancedLink[] = []): UseLin
                     : l
             ));
         } catch (error) {
-            console.warn(`AI re-classification failed for ${link.url}:`, error);
             setLinks(prev => prev.map(l => 
                 l.id === id ? { ...l, isAnalyzing: false } : l
             ));
@@ -156,7 +154,6 @@ export function useLinkCategorization(initialLinks: EnhancedLink[] = []): UseLin
                         const result = await categorizeLinkWithAI(link.url, link.title, link.description);
                         return { id: link.id, result };
                     } catch (error) {
-                        console.warn(`Batch AI classification failed for ${link.url}:`, error);
                         return { id: link.id, result: null };
                     }
                 });

@@ -48,7 +48,6 @@ const LinkDetails = () => {
             // Check if file exists first
             const fileInfo = await FileSystem.getInfoAsync(fileUri);
             if (!fileInfo.exists) {
-                console.log('Links file does not exist');
                 setLink(null);
                 return;
             }
@@ -58,7 +57,6 @@ const LinkDetails = () => {
             const foundLink = links.find(link => link.id === id);
             setLink(foundLink || null);
         } catch (error) {
-            console.error('Error fetching link details:', error);
             Alert.alert('Error', 'Could not load link details');
         } finally {
             setLoading(false);
@@ -93,7 +91,7 @@ const LinkDetails = () => {
                     title: link.title,
                 });
             } catch (error) {
-                console.error('Error sharing:', error);
+                // Error sharing handled silently
             }
         }
     };
@@ -126,7 +124,6 @@ const LinkDetails = () => {
                                 { text: 'OK', onPress: () => router.back() }
                             ]);
                         } catch (error) {
-                            console.error('Error deleting link:', error);
                             Alert.alert('Error', 'Failed to delete link');
                         }
                     }
@@ -157,7 +154,6 @@ const LinkDetails = () => {
                 await FileSystem.writeAsStringAsync(fileUri, JSON.stringify(updatedLinks));
                 setLink({ ...link, isFavorite: !link.isFavorite });
             } catch (error) {
-                console.error('Error toggling favorite:', error);
                 Alert.alert('Error', 'Failed to update favorite status');
             }
         }

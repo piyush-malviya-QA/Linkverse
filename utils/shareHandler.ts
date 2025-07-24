@@ -20,10 +20,7 @@ export interface SharedContent {
 }
 
 export const handleSharedContent = (content: SharedContent) => {
-  console.log('Handling shared content:', content);
-  
   const navigateToAddLink = (url: string, contentType: 'url' | 'image' = 'url') => {
-    console.log('Attempting to navigate to addlink with URL:', url, 'Type:', contentType);
     
     // Try multiple navigation strategies to ensure reliability
     const tryNavigation = (attempt: number = 1) => {
@@ -34,7 +31,7 @@ export const handleSharedContent = (content: SharedContent) => {
       
       setTimeout(() => {
         try {
-          console.log(`Navigation attempt ${attempt} for URL:`, url);
+
           
           // Navigation params include content type for better handling
           const params = { 
@@ -68,13 +65,9 @@ export const handleSharedContent = (content: SharedContent) => {
           }
           
         } catch (error) {
-          console.error(`Navigation attempt ${attempt} failed:`, error);
-          
           // If this attempt failed and we haven't reached max attempts, try again
           if (attempt < maxAttempts) {
             tryNavigation(attempt + 1);
-          } else {
-            console.error('All navigation attempts failed for URL:', url);
           }
         }
       }, delay);
@@ -103,7 +96,6 @@ export const setupShareIntents = () => {
   try {
     // Check if ShareMenu is available and properly initialized
     if (!ShareMenu) {
-      console.warn('ShareMenu module is not available');
       return;
     }
 
@@ -111,13 +103,11 @@ export const setupShareIntents = () => {
     const shareMenuInstance = ShareMenu.default || ShareMenu;
     
     if (!shareMenuInstance || typeof shareMenuInstance.getInitialShare !== 'function') {
-      console.warn('ShareMenu is not properly initialized or methods are not available');
       return;
     }
 
     // Handle share menu intents
     shareMenuInstance.getInitialShare((share: any) => {
-      console.log('Initial share received:', share);
       if (share?.data) {
         // Determine content type and handle accordingly
         const content: SharedContent = {};
@@ -137,7 +127,6 @@ export const setupShareIntents = () => {
 
     // Listen for share intents
     shareMenuInstance.addNewShareListener((share: any) => {
-      console.log('New share received:', share);
       if (share?.data) {
         // Determine content type and handle accordingly
         const content: SharedContent = {};
@@ -155,15 +144,13 @@ export const setupShareIntents = () => {
       }
     });
 
-    console.log('Share intents setup completed');
   } catch (error) {
-    console.warn('Failed to setup share intents:', error);
+    // Failed to setup share intents
   }
 };
 
 export const setupDeepLinking = () => {
   const handleDeepLink = (url: string) => {
-    console.log('Handling deep link:', url);
     const parsedUrl = Linking.parse(url);
     
     // Handle both the app scheme and linkverse scheme
@@ -183,7 +170,7 @@ export const setupDeepLinking = () => {
               });
             }, 100); // Reduced from 500ms to 100ms
           } catch (error) {
-            console.error('Failed to navigate via deep link:', error);
+            // Failed to navigate via deep link
           }
         }, 200); // Reduced from 1000ms to 200ms
       }
@@ -199,7 +186,7 @@ export const setupDeepLinking = () => {
       handleDeepLink(url);
     }
   }).catch((error) => {
-    console.error('Failed to get initial URL:', error);
+    // Failed to get initial URL
   });
 
   // Setup share intents
