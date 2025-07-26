@@ -76,7 +76,7 @@ async function performMigration(localLinks: Link[], userId: string): Promise<boo
       description: link.description || '',
       category: link.category?.name || link.aiClassification?.category || 'Other',
       is_favorite: link.isFavorite || false,
-      created_at: link.timestamp || new Date().toISOString(),
+      created_at: link.createdAt || new Date().toISOString(),
       // Add any other fields you want to migrate
     }));
     

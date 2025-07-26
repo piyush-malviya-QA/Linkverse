@@ -42,7 +42,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Sign up with email and password
   const signUp = async (email: string, password: string, fullName: string) => {
     try {
+      console.log('🔄 Starting signup process...', { email, fullName });
       setLoading(true);
+      
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
@@ -53,19 +55,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         },
       });
 
-      if (error) throw error;
+      console.log('📧 Supabase auth.signUp result:', { 
+        user: data.user ? { id: data.user.id, email: data.user.email } : null,
+        error: error?.message 
+      });
 
-      // Create profile entry if user was created
-      if (data.user) {
-        const { error: profileError } = await supabase
-          .from('profiles')
-          .insert([{ id: data.user.id, name: fullName }]);
-
-        if (profileError && profileError.code !== '23505') { // Ignore duplicate key error
-          // Profile creation error ignored
-        }
+      if (error) {
+        console.error('❌ Auth signup error:', error);
+        throw error;
       }
+
+      if (data.user) {
+        console.log('✅ User created successfully');
+      }
+      
     } catch (error: any) {
+      console.error('❌ Complete signup error:', error);
       Alert.alert('Error', error.message);
     } finally {
       setLoading(false);
@@ -124,9 +129,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setLoading(true);
       if (!user) throw new Error('No user logged in');
 
-      const { error } = await supabase
-        .from('profiles')
-        .upsert({ id: user.id, ...data, updated_at: new Date() });
+      // Update auth user metadata instead of separate profiles table
+      const { error } = await supabase.auth.updateUser({
+        data: {
+          full_name: data.name,
+          avatar_url: data.avatar_url,
+        }
+      });
 
       if (error) throw error;
       Alert.alert('Success', 'Profile updated successfully');

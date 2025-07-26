@@ -7,7 +7,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../contexts/AuthContext';
 import { Link } from '../../interfaces/interfaces';
 import { getAppInfo } from '../../utils/idGenerator';
-import { supabase } from '../../utils/supabase';
 
 const StatCard = ({ value, label }: { value: string | number, label: string }) => (
     <View style={styles.statCard}>
@@ -25,10 +24,6 @@ const ProfileContent = () => {
         email: '',
         mobile: ''
     });
-    const [showQRDisplay, setShowQRDisplay] = useState(false);
-    const [showQRScanner, setShowQRScanner] = useState(false);
-    const [friendsCount, setFriendsCount] = useState(0);
-    const [pendingRequestsCount, setPendingRequestsCount] = useState(0);
     const isFocused = useIsFocused();
     const { user, signOut, updateProfile, loading } = useAuth();
     
@@ -64,10 +59,10 @@ const ProfileContent = () => {
 
     const saveProfile = async () => {
         try {
-            // Update profile in Supabase
+            // Update profile in Supabase auth metadata
             await updateProfile({ name: userProfile.name });
             
-            // Also save locally for backward compatibility
+            // Also save locally for additional data like mobile
             const profileUri = FileSystem.documentDirectory + 'profile.json';
             await FileSystem.writeAsStringAsync(profileUri, JSON.stringify(userProfile));
             
@@ -81,43 +76,28 @@ const ProfileContent = () => {
         try {
             if (!user) return;
 
-            // Immediately set basic user info to reduce perceived delay
+            // Set basic user info from auth
             const basicProfile = {
                 name: user.user_metadata?.full_name || '',
                 email: user.email || '',
-                mobile: userProfile.mobile || ''
+                mobile: ''
             };
-            setUserProfile(basicProfile);
 
-            // Then try to get enhanced profile from Supabase
-            const { data, error } = await supabase
-                .from('profiles')
-                .select('name')
-                .eq('id', user.id)
-                .single();
-            
-            if (data && !error && data.name) {
-                setUserProfile(prev => ({
-                    ...prev,
-                    name: data.name
-                }));
-            } else {
-                // Fallback to local storage for additional data
-                try {
-                    const profileUri = FileSystem.documentDirectory + 'profile.json';
-                    const fileInfo = await FileSystem.getInfoAsync(profileUri);
-                    if (fileInfo.exists) {
-                        const profileContent = await FileSystem.readAsStringAsync(profileUri);
-                        const savedProfile = JSON.parse(profileContent);
-                        setUserProfile(prev => ({
-                            ...prev,
-                            mobile: savedProfile.mobile || prev.mobile
-                        }));
-                    }
-                } catch (localError) {
-                    // Error loading local profile
+            // Try to load additional data from local storage
+            try {
+                const profileUri = FileSystem.documentDirectory + 'profile.json';
+                const fileInfo = await FileSystem.getInfoAsync(profileUri);
+                if (fileInfo.exists) {
+                    const profileContent = await FileSystem.readAsStringAsync(profileUri);
+                    const savedProfile = JSON.parse(profileContent);
+                    basicProfile.mobile = savedProfile.mobile || '';
+                    basicProfile.name = savedProfile.name || basicProfile.name;
                 }
+            } catch (localError) {
+                // Error loading local profile, use basic profile
             }
+
+            setUserProfile(basicProfile);
         } catch (error) {
             // Ensure we still show basic user info even if there's an error
             if (user) {
