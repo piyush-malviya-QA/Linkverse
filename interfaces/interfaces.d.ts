@@ -98,4 +98,9 @@ export interface Link {
   createdAt: string; // Required field for tracking creation date
   updatedAt?: string; // Optional field for tracking modification date
   isFavorite?: boolean;
+  
+  // Migration-related fields
+  userId?: string; // Associate link with authenticated user
+  migratedAt?: string; // Timestamp when link was migrated
+  preMigrationId?: string; // Original ID before migration
 }
