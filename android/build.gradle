@@ -6,42 +6,32 @@ buildscript {
     mavenCentral()
   }
   dependencies {
-    classpath('com.android.tools.build:gradle:8.4.0')  // ✅ Specify version
+    classpath('com.android.tools.build:gradle')
     classpath('com.facebook.react:react-native-gradle-plugin')
-    classpath('org.jetbrains.kotlin:kotlin-gradle-plugin:2.0.21')
+    classpath('org.jetbrains.kotlin:kotlin-gradle-plugin')
   }
 }
 
-project.ext.react = [
-    enableHermes: true,
-    codegenDir: null // ✅ Optional: Keep null if facing codegen issues
-]
-
-// Android SDK versions
-project.ext.ANDROID_COMPILE_SDK_VERSION = 35
-project.ext.ANDROID_BUILD_TOOLS_VERSION = "35.0.0"
-project.ext.ANDROID_MIN_SDK_VERSION = 26
-project.ext.ANDROID_TARGET_SDK_VERSION = 35
-
-// Legacy support for older variable names
-ext {
-    compileSdkVersion = project.ext.ANDROID_COMPILE_SDK_VERSION
-    buildToolsVersion = project.ext.ANDROID_BUILD_TOOLS_VERSION
-    minSdkVersion = project.ext.ANDROID_MIN_SDK_VERSION
-    targetSdkVersion = project.ext.ANDROID_TARGET_SDK_VERSION
-    ndkVersion = "27.0.12077973"
-}
+def reactNativeAndroidDir = new File(
+  providers.exec {
+    workingDir(rootDir)
+    commandLine("node", "--print", "require.resolve('react-native/package.json')")
+  }.standardOutput.asText.get().trim(),
+  "../android"
+)
 
 allprojects {
   repositories {
+    maven {
+      // All of React Native (JS, Obj-C sources, Android binaries) is installed from npm
+      url(reactNativeAndroidDir)
+    }
+
     google()
     mavenCentral()
-    maven { url = 'https://www.jitpack.io' }
+    maven { url 'https://www.jitpack.io' }
   }
 }
-
-// ✅ Optional: remove reactNativeAndroidDir block unless you're deeply customizing React Native sources
-// ✅ react-native-gradle-plugin automatically handles source resolution
 
 apply plugin: "expo-root-project"
 apply plugin: "com.facebook.react.rootproject"
