@@ -2,6 +2,7 @@ import { Session, User } from '@supabase/supabase-js';
 import { createContext, useContext, useEffect, useState } from 'react';
 import { Alert } from 'react-native';
 import { supabase } from '../utils/supabase';
+import { showMigrationPrompt, hasUserMigratedLinks } from '../utils/userLinkMigration';
 
 type AuthContextType = {
   user: User | null;
@@ -67,6 +68,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       if (data.user) {
         console.log('✅ User created successfully');
+        
+        // After successful sign up, check for migration
+        // Wait a moment for auth state to settle
+        setTimeout(async () => {
+          try {
+            if (data.user?.id) {
+              // Always show migration prompt for new users (they can't have migrated before)
+              await showMigrationPrompt(data.user.id);
+            }
+          } catch (migrationError) {
+            // Migration failed, but don't prevent signup
+            console.log('Migration check failed:', migrationError);
+          }
+        }, 1000);
       }
       
     } catch (error: any) {
@@ -87,6 +102,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
 
       if (error) throw error;
+      
+      // After successful sign in, check for migration
+      // Wait a moment for auth state to settle
+      setTimeout(async () => {
+        try {
+          const userId = (await supabase.auth.getUser()).data.user?.id;
+          if (userId) {
+            // Check if this user has already migrated their links
+            const alreadyMigrated = await hasUserMigratedLinks(userId);
+            
+            if (!alreadyMigrated) {
+              // Show migration prompt for new authenticated users
+              await showMigrationPrompt(userId);
+            }
+          }
+        } catch (migrationError) {
+          // Migration failed, but don't prevent login
+          console.log('Migration check failed:', migrationError);
+        }
+      }, 1000);
+      
     } catch (error: any) {
       Alert.alert('Error', error.message);
     } finally {
