@@ -317,15 +317,15 @@ const styles = StyleSheet.create({
     },
     headerContainer: {
         backgroundColor: 'transparent',
-        paddingBottom: 8,
+        paddingBottom: 4, // Reduced from 8 to 4
     },
     header: {
         paddingHorizontal: 8,
         paddingTop: 8,
-        paddingBottom: 16,
+        paddingBottom: 8, // Reduced from 16 to 8
     },
     headerTop: {
-        marginBottom: 10,
+        marginBottom: 6, // Reduced from 10 to 6
         paddingHorizontal: 8,
     },
     headerContent: {
@@ -344,6 +344,7 @@ const styles = StyleSheet.create({
         borderRadius: 12,
         padding: 4,
         marginHorizontal: 0, // Full width like link cards
+        marginBottom: 4, // Further reduced from 8 to 4
     },
     segmentedButtons: {
         backgroundColor: 'transparent',
@@ -351,6 +352,7 @@ const styles = StyleSheet.create({
     listContent: {
         paddingHorizontal: 0, // Remove horizontal padding to make full width
         paddingBottom: 100, // Space for FAB
+        paddingTop: 4, // Further reduced from 8 to 4
     },
     emptyState: {
         flex: 1,

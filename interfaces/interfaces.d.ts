@@ -88,13 +88,16 @@ export interface Link {
     subcategory: string;
     platform: string;
   };
+  // New AI categorization fields
+  primary_category?: string;
+  secondary_category?: string;
+  domain?: string;
   isAnalyzing?: boolean;
   collection?: { id: string; name: string };
   tags?: string[];
   notes?: string;
   image?: string;
   favicon?: string;
-  domain?: string;
   createdAt: string; // Required field for tracking creation date
   updatedAt?: string; // Optional field for tracking modification date
   isFavorite?: boolean;

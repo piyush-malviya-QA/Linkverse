@@ -1,21 +1,33 @@
 import { useIsFocused } from '@react-navigation/native';
+import * as Clipboard from 'expo-clipboard';
 import * as FileSystem from 'expo-file-system';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, useColorScheme, View, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { 
+    Surface,
+    Text,
+    Card,
+    Button,
+    IconButton,
+    useTheme,
+    Avatar,
+    Chip,
+    ProgressBar,
+    Dialog,
+    Portal,
+    TextInput,
+} from 'react-native-paper';
 import { useAuth } from '../../contexts/AuthContext';
 import { Link } from '../../interfaces/interfaces';
 import { getAppInfo } from '../../utils/idGenerator';
+import { lightTheme, darkTheme } from '../../constants/theme';
 
-const StatCard = ({ value, label }: { value: string | number, label: string }) => (
-    <View style={styles.statCard}>
-        <Text style={styles.statValue}>{value}</Text>
-        <Text style={styles.statLabel}>{label}</Text>
-    </View>
-);
-
-const ProfileContent = () => {
+const ProfileScreen = () => {
+    const colorScheme = useColorScheme();
+    const theme = colorScheme === 'dark' ? darkTheme : lightTheme;
+    const paperTheme = useTheme();
+    
     const [activeTab, setActiveTab] = useState('profile');
     const [links, setLinks] = useState<Link[]>([]);
     const [appInfo, setAppInfo] = useState<{appId: string, timestamp: string} | null>(null);
@@ -24,6 +36,9 @@ const ProfileContent = () => {
         email: '',
         mobile: ''
     });
+    const [logoutDialogVisible, setLogoutDialogVisible] = useState(false);
+    const [editProfileVisible, setEditProfileVisible] = useState(false);
+    
     const isFocused = useIsFocused();
     const { user, signOut, updateProfile, loading } = useAuth();
     
@@ -43,374 +58,494 @@ const ProfileContent = () => {
     };
 
     const handleLogout = async () => {
-        Alert.alert(
-            'Logout',
-            'Are you sure you want to logout?',
-            [
-                { text: 'Cancel', style: 'cancel' },
-                { 
-                    text: 'Logout', 
-                    style: 'destructive',
-                    onPress: () => signOut()
-                }
-            ]
-        );
-    };
-
-    const saveProfile = async () => {
         try {
-            // Update profile in Supabase auth metadata
-            await updateProfile({ name: userProfile.name });
-            
-            // Also save locally for additional data like mobile
-            const profileUri = FileSystem.documentDirectory + 'profile.json';
-            await FileSystem.writeAsStringAsync(profileUri, JSON.stringify(userProfile));
-            
-            Alert.alert('Success', 'Profile saved successfully!');
+            await signOut();
+            setLogoutDialogVisible(false);
         } catch (error) {
-            Alert.alert('Error', 'Failed to save profile');
+            Alert.alert('Error', 'Failed to logout. Please try again.');
         }
     };
 
-    const loadProfile = async () => {
+    const handleUpdateProfile = async () => {
         try {
-            if (!user) return;
-
-            // Set basic user info from auth
-            const basicProfile = {
-                name: user.user_metadata?.full_name || '',
-                email: user.email || '',
-                mobile: ''
-            };
-
-            // Try to load additional data from local storage
-            try {
-                const profileUri = FileSystem.documentDirectory + 'profile.json';
-                const fileInfo = await FileSystem.getInfoAsync(profileUri);
-                if (fileInfo.exists) {
-                    const profileContent = await FileSystem.readAsStringAsync(profileUri);
-                    const savedProfile = JSON.parse(profileContent);
-                    basicProfile.mobile = savedProfile.mobile || '';
-                    basicProfile.name = savedProfile.name || basicProfile.name;
-                }
-            } catch (localError) {
-                // Error loading local profile, use basic profile
-            }
-
-            setUserProfile(basicProfile);
+            await updateProfile(userProfile);
+            setEditProfileVisible(false);
+            Alert.alert('Success', 'Profile updated successfully!');
         } catch (error) {
-            // Ensure we still show basic user info even if there's an error
-            if (user) {
-                setUserProfile({
-                    name: user.user_metadata?.full_name || '',
-                    email: user.email || '',
-                    mobile: ''
-                });
-            }
+            Alert.alert('Error', 'Failed to update profile. Please try again.');
         }
     };
 
     useEffect(() => {
         if (isFocused) {
             fetchLinks();
-            // Get app info for debugging
             getAppInfo().then(setAppInfo);
-        }
-    }, [isFocused]);
-
-    // Separate effect for loading profile when user changes
-    useEffect(() => {
-        if (user && !loading) {
-            loadProfile();
-        }
-    }, [user, loading]);
-
-    const getTopCategories = () => {
-        const categoryCount: { [key: string]: number } = {};
-        const subcategorySet = new Set<string>();
-        
-        links.forEach(link => {
-            // Count primary categories (both manual and AI)
-            const primaryCategory = link.aiClassification?.category || link.category?.name;
-            if (primaryCategory && primaryCategory !== 'Other' && primaryCategory !== 'N/A') {
-                categoryCount[primaryCategory] = (categoryCount[primaryCategory] || 0) + 1;
+            
+            // Initialize profile data
+            if (user) {
+                setUserProfile({
+                    name: user.user_metadata?.full_name || '',
+                    email: user.email || '',
+                    mobile: user.user_metadata?.phone || ''
+                });
             }
-            
-            // Count subcategories from AI classification
-            if (link.aiClassification?.subcategory && 
-                link.aiClassification.subcategory !== 'Unknown' && 
-                link.aiClassification.subcategory !== 'Other') {
-                const subcategoryKey = link.aiClassification.subcategory;
-                categoryCount[subcategoryKey] = (categoryCount[subcategoryKey] || 0) + 1;
-                subcategorySet.add(subcategoryKey);
-            }
-        });
-        return {
-            categories: Object.entries(categoryCount)
-                .sort(([, a], [, b]) => b - a)
-                .slice(0, 8) // Show more categories to accommodate both primary and secondary
-                .map(([name, count]) => ({ name, count, isSubcategory: subcategorySet.has(name) })),
-            subcategorySet
-        };
-    };
+        }
+    }, [isFocused, user]);
 
-    const getFavoritesCount = () => {
-        return links.filter(link => link.isFavorite).length;
-    };
+    // Calculate statistics
+    const totalLinks = links.length;
+    const favoriteLinks = links.filter(link => link.isFavorite).length;
+    const categorizedLinks = links.filter(link => link.category).length;
+    const todayLinks = links.filter(link => {
+        if (!link.createdAt) return false;
+        const linkDate = new Date(link.createdAt);
+        const today = new Date();
+        return linkDate.toDateString() === today.toDateString();
+    }).length;
 
-    // const exportData = async () => {
-    //     try {
-    //         // Always fetch the latest links directly from the file
-    //         const fileUri = FileSystem.documentDirectory + 'links.json';
-    //         console.log('Export: Reading from file:', fileUri);
-            
-    //         const fileInfo = await FileSystem.getInfoAsync(fileUri);
-    //         console.log('Export: File exists:', fileInfo.exists);
-            
-    //         let linksToExport = [];
-    //         if (fileInfo.exists) {
-    //             const fileContent = await FileSystem.readAsStringAsync(fileUri);
-    //             console.log('Export: Raw file content length:', fileContent.length);
-    //             console.log('Export: Raw file content preview:', fileContent.substring(0, 200));
-                
-    //             linksToExport = JSON.parse(fileContent);
-    //             console.log('Export: Parsed links count:', linksToExport.length);
-    //             console.log('Export: First link preview:', linksToExport.length > 0 ? JSON.stringify(linksToExport[0], null, 2) : 'No links');
-    //         }
-            
-    //         if (linksToExport.length === 0) {
-    //             Alert.alert('No Data', 'There are no links to export.');
-    //             return;
-    //         }
+    // Get top categories
+    const categoryStats = links.reduce((acc, link) => {
+        if (link.category) {
+            const categoryName = typeof link.category === 'object' 
+                ? link.category.name 
+                : link.category;
+            acc[categoryName] = (acc[categoryName] || 0) + 1;
+        }
+        return acc;
+    }, {} as Record<string, number>);
 
-    //         const content = JSON.stringify(linksToExport, null, 2);
-    //         const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-    //         const fileName = `linkverse-export-${timestamp}.json`;
-            
-    //         // Create file in cache directory first (temporary location)
-    //         const exportFileUri = FileSystem.cacheDirectory + fileName;
-            
-    //         await FileSystem.writeAsStringAsync(exportFileUri, content);
-            
-    //         // Always use Share to let user choose where to save (including Downloads)
-    //         Alert.alert(
-    //             'Export Ready',
-    //             `Your ${linksToExport.length} links have been prepared for export.\n\nTap 'Save to Device' to choose where to save the file (Downloads, Cloud, etc.)`,
-    //             [
-    //                 {
-    //                     text: 'Save to Device',
-    //                     onPress: async () => {
-    //                         try {
-    //                             await Share.share({
-    //                                 url: exportFileUri,
-    //                                 title: 'Save Linkverse Export',
-    //                                 message: `Export your ${linksToExport.length} Linkverse links`,
-    //                             });
-    //                         } catch (error) {
-    //                             console.error('Share error:', error);
-    //                             Alert.alert('Export Failed', 'Unable to export the file. Please try again.');
-    //                         }
-    //                     }
-    //                 },
-    //                 { text: 'Cancel', style: 'cancel' }
-    //             ]
-    //         );
-    //     } catch (error) {
-    //         console.error('Export error:', error);
-    //         Alert.alert('Export Failed', 'There was an error exporting your data. Please try again.');
-    //     }
-    // };
+    const topCategories = Object.entries(categoryStats)
+        .sort(([,a], [,b]) => b - a)
+        .slice(0, 5);
 
-    const deleteAllData = async () => {
-        Alert.alert(
-            "Confirm Deletion",
-            "Are you sure you want to delete all your links? This action cannot be undone.",
-            [
-                { text: "Cancel", style: "cancel" },
-                {
-                    text: "Delete", style: "destructive", onPress: async () => {
-                        try {
-                            await FileSystem.deleteAsync(FileSystem.documentDirectory + 'links.json');
-                            setLinks([]);
-                            Alert.alert('Success', 'All your data has been deleted.');
-                        } catch (error) {
-                            Alert.alert('Error', 'Could not delete data.');
-                        }
-                    }
-                }
-            ]
-        );
-    };
+    const StatCard = ({ icon, value, label, color }: { 
+        icon: string; 
+        value: string | number; 
+        label: string; 
+        color?: string; 
+    }) => (
+        <Card style={[styles.statCard, { backgroundColor: theme.colors.surfaceVariant }]}>
+            <Card.Content style={styles.statContent}>
+                <Avatar.Icon 
+                    size={48} 
+                    icon={icon} 
+                    style={{ backgroundColor: color || theme.colors.primary }}
+                />
+                <Text variant="headlineMedium" style={{ color: theme.colors.onSurface, marginTop: 8 }}>
+                    {value}
+                </Text>
+                <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+                    {label}
+                </Text>
+            </Card.Content>
+        </Card>
+    );
 
-    const renderContent = () => {
-        switch (activeTab) {
-            case 'profile':
-                return (
-                    <View style={styles.contentCard}>
-                        <Text style={styles.contentTitle}>Profile Information</Text>
-                        <TextInput 
-                            placeholder="Full Name" 
-                            style={styles.input} 
-                            value={userProfile.name} 
-                            onChangeText={(text) => setUserProfile(prev => ({...prev, name: text}))}
+    const renderProfileSection = () => (
+        <View>
+            {/* User Info Card */}
+            <Card style={[styles.profileCard, { backgroundColor: theme.colors.primaryContainer }]}>
+                <Card.Content>
+                    <View style={styles.userHeader}>
+                        <Avatar.Text 
+                            size={80} 
+                            label={user?.user_metadata?.full_name?.charAt(0) || 'U'}
+                            style={{ backgroundColor: theme.colors.primary }}
                         />
-                        <TextInput 
-                            placeholder="Email" 
-                            style={styles.input} 
-                            value={userProfile.email} 
-                            onChangeText={(text) => setUserProfile(prev => ({...prev, email: text}))}
-                        />
-                        <TextInput 
-                            placeholder="Mobile Number" 
-                            style={styles.input} 
-                            value={userProfile.mobile} 
-                            onChangeText={(text) => setUserProfile(prev => ({...prev, mobile: text}))}
-                        />
-                        <TouchableOpacity style={styles.button} onPress={saveProfile}>
-                            <Text style={styles.buttonText}>Save Profile</Text>
-                        </TouchableOpacity>
+                        <View style={styles.userInfo}>
+                            <Text variant="headlineSmall" style={{ color: theme.colors.onPrimaryContainer }}>
+                                {user?.user_metadata?.full_name || 'Guest User'}
+                            </Text>
+                            <Text variant="bodyMedium" style={{ color: theme.colors.onPrimaryContainer, opacity: 0.8 }}>
+                                {user?.email || 'guest@linkverse.com'}
+                            </Text>
+                            <Chip 
+                                icon="account-check" 
+                                style={[styles.statusChip, { backgroundColor: theme.colors.primary }]}
+                                textStyle={{ color: theme.colors.onPrimary }}
+                            >
+                                {user ? 'Authenticated' : 'Guest'}
+                            </Chip>
+                        </View>
                     </View>
-                );
-            case 'settings':
-                return (
-                    <>
-                        <View style={styles.contentCard}>
-                            <Text style={styles.contentTitle}>App Information</Text>
-                            {appInfo && (
-                                <>
-                                    <Text style={styles.input}>App ID: {appInfo.appId}</Text>
-                                    <Text style={styles.input}>User: {user?.email || 'Guest'}</Text>
-                                    <Text style={styles.input}>Session: {appInfo.timestamp}</Text>
-                                </>
-                            )}
+                </Card.Content>
+            </Card>
+
+            {/* Statistics Grid */}
+            <Text variant="titleLarge" style={{ color: theme.colors.onSurface, margin: 16, marginBottom: 8 }}>
+                Your Statistics
+            </Text>
+            
+            <View style={styles.statsGrid}>
+                <StatCard 
+                    icon="link" 
+                    value={totalLinks} 
+                    label="Total Links" 
+                    color={theme.colors.primary}
+                />
+                <StatCard 
+                    icon="heart" 
+                    value={favoriteLinks} 
+                    label="Favorites" 
+                    color={theme.colors.error}
+                />
+                <StatCard 
+                    icon="tag" 
+                    value={categorizedLinks} 
+                    label="Categorized" 
+                    color={theme.colors.tertiary}
+                />
+                <StatCard 
+                    icon="calendar-today" 
+                    value={todayLinks} 
+                    label="Added Today" 
+                    color={theme.colors.secondary}
+                />
+            </View>
+
+            {/* Top Categories */}
+            {topCategories.length > 0 && (
+                <Card style={[styles.categoriesCard, { backgroundColor: theme.colors.surface }]}>
+                    <Card.Content>
+                        <Text variant="titleMedium" style={{ color: theme.colors.onSurface, marginBottom: 12 }}>
+                            Top Categories
+                        </Text>
+                        {topCategories.map(([category, count], index) => (
+                            <View key={category} style={styles.categoryRow}>
+                                <Text variant="bodyMedium" style={{ color: theme.colors.onSurface, flex: 1 }}>
+                                    {category}
+                                </Text>
+                                <Chip mode="outlined" compact>
+                                    {count}
+                                </Chip>
+                            </View>
+                        ))}
+                    </Card.Content>
+                </Card>
+            )}
+        </View>
+    );
+
+    const renderSettingsSection = () => (
+        <View style={{ gap: 16 }}>
+            {/* <Text variant="titleMedium" style={{ color: theme.colors.onSurfaceVariant, marginLeft: 16, marginBottom: 8 }}>
+                Account Settings
+            </Text> */}
+            
+            <Card style={{ backgroundColor: theme.colors.surface }} mode="outlined">
+                <Card.Content>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8 }}>
+                        <IconButton 
+                            icon="account-edit" 
+                            size={24} 
+                            iconColor={theme.colors.primary}
+                            style={{ margin: 0, marginRight: 16 }}
+                        />
+                        <View style={{ flex: 1 }}>
+                            <Text variant="bodyLarge" style={{ color: theme.colors.onSurface }}>
+                                Edit Profile
+                            </Text>
+                            <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                                Update your personal information
+                            </Text>
                         </View>
-                        {/* <View style={styles.contentCard}>
-                            <Text style={styles.contentTitle}>Export Your Data</Text>
-                            <TouchableOpacity onPress={exportData} style={[styles.button, { backgroundColor: '#10B981' }]}>
-                                <Text style={styles.buttonText}>Export as JSON</Text>
-                            </TouchableOpacity>
-                        </View> */}
-                        <View style={[styles.contentCard, { backgroundColor: '#FEE2E2', borderColor: '#FCA5A5', borderWidth: 1 }]}>
-                            <Text style={[styles.contentTitle, { color: '#DC2626' }]}>Danger Zone</Text>
-                            <TouchableOpacity onPress={deleteAllData} style={[styles.button, { backgroundColor: '#DC2626' }]}>
-                                <Text style={styles.buttonText}>Delete All Data</Text>
-                            </TouchableOpacity>
+                        <IconButton 
+                            icon="chevron-right" 
+                            size={20} 
+                            iconColor={theme.colors.onSurfaceVariant}
+                            onPress={() => setEditProfileVisible(true)}
+                            style={{ margin: 0 }}
+                        />
+                    </View>
+                </Card.Content>
+            </Card>
+
+            <Card style={{ backgroundColor: theme.colors.surface }} mode="outlined">
+                <Card.Content>
+                    <TouchableOpacity 
+                        style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8 }}
+                        onPress={async () => {
+                            if (appInfo?.appId) {
+                                await Clipboard.setStringAsync(appInfo.appId);
+                                Alert.alert('Copied!', 'App ID copied to clipboard');
+                            }
+                        }}
+                        activeOpacity={0.7}
+                    >
+                        <IconButton 
+                            icon="information" 
+                            size={24} 
+                            iconColor={theme.colors.primary}
+                            style={{ margin: 0, marginRight: 16 }}
+                        />
+                        <View style={{ flex: 1 }}>
+                            <Text variant="bodyLarge" style={{ color: theme.colors.onSurface }}>
+                                App Information
+                            </Text>
+                            <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                                Version 1.0.0
+                            </Text>
+                            <Text variant="bodySmall" style={{ color: theme.colors.primary, marginTop: 4 }}>
+                                ID: {appInfo?.appId || 'Loading...'}
+                            </Text>
+                            <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, fontSize: 10, marginTop: 2 }}>
+                                Tap to copy ID
+                            </Text>
                         </View>
-                    </>
-                );
-            default:
-                return null;
-        }
-    };
+                        <IconButton 
+                            icon="content-copy" 
+                            size={20} 
+                            iconColor={theme.colors.onSurfaceVariant}
+                            style={{ margin: 0 }}
+                        />
+                    </TouchableOpacity>
+                </Card.Content>
+            </Card>
+
+            <Card style={{ backgroundColor: theme.colors.surface }} mode="outlined">
+                <Card.Content>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8 }}>
+                        <IconButton 
+                            icon="download" 
+                            size={24} 
+                            iconColor={theme.colors.primary}
+                            style={{ margin: 0, marginRight: 16 }}
+                        />
+                        <View style={{ flex: 1 }}>
+                            <Text variant="bodyLarge" style={{ color: theme.colors.onSurface }}>
+                                Export Data
+                            </Text>
+                            <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                                Download your links data
+                            </Text>
+                        </View>
+                        <IconButton 
+                            icon="chevron-right" 
+                            size={20} 
+                            iconColor={theme.colors.onSurfaceVariant}
+                            onPress={() => Alert.alert('Export', 'Export feature coming soon!')}
+                            style={{ margin: 0 }}
+                        />
+                    </View>
+                </Card.Content>
+            </Card>
+
+            <Card style={{ backgroundColor: theme.colors.surface }} mode="outlined">
+                <Card.Content>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8 }}>
+                        <IconButton 
+                            icon="delete" 
+                            size={24} 
+                            iconColor={theme.colors.error}
+                            style={{ margin: 0, marginRight: 16 }}
+                        />
+                        <View style={{ flex: 1 }}>
+                            <Text variant="bodyLarge" style={{ color: theme.colors.error }}>
+                                Clear All Data
+                            </Text>
+                            <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                                Remove all saved links
+                            </Text>
+                        </View>
+                        <IconButton 
+                            icon="chevron-right" 
+                            size={20} 
+                            iconColor={theme.colors.onSurfaceVariant}
+                            onPress={() => Alert.alert('Clear Data', 'This feature is not implemented yet.')}
+                            style={{ margin: 0 }}
+                        />
+                    </View>
+                </Card.Content>
+            </Card>
+
+            <Card style={{ backgroundColor: theme.colors.surface }} mode="outlined">
+                <Card.Content>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8 }}>
+                        <IconButton 
+                            icon="logout" 
+                            size={24} 
+                            iconColor={theme.colors.error}
+                            style={{ margin: 0, marginRight: 16 }}
+                        />
+                        <View style={{ flex: 1 }}>
+                            <Text variant="bodyLarge" style={{ color: theme.colors.error }}>
+                                Logout
+                            </Text>
+                            <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                                Sign out of your account
+                            </Text>
+                        </View>
+                        <IconButton 
+                            icon="chevron-right" 
+                            size={20} 
+                            iconColor={theme.colors.onSurfaceVariant}
+                            onPress={() => setLogoutDialogVisible(true)}
+                            style={{ margin: 0 }}
+                        />
+                    </View>
+                </Card.Content>
+            </Card>
+        </View>
+    );
+
+    const renderEditProfileDialog = () => (
+        <Portal>
+            <Dialog visible={editProfileVisible} onDismiss={() => setEditProfileVisible(false)}>
+                <Dialog.Title>Edit Profile</Dialog.Title>
+                <Dialog.Content>
+                    <TextInput
+                        label="Full Name"
+                        value={userProfile.name}
+                        onChangeText={(text) => setUserProfile(prev => ({ ...prev, name: text }))}
+                        mode="outlined"
+                        style={styles.inputField}
+                    />
+                    <TextInput
+                        label="Email"
+                        value={userProfile.email}
+                        onChangeText={(text) => setUserProfile(prev => ({ ...prev, email: text }))}
+                        mode="outlined"
+                        style={styles.inputField}
+                        keyboardType="email-address"
+                    />
+                    <TextInput
+                        label="Mobile"
+                        value={userProfile.mobile}
+                        onChangeText={(text) => setUserProfile(prev => ({ ...prev, mobile: text }))}
+                        mode="outlined"
+                        style={styles.inputField}
+                        keyboardType="phone-pad"
+                    />
+                </Dialog.Content>
+                <Dialog.Actions>
+                    <Button onPress={() => setEditProfileVisible(false)}>Cancel</Button>
+                    <Button onPress={handleUpdateProfile} loading={loading}>Save</Button>
+                </Dialog.Actions>
+            </Dialog>
+        </Portal>
+    );
+
+    const renderLogoutDialog = () => (
+        <Portal>
+            <Dialog visible={logoutDialogVisible} onDismiss={() => setLogoutDialogVisible(false)}>
+                <Dialog.Title>Logout</Dialog.Title>
+                <Dialog.Content>
+                    <Text variant="bodyMedium">Are you sure you want to logout?</Text>
+                </Dialog.Content>
+                <Dialog.Actions>
+                    <Button onPress={() => setLogoutDialogVisible(false)}>Cancel</Button>
+                    <Button onPress={handleLogout} loading={loading}>Logout</Button>
+                </Dialog.Actions>
+            </Dialog>
+        </Portal>
+    );
 
     return (
-        <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-            <LinearGradient colors={['#ffffffff', '#ffffffff']} style={styles.gradient}>
-                <ScrollView>
-                    <View style={styles.header}>
-                        <Text style={styles.title}>Profile</Text>
-                        <TouchableOpacity onPress={handleLogout}>
-                            <Text style={styles.logoutText}>Logout</Text>
-                        </TouchableOpacity>
+        <SafeAreaView style={[styles.container, { backgroundColor: theme.colors.background }]} edges={['top', 'left', 'right']}>
+            <Surface style={[styles.header, { backgroundColor: theme.colors.surface }]}>
+                <Text variant="headlineMedium" style={{ color: theme.colors.onSurface }}>
+                    Profile
+                </Text>
+                    <View style={styles.tabSelector}>
+                        <Button
+                            mode={activeTab === 'profile' ? 'contained' : 'outlined'}
+                            onPress={() => setActiveTab('profile')}
+                            style={styles.tabButton}
+                            compact
+                        >
+                            Overview
+                        </Button>
+                        <Button
+                            mode={activeTab === 'settings' ? 'contained' : 'outlined'}
+                            onPress={() => setActiveTab('settings')}
+                            style={styles.tabButton}
+                            compact
+                        >
+                            Settings
+                        </Button>
                     </View>
-                    <View style={styles.profileSection}>
-                        <View style={styles.avatar}>
-                            <Text style={styles.avatarText}>{(userProfile.name?.[0] || userProfile.email?.[0] || "U").toUpperCase()}</Text>
-                        </View>
-                        <Text style={styles.username}>{userProfile.name || "User"}</Text>
-                        <Text style={styles.email}>{userProfile.email || "user@example.com"}</Text>
-                    </View>
+                </Surface>
 
-                    <View style={styles.statsContainer}>
-                        <StatCard value={links.length} label="Total Links" />
-                        <StatCard value={getTopCategories().categories.length} label="Categories" />
-                        <StatCard value={getFavoritesCount()} label="Favorites" />
-                    </View>
-
-                    <View style={styles.card}>
-                        <Text style={styles.cardTitle}>Top Categories</Text>
-                        <View style={styles.categoriesContainer}>
-                            {getTopCategories().categories.map((category, index) => (
-                                <View key={index} style={[
-                                    styles.categoryBadge, 
-                                    category.isSubcategory ? styles.subcategoryBadge : {}
-                                ]}>
-                                    <Text style={[
-                                        styles.categoryText,
-                                        category.isSubcategory ? styles.subcategoryText : {}
-                                    ]}>{category.name}</Text>
-                                    <Text style={[
-                                        styles.categoryCount,
-                                        category.isSubcategory ? styles.subcategoryCount : {}
-                                    ]}>({category.count})</Text>
-                                </View>
-                            ))}
-                        </View>
-                    </View>
-
-                    <View style={styles.tabsWrapper}>
-                        {['profile', 'settings'].map(tab => (
-                            <TouchableOpacity
-                                key={tab}
-                                style={[styles.tab, activeTab === tab && styles.activeTab]}
-                                onPress={() => setActiveTab(tab)}
-                            >
-                                <Text style={[styles.tabText, activeTab === tab && styles.activeTabText]}>{tab}</Text>
-                            </TouchableOpacity>
-                        ))}
-                    </View>
-
-                    <View style={styles.contentArea}>
-                        {renderContent()}
-                    </View>
+                <ScrollView 
+                    style={styles.content} 
+                    showsVerticalScrollIndicator={false}
+                    contentContainerStyle={styles.scrollContent}
+                >
+                    {activeTab === 'profile' ? renderProfileSection() : renderSettingsSection()}
                 </ScrollView>
-            </LinearGradient>
-        </SafeAreaView>
+
+                {renderEditProfileDialog()}
+                {renderLogoutDialog()}
+            </SafeAreaView>
     );
 };
 
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F9FAFB' },
-    gradient: { flex: 1 },
-    header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16, paddingBottom: 12 },
-    title: { fontSize: 24, fontWeight: 'bold', color: '#1F2937' },
-    logoutText: { color: '#4F46E5', fontWeight: '600' },
-    profileSection: { alignItems: 'center', paddingVertical: 20 },
-    avatar: { width: 112, height: 112, borderRadius: 56, backgroundColor: '#4F46E5', justifyContent: 'center', alignItems: 'center', shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 8, elevation: 10 },
-    avatarText: { color: 'white', fontSize: 48, fontWeight: 'bold' },
-    username: { fontSize: 24, fontWeight: 'bold', marginTop: 16, color: '#1F2937' },
-    email: { fontSize: 16, color: '#6B7280', marginTop: 4 },
-    statsContainer: { flexDirection: 'row', justifyContent: 'space-around', paddingHorizontal: 16, gap: 12 },
-    statCard: { backgroundColor: 'white', borderRadius: 16, padding: 16, flex: 1, alignItems: 'center', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 4, elevation: 3 },
-    statValue: { fontSize: 28, fontWeight: 'bold', color: '#4F46E5' },
-    statLabel: { fontSize: 14, color: '#6B7280', marginTop: 4 },
-    card: { backgroundColor: 'white', borderRadius: 16, margin: 16, padding: 20, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 4, elevation: 3 },
-    cardTitle: { fontSize: 20, fontWeight: 'bold', color: '#1F2937', marginBottom: 16 },
-    categoriesContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-    categoryBadge: { backgroundColor: '#E0E7FF', borderRadius: 20, paddingHorizontal: 8, paddingVertical: 6, flexDirection: 'row', alignItems: 'center' },
-    categoryText: { color: '#4338CA', fontWeight: '600' },
-    categoryCount: { color: '#4338CA', fontWeight: '400', fontSize: 12, marginLeft: 4 },
-    subcategoryBadge: { backgroundColor: '#DBEAFE' },
-    subcategoryText: { color: '#1E40AF', fontSize: 12 },
-    subcategoryCount: { color: '#1E40AF', fontSize: 11 },
-    tabsWrapper: { flexDirection: 'row', backgroundColor: '#E5E7EB', borderRadius: 25, marginHorizontal: 16, padding: 4 },
-    tab: { flex: 1, paddingVertical: 10, alignItems: 'center', borderRadius: 25 },
-    activeTab: { backgroundColor: 'white', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 4, elevation: 3 },
-    tabText: { fontWeight: 'bold', color: '#6B7280', textTransform: 'capitalize' },
-    activeTabText: { color: '#4F46E5' },
-    contentArea: { padding: 16 },
-    contentCard: { backgroundColor: 'white', borderRadius: 16, padding: 16, marginBottom: 16, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 4, elevation: 3 },
-    contentTitle: { fontSize: 20, fontWeight: 'bold', color: '#1F2937', marginBottom: 16 },
-    input: { backgroundColor: '#F9FAFB', borderRadius: 12, padding: 16, fontSize: 16, borderWidth: 1, borderColor: '#E5E7EB', marginBottom: 12 },
-    button: { backgroundColor: '#4F46E5', borderRadius: 12, padding: 16, alignItems: 'center' },
-    buttonText: { color: 'white', fontWeight: 'bold', fontSize: 16 },
-    settingItem: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#F9FAFB', borderRadius: 12, padding: 16, borderWidth: 1, borderColor: '#E5E7EB', marginBottom: 12 },
-    settingText: { fontSize: 16, color: '#374151' },
-    arrowIcon: { width: 16, height: 16, opacity: 0.5 },
+    container: {
+        flex: 1,
+    },
+    header: {
+        padding: 16,
+        elevation: 2,
+    },
+    tabSelector: {
+        flexDirection: 'row',
+        marginTop: 12,
+        gap: 8,
+    },
+    tabButton: {
+        flex: 1,
+    },
+    content: {
+        flex: 1,
+    },
+    scrollContent: {
+        padding: 16,
+    },
+    profileCard: {
+        marginBottom: 16,
+        elevation: 2,
+    },
+    userHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 16,
+    },
+    userInfo: {
+        flex: 1,
+    },
+    statusChip: {
+        alignSelf: 'flex-start',
+        marginTop: 8,
+    },
+    statsGrid: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 12,
+        marginBottom: 16,
+    },
+    statCard: {
+        flex: 1,
+        minWidth: '45%',
+        elevation: 1,
+    },
+    statContent: {
+        alignItems: 'center',
+        padding: 16,
+    },
+    categoriesCard: {
+        elevation: 1,
+        marginBottom: 16,
+    },
+    categoryRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginBottom: 8,
+    },
+    inputField: {
+        marginBottom: 12,
+    },
 });
 
-const Profile = () => {
-    return <ProfileContent />;
-};
-
-export default Profile;
+export default ProfileScreen;

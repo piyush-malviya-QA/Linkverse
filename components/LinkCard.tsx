@@ -118,8 +118,9 @@ export const LinkCard: React.FC<LinkCardProps> = ({
     }
   };
 
-  const category = link.aiClassification?.category || link.category?.name || 'General';
-  const subcategory = link.aiClassification?.subcategory || 'General';
+  // Use new AI categorization fields, with fallbacks to old format
+  const primaryCategory = link.primary_category || link.aiClassification?.category || link.category?.name || 'General';
+  const secondaryCategory = link.secondary_category || link.aiClassification?.subcategory || 'General';
   
   // Get dynamic category colors based on Material 3 principles
   const getCategoryChipColors = (categoryName: string) => {
@@ -185,8 +186,8 @@ export const LinkCard: React.FC<LinkCardProps> = ({
     }
   };
 
-  const categoryColors = getCategoryChipColors(category);
-  const subcategoryColors = getCategoryChipColors(subcategory);
+  const categoryColors = getCategoryChipColors(primaryCategory);
+  const subcategoryColors = getCategoryChipColors(secondaryCategory);
 
   // Get thumbnail image
   const getThumbnail = () => {
@@ -261,16 +262,16 @@ export const LinkCard: React.FC<LinkCardProps> = ({
                 textStyle={[styles.categoryText, { color: categoryColors.textColor }]}
                 compact
               >
-                {category}
+                {primaryCategory}
               </Chip>
-              {subcategory !== 'General' && subcategory !== category && (
+              {secondaryCategory !== 'General' && secondaryCategory !== primaryCategory && (
                 <Chip 
                   mode="outlined"
                   style={[styles.subcategoryChip, { backgroundColor: subcategoryColors.backgroundColor }]}
                   textStyle={[styles.subcategoryText, { color: subcategoryColors.textColor }]}
                   compact
                 >
-                  {subcategory}
+                  {secondaryCategory}
                 </Chip>
               )}
             </View>

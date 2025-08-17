@@ -46,3 +46,34 @@ export const material3Colors = {
   light: lightTheme.colors,
   dark: darkTheme.colors,
 };
+
+// Additional Material Design 3 bottom navigation styles
+export const bottomNavigationStyles = {
+  light: {
+    backgroundColor: lightTheme.colors.surface,
+    activeColor: lightTheme.colors.primary,
+    inactiveColor: lightTheme.colors.onSurfaceVariant,
+    activeIndicatorColor: lightTheme.colors.primaryContainer,
+    shadowColor: lightTheme.colors.shadow,
+  },
+  dark: {
+    backgroundColor: darkTheme.colors.surface,
+    activeColor: darkTheme.colors.primary,
+    inactiveColor: darkTheme.colors.onSurfaceVariant,
+    activeIndicatorColor: darkTheme.colors.primaryContainer,
+    shadowColor: darkTheme.colors.shadow,
+  },
+};
+
+export const materialBottomBarStyles = {
+  elevation: 8,
+  shadowOffset: { width: 0, height: -4 },
+  shadowOpacity: 0.12,
+  shadowRadius: 8,
+  height: 80,
+  paddingBottom: 16,
+  paddingTop: 12,
+  borderTopLeftRadius: 16,
+  borderTopRightRadius: 16,
+  borderTopWidth: 0,
+};

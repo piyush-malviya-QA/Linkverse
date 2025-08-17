@@ -11,6 +11,10 @@ export interface AIClassification {
     category: string;
     subcategory: string;
     platform: string;
+    // New fields for enhanced categorization
+    primary_category?: string;
+    secondary_category?: string;
+    domain?: string;
 }
 
 export interface EnhancedLink {
@@ -270,28 +274,39 @@ class AIClassificationService {
 
         const contextText = [title, description].filter(Boolean).join(' ');
         
-        const prompt = `Given a URL with optional title and description, classify it accurately.
+        const prompt = `You are given metadata of a link (title, description, url).
+
+Identify the Primary Category by understanding the broad theme or subject.
+
+Identify the Secondary Category as a more specific sub-genre or sub-topic of the primary category.
+
+Extract the Domain from the URL.
+
+The categories should not be pre-defined or hardcoded. Infer them naturally from the context of the metadata.
 
 URL: ${urlInfo.fullUrl}
 Title: ${title || 'N/A'}
 Description: ${description || 'N/A'}
 
-Analysis breakdown:
-- Domain: ${urlInfo.domain} (HIGH PRIORITY)
-- First path part: ${urlInfo.firstPathPart || 'N/A'} (MEDIUM PRIORITY)
-- Query params: ${urlInfo.queryParams.join(', ') || 'N/A'} (LOW PRIORITY)
-- Context: ${contextText || 'N/A'}
+Based on this information:
+- This appears to be from domain: ${urlInfo.domain}
+- Title suggests it's about: ${title || 'content analysis needed'}
+- Description indicates: ${description || 'content analysis needed'}
 
-Return category, subcategory, and platform in JSON format exactly like this:
-{
-  "category": "main category",
-  "subcategory": "specific subcategory", 
-  "platform": "platform name"
-}
+Please analyze and categorize this content.
 
-Categories should be one of: Entertainment, E-commerce, Technology, Social Media, News, Finance, Education, Health, Government, Sports, Travel, Food, Fashion, Real Estate, Gaming, Business, or Other.
+Return the result in this EXACT format:
 
-Focus primarily on the domain, then consider context from title/description and path. Return ONLY the JSON object.`;
+Primary Category: [broad theme]
+Secondary Category: [specific sub-topic]  
+Domain: [domain name only]
+
+Example for a YouTube comedy video:
+Primary Category: Entertainment
+Secondary Category: Comedy Sketch
+Domain: youtube.com
+
+Now analyze the given content:`;
 
         const payload = {
             contents: [{
@@ -301,6 +316,20 @@ Focus primarily on the domain, then consider context from title/description and 
             }]
         };
 
+        console.log('🤖 DEBUG: Sending request to Gemini AI:', {
+            url: this.baseUrl,
+            input_data: {
+                url: urlInfo.fullUrl,
+                title: title || 'N/A',
+                description: description || 'N/A',
+                domain: urlInfo.domain,
+                firstPathPart: urlInfo.firstPathPart,
+                queryParams: urlInfo.queryParams
+            },
+            prompt_length: prompt.length,
+            payload: payload
+        });
+
         try {
             const response = await fetch(this.baseUrl, {
                 method: 'POST',
@@ -308,38 +337,197 @@ Focus primarily on the domain, then consider context from title/description and 
                 body: JSON.stringify(payload)
             });
 
+            console.log('📡 DEBUG: Gemini AI response status:', {
+                status: response.status,
+                statusText: response.statusText,
+                ok: response.ok
+            });
+
             if (response.ok) {
                 const result = await response.json();
+                
+                console.log('📥 DEBUG: Raw Gemini AI response:', result);
                 
                 if (result.candidates?.[0]?.content?.parts?.[0]?.text) {
                     const generatedText = result.candidates[0].content.parts[0].text.trim();
                     
+                    console.log('📝 DEBUG: Gemini AI generated text:', {
+                        raw_text: generatedText,
+                        text_length: generatedText.length
+                    });
+                    
                     try {
-                        const jsonText = this.extractJsonFromResponse(generatedText);
-                        const classification = JSON.parse(jsonText);
+                        // Parse the new text-based format
+                        console.log('🔍 DEBUG: Attempting to parse AI response with regex patterns...');
                         
-                        return {
-                            category: classification.category || 'Other',
-                            subcategory: classification.subcategory || 'Unknown',
-                            platform: classification.platform || 'Unknown'
+                        // More flexible regex patterns
+                        const primaryCategoryMatch = generatedText.match(/Primary Category:\s*(.+?)(?:\n|$)/i);
+                        const secondaryCategoryMatch = generatedText.match(/Secondary Category:\s*(.+?)(?:\n|$)/i);
+                        const domainMatch = generatedText.match(/Domain:\s*(.+?)(?:\n|$)/i);
+                        
+                        console.log('🔍 DEBUG: Regex match results:', {
+                            primaryCategoryMatch: primaryCategoryMatch ? primaryCategoryMatch[1] : 'NO MATCH',
+                            secondaryCategoryMatch: secondaryCategoryMatch ? secondaryCategoryMatch[1] : 'NO MATCH',
+                            domainMatch: domainMatch ? domainMatch[1] : 'NO MATCH',
+                            fullText: generatedText.substring(0, 500) + (generatedText.length > 500 ? '...' : '')
+                        });
+                        
+                        let primary_category = primaryCategoryMatch ? primaryCategoryMatch[1].trim() : null;
+                        let secondary_category = secondaryCategoryMatch ? secondaryCategoryMatch[1].trim() : null;
+                        let domain = domainMatch ? domainMatch[1].trim() : urlInfo.domain;
+                        
+                        // If we didn't get matches, try alternative parsing
+                        if (!primary_category || !secondary_category) {
+                            console.log('🔄 DEBUG: Primary regex failed, trying alternative parsing...');
+                            
+                            // Try to find categories in any line format
+                            const lines = generatedText.split('\n').map((line: string) => line.trim()).filter((line: string) => line.length > 0);
+                            
+                            for (const line of lines) {
+                                if (line.toLowerCase().includes('primary') && line.includes(':')) {
+                                    primary_category = line.split(':')[1]?.trim() || primary_category;
+                                }
+                                if (line.toLowerCase().includes('secondary') && line.includes(':')) {
+                                    secondary_category = line.split(':')[1]?.trim() || secondary_category;
+                                }
+                                if (line.toLowerCase().includes('domain') && line.includes(':')) {
+                                    domain = line.split(':')[1]?.trim() || domain;
+                                }
+                            }
+                        }
+                        
+                        // Final fallbacks
+                        primary_category = primary_category || 'Other';
+                        secondary_category = secondary_category || 'Unknown';
+                        
+                        // If AI returned "Information Unavailable", use smart fallback
+                        if (primary_category === 'Information Unavailable' || primary_category === 'Other') {
+                            console.log('🔄 DEBUG: AI returned unavailable info, using smart fallback...');
+                            const smartFallback = this.getFallbackClassification(url, title);
+                            primary_category = smartFallback.primary_category;
+                            secondary_category = smartFallback.secondary_category;
+                            console.log('🔄 DEBUG: Smart fallback result:', { primary_category, secondary_category });
+                        }
+                        
+                        console.log('✅ DEBUG: Parsed Gemini AI classification:', {
+                            primary_category,
+                            secondary_category,
+                            domain,
+                            raw_text: generatedText
+                        });
+                        
+                        const finalClassification: AIClassification = {
+                            category: primary_category,
+                            subcategory: secondary_category,
+                            platform: domain,
+                            primary_category,
+                            secondary_category,
+                            domain
                         };
+                        
+                        console.log('🎯 DEBUG: Final AI classification result:', finalClassification);
+                        
+                        return finalClassification;
                     } catch (parseError) {
-                        return this.getFallbackClassification();
+                        console.error('❌ DEBUG: Failed to parse Gemini AI response:', {
+                            error: parseError,
+                            raw_text: generatedText,
+                            parseError_details: parseError instanceof Error ? parseError.message : 'Unknown error'
+                        });
+                        
+                        // If parsing fails, try to extract some basic info anyway
+                        console.log('🔄 DEBUG: Attempting basic fallback parsing...');
+                        
+                        // Try to find any category-like words in the response
+                        const lines = generatedText.split('\n').filter((line: string) => line.trim());
+                        let fallbackPrimary = 'Other';
+                        let fallbackSecondary = 'Unknown';
+                        
+                        // Look for patterns that might indicate categories
+                        for (const line of lines) {
+                            if (line.toLowerCase().includes('entertainment') || 
+                                line.toLowerCase().includes('comedy') ||
+                                line.toLowerCase().includes('movie') ||
+                                line.toLowerCase().includes('video')) {
+                                fallbackPrimary = 'Entertainment';
+                                fallbackSecondary = 'Video Content';
+                                break;
+                            }
+                        }
+                        
+                        const fallbackClassification: AIClassification = {
+                            category: fallbackPrimary,
+                            subcategory: fallbackSecondary,
+                            platform: urlInfo.domain,
+                            primary_category: fallbackPrimary,
+                            secondary_category: fallbackSecondary,
+                            domain: urlInfo.domain
+                        };
+                        
+                        console.log('🔄 DEBUG: Using enhanced fallback classification:', fallbackClassification);
+                        return fallbackClassification;
                     }
+                } else {
+                    console.error('❌ DEBUG: No text content in Gemini AI response:', result);
                 }
+            } else {
+                console.error('❌ DEBUG: Gemini AI API request failed:', {
+                    status: response.status,
+                    statusText: response.statusText
+                });
             }
             
-            return this.getFallbackClassification();
-        } catch {
-            return this.getFallbackClassification();
+            return this.getFallbackClassification(url, title);
+        } catch (error) {
+            console.error('❌ DEBUG: Gemini AI request error:', error);
+            return this.getFallbackClassification(url, title);
         }
     }
 
-    private getFallbackClassification(): AIClassification {
+    private getFallbackClassification(url?: string, title?: string): AIClassification {
+        let primary_category = 'Other';
+        let secondary_category = 'Unknown';
+        let domain = 'Unknown';
+        
+        if (url) {
+            try {
+                const urlObj = new URL(url);
+                domain = urlObj.hostname.replace('www.', '');
+                
+                // YouTube specific fallback
+                if (domain.includes('youtube.com') || domain.includes('youtu.be')) {
+                    primary_category = 'Entertainment';
+                    
+                    if (title) {
+                        const lowerTitle = title.toLowerCase();
+                        if (lowerTitle.includes('comedy') || lowerTitle.includes('funny') || lowerTitle.includes('joke') || lowerTitle.includes('rants')) {
+                            secondary_category = 'Comedy';
+                        } else if (lowerTitle.includes('movie') || lowerTitle.includes('film') || lowerTitle.includes('rewind') || lowerTitle.includes('jolly llb')) {
+                            secondary_category = 'Movie Content';
+                        } else if (lowerTitle.includes('music') || lowerTitle.includes('song')) {
+                            secondary_category = 'Music';
+                        } else if (lowerTitle.includes('judge') || lowerTitle.includes('legal') || lowerTitle.includes('court')) {
+                            secondary_category = 'Legal/Drama';
+                        } else {
+                            secondary_category = 'Video Content';
+                        }
+                    } else {
+                        secondary_category = 'Video Content';
+                    }
+                    domain = 'youtube.com';
+                }
+            } catch (e) {
+                console.log('Failed to parse URL for fallback classification');
+            }
+        }
+        
         return {
-            category: 'Other',
-            subcategory: 'Unknown',
-            platform: 'Unknown'
+            category: primary_category,
+            subcategory: secondary_category,
+            platform: domain,
+            primary_category,
+            secondary_category,
+            domain
         };
     }
 
@@ -377,23 +565,46 @@ export async function categorizeLinkWithAI(
     category: Category;
     aiClassification: AIClassification;
 }> {
+    console.log('🎯 DEBUG: Starting AI categorization for:', {
+        url,
+        title,
+        description
+    });
+
     try {
         // Get AI classification
         const aiClassification = await aiClassificationService.classifyUrl(url, title, description);
         
+        console.log('🤖 DEBUG: AI classification received:', aiClassification);
+        
         // Map AI category to our predefined categories
         const mappedCategory = mapAICategoryToRuleCategory(aiClassification.category);
+        
+        console.log('🗂️ DEBUG: Mapped to predefined category:', {
+            ai_category: aiClassification.category,
+            mapped_category: {
+                id: mappedCategory.id,
+                name: mappedCategory.name,
+                icon: mappedCategory.icon
+            }
+        });
         
         // Call callback if provided
         if (onAIResult) {
             onAIResult(aiClassification);
         }
         
-        return {
+        const result = {
             category: mappedCategory,
             aiClassification
         };
+        
+        console.log('✅ DEBUG: Final categorization result:', result);
+        
+        return result;
     } catch (error) {
+        console.error('❌ DEBUG: AI categorization failed:', error);
+        
         // Fallback to general category
         const fallbackClassification: AIClassification = {
             category: 'Other',
@@ -401,10 +612,14 @@ export async function categorizeLinkWithAI(
             platform: 'Unknown'
         };
         
-        return {
+        const fallbackResult = {
             category: CATEGORIES.find(c => c.id === 'general')!,
             aiClassification: fallbackClassification
         };
+        
+        console.log('🔄 DEBUG: Using fallback categorization:', fallbackResult);
+        
+        return fallbackResult;
     }
 }
 
