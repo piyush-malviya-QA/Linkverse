@@ -5,30 +5,50 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Linking from 'expo-linking';
 import { Link, router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, FlatList, Image, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, FlatList, Image, Share, StyleSheet, Text, TouchableOpacity, View, useColorScheme } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { 
+    Surface, 
+    Card, 
+    Chip, 
+    Button, 
+    Text as PaperText,
+    Appbar,
+    SegmentedButtons,
+    Badge,
+    useTheme,
+    Provider as PaperProvider,
+    FAB,
+} from 'react-native-paper';
 import { images } from '../../constants/images';
 import { LinkCard } from '../../components/LinkCard';
 import { Link as LinkType } from '../../interfaces/interfaces'; // Import the Link interface as LinkType
 import { useAuth } from '../../contexts/AuthContext';
+import { lightTheme, darkTheme } from '../../constants/theme';
 
-const EmptyState = () => (
-    <View style={styles.emptyState}>
-        <Image source={images.logo} style={styles.emptyLogo} resizeMode="contain" />
-        <Text style={styles.emptyTitle}>No links yet</Text>
-        <Text style={styles.emptySubtitle}>Add your first link to get started!</Text>
-        <Link href="/addlink" asChild>
-            <TouchableOpacity style={styles.emptyButton}>
-                <LinearGradient
-                    colors={['#6D28D9', '#4F46E5']}
-                    style={styles.gradientButton}
+const EmptyState = () => {
+    const theme = useTheme();
+    
+    return (
+        <View style={[styles.emptyState, { backgroundColor: theme.colors.background }]}>
+            <Image source={images.logo} style={styles.emptyLogo} resizeMode="contain" />
+            <Text style={[styles.emptyTitle, { color: theme.colors.onSurface }]}>
+                No links yet
+            </Text>
+            <Text style={[styles.emptySubtitle, { color: theme.colors.onSurfaceVariant }]}>
+                Add your first link to get started!
+            </Text>
+            <Link href="/addlink" asChild>
+                <Button 
+                    mode="contained" 
+                    style={styles.emptyButton}
                 >
-                    <Text style={styles.buttonText}>Add Link</Text>
-                </LinearGradient>
-            </TouchableOpacity>
-        </Link>
-    </View>
-);
+                    Add Link
+                </Button>
+            </Link>
+        </View>
+    );
+};
 
 const Index = () => {
     const [activeTab, setActiveTab] = useState('All Links');
@@ -36,6 +56,8 @@ const Index = () => {
     const isFocused = useIsFocused();
     const refreshIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
     const lastFileModifiedRef = useRef<number>(0);
+    const colorScheme = useColorScheme();
+    const theme = colorScheme === 'dark' ? darkTheme : lightTheme;
     
     const { user } = useAuth();
     
@@ -202,43 +224,58 @@ const Index = () => {
     //     console.log('=== Debug Test Complete ===');
     // };
 
-    const renderHeader = () => (
-        <View style={styles.header}>
-            <View style={styles.headerTop}>
-                <View>
-                    <Text style={styles.title}>
-                        {user?.user_metadata?.full_name ? `${user.user_metadata.full_name.split(' ')[0]}'s Linkverse` : 'Your Linkverse'} 
-                    </Text>
-                    <Text style={styles.subtitle}>Manage your links effortlessly</Text>
-                </View>
-                
-            </View>
+    const renderHeader = () => {
+        const segmentedButtonsValue = activeTab === 'All Links' ? 'all' : activeTab === 'Today' ? 'today' : 'favorites';
+        
+        return (
+            <View style={styles.headerContainer}>
+                <View style={styles.header}>
+                    <View style={styles.headerTop}>
+                        <View style={styles.headerContent}>
+                            <Text style={[styles.title, { color: theme.colors.onSurface }]}>
+                                {user?.user_metadata?.full_name ? `${user.user_metadata.full_name.split(' ')[0]}'s Linkverse` : 'Your Linkverse'} 
+                            </Text>
+                            <Text style={[styles.subtitle, { color: theme.colors.onSurfaceVariant }]}>
+                                Manage your links effortlessly
+                            </Text>
+                        </View>
+                    </View>
 
-            <View style={styles.tabsContainer}>
-                <View style={styles.tabsAndToggleWrapper}>
-                    <View style={styles.tabsWrapper}>
-                        {['All Links', 'Today', 'Favorites'].map(tab => (
-                            <TouchableOpacity
-                                key={tab}
-                                style={[styles.tab, activeTab === tab && styles.activeTab]}
-                                onPress={() => setActiveTab(tab)}
-                                activeOpacity={0.8}
-                            >
-                                <Text style={[styles.tabText, activeTab === tab && styles.activeTabText]}>
-                                    {tab} ({getTabCount(tab)})
-                                </Text>
-                            </TouchableOpacity>
-                        ))}
+                    <View style={[styles.tabsContainer, { backgroundColor: theme.colors.surfaceVariant }]}>
+                        <SegmentedButtons
+                            value={segmentedButtonsValue}
+                            onValueChange={(value) => {
+                                const tabMap = { 'all': 'All Links', 'today': 'Today', 'favorites': 'Favorites' };
+                                setActiveTab(tabMap[value as keyof typeof tabMap]);
+                            }}
+                            buttons={[
+                                {
+                                    value: 'all',
+                                    label: `All (${getTabCount('All Links')})`,
+                                    icon: 'link',
+                                },
+                                {
+                                    value: 'today',
+                                    label: `Today (${getTabCount('Today')})`,
+                                    icon: 'calendar-today',
+                                },
+                                {
+                                    value: 'favorites',
+                                    label: `Favorites (${getTabCount('Favorites')})`,
+                                    icon: 'star',
+                                },
+                            ]}
+                            style={styles.segmentedButtons}
+                        />
                     </View>
                 </View>
-                {/* <Text style={styles.linkCounter}>{filteredLinks.length} links</Text> */}
             </View>
-        </View>
-    );
+        );
+    };
 
     return (
-        <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-            <LinearGradient colors={['#ffffffff', '#ffffffff']} style={styles.gradient}>
+        <SafeAreaView style={[styles.container, { backgroundColor: theme.colors.background }]} edges={['top', 'left', 'right']}>
+            <View style={[styles.mainSurface, { backgroundColor: theme.colors.background }]}>
                 <FlatList
                     data={filteredLinks}
                     renderItem={({ item }) => (
@@ -252,14 +289,21 @@ const Index = () => {
                     keyExtractor={item => item.id}
                     ListHeaderComponent={renderHeader}
                     ListEmptyComponent={<EmptyState />}
-                    contentContainerStyle={styles.listContent}
+                    contentContainerStyle={[styles.listContent, { backgroundColor: theme.colors.background }]}
                     removeClippedSubviews={false}
                     maxToRenderPerBatch={20}
                     windowSize={21}
                     initialNumToRender={10}
                     updateCellsBatchingPeriod={50}
                 />
-            </LinearGradient>
+                
+                <FAB
+                    icon="plus"
+                    style={[styles.fab, { backgroundColor: theme.colors.primary }]}
+                    onPress={() => router.push('/addlink')}
+                    label="Add Link"
+                />
+            </View>
         </SafeAreaView>
     );
 };
@@ -267,30 +311,85 @@ const Index = () => {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#F9FAFB',
     },
-    gradient: {
+    mainSurface: {
         flex: 1,
     },
+    headerContainer: {
+        backgroundColor: 'transparent',
+        paddingBottom: 8,
+    },
     header: {
-        padding: 12,
-        paddingTop: 16,
+        paddingHorizontal: 8,
+        paddingTop: 8,
+        paddingBottom: 16,
     },
     headerTop: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        marginBottom: 16,
+        marginBottom: 10,
+        paddingHorizontal: 8,
+    },
+    headerContent: {
+        flex: 1,
     },
     title: {
         fontSize: 24,
-        fontWeight: 'bold',
-        color: '#1F2937',
+        fontWeight: '600',
+        marginBottom: 4,
     },
     subtitle: {
         fontSize: 16,
-        color: '#6B7280',
-        marginTop: 4,
+        marginTop: 2,
+    },
+    tabsContainer: {
+        borderRadius: 12,
+        padding: 4,
+        marginHorizontal: 0, // Full width like link cards
+    },
+    segmentedButtons: {
+        backgroundColor: 'transparent',
+    },
+    listContent: {
+        paddingHorizontal: 0, // Remove horizontal padding to make full width
+        paddingBottom: 100, // Space for FAB
+    },
+    emptyState: {
+        flex: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
+        paddingVertical: 40,
+        paddingHorizontal: 20,
+    },
+    emptyLogo: {
+        width: 120,
+        height: 120,
+        marginBottom: 24,
+    },
+    emptyTitle: {
+        fontSize: 20,
+        fontWeight: 'bold',
+        textAlign: 'center',
+        marginBottom: 8,
+    },
+    emptySubtitle: {
+        fontSize: 16,
+        textAlign: 'center',
+        marginBottom: 32,
+    },
+    emptyButton: {
+        marginTop: 8,
+    },
+    fab: {
+        position: 'absolute',
+        margin: 16,
+        right: 0,
+        bottom: 0,
+    },
+    // Legacy styles for compatibility
+    headerSurface: {
+        paddingBottom: 8,
+    },
+    gradient: {
+        flex: 1,
     },
     addButton: {
         paddingVertical: 12,
@@ -302,15 +401,11 @@ const styles = StyleSheet.create({
         fontWeight: 'bold',
         fontSize: 16,
     },
-    tabsContainer: {
-        marginBottom: 10,
-        paddingHorizontal: 2,
-    },
     tabsAndToggleWrapper: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        gap: 10,
+        gap: 8,
     },
     tabsWrapper: {
         flex: 1,
@@ -394,10 +489,6 @@ const styles = StyleSheet.create({
     },
     activeToggleText: {
         color: '#FFFFFF',
-    },
-    listContent: {
-        paddingHorizontal: 8,
-        paddingBottom: 16,
     },
     row: {
         justifyContent: 'space-between',
@@ -637,35 +728,10 @@ const styles = StyleSheet.create({
     actionIcon: {
         fontSize: 16,
     },
-    
     moreText: {
         fontWeight: 'bold',
         fontSize: 16,
         color: '#6B7280',
-    },
-    emptyState: {
-        flex: 1,
-        justifyContent: 'center',
-        alignItems: 'center',
-        paddingVertical: 40,
-    },
-    emptyLogo: {
-        width: 128,
-        height: 128,
-    },
-    emptyTitle: {
-        fontSize: 20,
-        fontWeight: 'bold',
-        marginTop: 16,
-        color: '#1F2937',
-    },
-    emptySubtitle: {
-        fontSize: 16,
-        color: '#6B7280',
-        marginTop: 8,
-    },
-    emptyButton: {
-        marginTop: 24,
     },
     gradientButton: {
         paddingVertical: 12,
