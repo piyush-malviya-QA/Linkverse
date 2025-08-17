@@ -7,175 +7,10 @@ import { Link, router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, FlatList, Image, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { icons } from '../../constants/icons';
 import { images } from '../../constants/images';
+import { LinkCard } from '../../components/LinkCard';
 import { Link as LinkType } from '../../interfaces/interfaces'; // Import the Link interface as LinkType
-
-const StatCard = ({ theme, value, icon, label }: { theme: 'blue' | 'amber', value: string, icon: any, label: string }) => {
-    return (
-        <View style={styles.statItem}>
-            <View style={[styles.statIconContainer, theme === 'blue' ? styles.blueIconContainer : styles.amberIconContainer]}>
-                {theme === 'amber' && label === 'Favorites' ? (
-                    <Text style={styles.heartIcon}>❤️</Text>
-                ) : (
-                    <Image source={icon} style={styles.statIcon} resizeMode="contain" />
-                )}
-            </View>
-            <View style={styles.statContent}>
-                <Text style={[styles.statValue, theme === 'blue' ? styles.blueText : styles.amberText]}>{value}</Text>
-                <Text style={[styles.statLabel, theme === 'blue' ? styles.blueLabelText : styles.amberLabelText]}>{label}</Text>
-            </View>
-        </View>
-    );
-};
-
-const LinkCard = ({ item, isGridView, onDelete, onToggleFavorite, showActions, onToggleActions }: { item: LinkType, isGridView: boolean, onDelete: (id: string) => void, onToggleFavorite: (id: string) => void, showActions: boolean, onToggleActions: () => void }) => {
-
-    const handleOpenLink = () => {
-        if (item.url) {
-            Linking.openURL(item.url);
-        }
-    };
-
-    const handleLongPress = () => {
-        // Navigate to link details page on long press
-        if (item.id) {
-            router.push(`/links/${item.id}`);
-        }
-    };
-
-    const handleCopy = async () => {
-        await Clipboard.setStringAsync(item.url);
-        onToggleActions();
-    };
-
-    const handleShare = async () => {
-        try {
-            await Share.share({
-                message: `${item.title}\n${item.url}`,
-                title: item.title,
-            });
-        } catch (error) {
-            // Error sharing handled silently
-        }
-        onToggleActions();
-    };
-
-    const handleToggleFavorite = () => {
-        onToggleFavorite(item.id);
-        onToggleActions();
-    };
-
-    const handleDelete = () => {
-        Alert.alert(
-            'Delete Link',
-            'Are you sure you want to delete this link?',
-            [
-                { text: 'Cancel', style: 'cancel' },
-                { 
-                    text: 'Delete', 
-                    style: 'destructive',
-                    onPress: () => {
-                        onDelete(item.id);
-                        onToggleActions();
-                    }
-                }
-            ]
-        );
-    };
-
-    // Prefer item.image, else nothing
-    const imageSource =
-        item.image && item.image.trim() !== ''
-            ? { uri: item.image }
-            : null;
-
-    return (
-        <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={onToggleActions}
-            onLongPress={handleLongPress}
-            style={[
-                styles.linkCard, 
-                isGridView ? styles.gridCard : styles.listCard,
-                item.isFavorite && styles.favoriteCard
-            ]}
-        >
-            {imageSource && (
-                <View style={styles.imageContainer}>
-                    <Image source={imageSource} style={styles.linkImage} resizeMode="cover" />
-                    <TouchableOpacity onPress={handleOpenLink} style={styles.openLinkFloatingButton}>
-                        <View style={styles.openLinkIconContainer}>
-                            <Text style={styles.openLinkIcon}>↗</Text>
-                        </View>
-                    </TouchableOpacity>
-                </View>
-            )}
-            <View style={styles.linkCardHeader}>
-                <View style={styles.linkInfo}>
-                    <Text style={styles.linkTitle} numberOfLines={3}>{item.title}</Text>
-                    <Text style={styles.linkDomain} numberOfLines={1}>{item.domain}</Text>
-                </View>
-            </View>
-            <Text style={styles.linkDescription} numberOfLines={isGridView ? 2 : 3}>{item.description}</Text>
-            
-            <View style={styles.linkMeta}>
-                <View style={styles.categoryContainer}>
-                    <View style={styles.categoryBadge}>
-                        <Text style={styles.categoryText} numberOfLines={1}>
-                            {item.aiClassification?.category || item.category?.name || 'N/A'}
-                            {item.isAnalyzing && ' 🔄'}
-                            {item.aiClassification && !item.isAnalyzing && ' ✓'}
-                        </Text>
-                    </View>
-                    {item.aiClassification?.subcategory && item.aiClassification.subcategory !== 'Unknown' && (
-                        <View style={styles.subcategoryBadge}>
-                            <Text style={styles.subcategoryText} numberOfLines={1}>
-                                {item.aiClassification.subcategory}
-                            </Text>
-                        </View>
-                    )}
-                    {item.aiClassification?.platform && item.aiClassification.platform !== 'Unknown' && (
-                        <View style={styles.platformBadge}>
-                            <Text style={styles.platformText} numberOfLines={1}>
-                                🌐 {item.aiClassification.platform}
-                            </Text>
-                        </View>
-                    )}
-                </View>
-                {item.creator && <Text style={styles.creatorText} numberOfLines={1}>{item.creator}</Text>}
-            </View>
-            
-            {showActions && (
-                <View style={styles.actionsOverlay}>
-                    <LinearGradient
-                        colors={['rgba(0,0,0,0.8)', 'rgba(0,0,0,0.6)', 'rgba(0,0,0,0.3)']}
-                        style={styles.overlayGradient}
-                    >
-                        <View style={styles.actionsContainer}>
-                            <TouchableOpacity onPress={handleCopy} style={styles.actionButton}>
-                                <Text style={styles.actionIcon}>📋</Text>
-                                <Text style={styles.actionText}>Copy</Text>
-                            </TouchableOpacity>
-                            <TouchableOpacity onPress={handleShare} style={styles.actionButton}>
-                                <Text style={styles.actionIcon}>📤</Text>
-                                <Text style={styles.actionText}>Share</Text>
-                            </TouchableOpacity>
-                            <TouchableOpacity onPress={handleToggleFavorite} style={styles.actionButton}>
-                                <Text style={styles.actionIcon}>{item.isFavorite ? '❤️' : '🤍'}</Text>
-                                <Text style={styles.actionText}>{item.isFavorite ? 'Unfav' : 'Fav'}</Text>
-                            </TouchableOpacity>
-                            <TouchableOpacity onPress={handleDelete} style={styles.actionButton}>
-                                <Text style={styles.actionIcon}>🗑️</Text>
-                                <Text style={styles.actionText}>Delete</Text>
-                            </TouchableOpacity>
-                        </View>
-                    </LinearGradient>
-                </View>
-            )}
-        </TouchableOpacity>
-    );
-};
+import { useAuth } from '../../contexts/AuthContext';
 
 const EmptyState = () => (
     <View style={styles.emptyState}>
@@ -196,17 +31,14 @@ const EmptyState = () => (
 );
 
 const Index = () => {
-    const [isGridView, setIsGridView] = useState(true);
     const [activeTab, setActiveTab] = useState('All Links');
     const [links, setLinks] = useState<LinkType[]>([]);
-    const [activeCardId, setActiveCardId] = useState<string | null>(null);
     const isFocused = useIsFocused();
     const refreshIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
     const lastFileModifiedRef = useRef<number>(0);
     
-    // Default user data since auth is removed
-    const user = { name: 'Guest' };
-
+    const { user } = useAuth();
+    
     // console.log('Current user:', user); // For debugging auth state
 
     const fetchLinks = async () => {
@@ -257,10 +89,6 @@ const Index = () => {
         }
     };
 
-    const handleToggleActions = (linkId: string) => {
-        setActiveCardId(activeCardId === linkId ? null : linkId);
-    };
-
     const checkForUpdates = async () => {
         try {
             const fileUri = FileSystem.documentDirectory + 'links.json';
@@ -303,8 +131,8 @@ const Index = () => {
 
     // Close actions when tab changes
     useEffect(() => {
-        setActiveCardId(null);
-    }, [activeTab, isGridView]);
+        // Actions are now handled internally by the LinkCard component
+    }, [activeTab]);
 
     
 
@@ -340,6 +168,34 @@ const Index = () => {
 
     const filteredLinks = getFilteredLinks();
 
+    const getTabCount = (tab: string) => {
+        switch (tab) {
+            case 'Today':
+                // Show links added today
+                const today = new Date();
+                const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+                const todayEnd = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+                
+                return links.filter(link => {
+                    let linkDate: Date;
+                    if (link.createdAt) {
+                        linkDate = new Date(link.createdAt);
+                    } else {
+                        try {
+                            linkDate = new Date(parseInt(link.id));
+                        } catch {
+                            return false;
+                        }
+                    }
+                    return linkDate >= todayStart && linkDate < todayEnd;
+                }).length;
+            case 'Favorites':
+                return links.filter(link => link.isFavorite).length;
+            default:
+                return links.length;
+        }
+    };
+
     // const handleDebugApi = async () => {
     //     console.log('=== Starting API Debug Test ===');
     //     await debugMicrolinkApi('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
@@ -351,22 +207,11 @@ const Index = () => {
             <View style={styles.headerTop}>
                 <View>
                     <Text style={styles.title}>
-                        {user?.name ? `${user.name}'s Linkverse` : 'Your Linkverse'} ✨
+                        {user?.user_metadata?.full_name ? `${user.user_metadata.full_name.split(' ')[0]}'s Linkverse` : 'Your Linkverse'} 
                     </Text>
                     <Text style={styles.subtitle}>Manage your links effortlessly</Text>
                 </View>
                 
-            </View>
-
-            <View style={styles.statsContainer}>
-                <LinearGradient
-                    colors={['#FFFFFF', '#F9FAFB']}
-                    style={styles.statsCard}
-                >
-                    <StatCard theme="blue" value={String(links.length)} icon={icons.link} label="Total Links" />
-                    <View style={styles.statsDivider} />
-                    <StatCard theme="amber" value={String(links.filter(link => link.isFavorite).length)} icon={icons.star} label="Favorites" />
-                </LinearGradient>
             </View>
 
             <View style={styles.tabsContainer}>
@@ -377,25 +222,13 @@ const Index = () => {
                                 key={tab}
                                 style={[styles.tab, activeTab === tab && styles.activeTab]}
                                 onPress={() => setActiveTab(tab)}
+                                activeOpacity={0.8}
                             >
-                                <Text style={[styles.tabText, activeTab === tab && styles.activeTabText]}>{tab}</Text>
+                                <Text style={[styles.tabText, activeTab === tab && styles.activeTabText]}>
+                                    {tab} ({getTabCount(tab)})
+                                </Text>
                             </TouchableOpacity>
                         ))}
-                    </View>
-                    
-                    <View style={styles.viewToggle}>
-                        <TouchableOpacity
-                            style={[styles.toggleButton, isGridView && styles.activeToggle]}
-                            onPress={() => setIsGridView(true)}
-                        >
-                            <Text style={[styles.toggleText, isGridView && styles.activeToggleText]}>⊞</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                            style={[styles.toggleButton, !isGridView && styles.activeToggle]}
-                            onPress={() => setIsGridView(false)}
-                        >
-                            <Text style={[styles.toggleText, !isGridView && styles.activeToggleText]}>☰</Text>
-                        </TouchableOpacity>
                     </View>
                 </View>
                 {/* <Text style={styles.linkCounter}>{filteredLinks.length} links</Text> */}
@@ -405,27 +238,21 @@ const Index = () => {
 
     return (
         <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-            <LinearGradient colors={['#F3F4F6', '#E5E7EB']} style={styles.gradient}>
+            <LinearGradient colors={['#ffffffff', '#ffffffff']} style={styles.gradient}>
                 <FlatList
                     data={filteredLinks}
                     renderItem={({ item }) => (
                         <LinkCard 
-                            item={item} 
-                            isGridView={isGridView} 
-                            onDelete={handleDeleteLink} 
-                            onToggleFavorite={handleToggleFavorite}
-                            showActions={activeCardId === item.id}
-                            onToggleActions={() => handleToggleActions(item.id)}
+                            link={item} 
+                            onFavorite={handleToggleFavorite} 
+                            onDelete={handleDeleteLink}
+                            onSelect={(id) => router.push(`/links/${id}`)}
                         />
                     )}
-                    key={`flatlist-${isGridView ? 'grid' : 'list'}`}
                     keyExtractor={item => item.id}
                     ListHeaderComponent={renderHeader}
                     ListEmptyComponent={<EmptyState />}
                     contentContainerStyle={styles.listContent}
-                    numColumns={isGridView ? 2 : 1}
-                    columnWrapperStyle={isGridView ? styles.row : null}
-                    onScrollBeginDrag={() => setActiveCardId(null)}
                     removeClippedSubviews={false}
                     maxToRenderPerBatch={20}
                     windowSize={21}
@@ -446,17 +273,17 @@ const styles = StyleSheet.create({
         flex: 1,
     },
     header: {
-        padding: 5,
-        paddingTop: 10,
+        padding: 12,
+        paddingTop: 16,
     },
     headerTop: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        marginBottom: 20,
+        marginBottom: 16,
     },
     title: {
-        fontSize: 32,
+        fontSize: 24,
         fontWeight: 'bold',
         color: '#1F2937',
     },
@@ -467,7 +294,7 @@ const styles = StyleSheet.create({
     },
     addButton: {
         paddingVertical: 12,
-        paddingHorizontal: 20,
+        paddingHorizontal: 16,
         borderRadius: 25,
     },
     addButtonText: {
@@ -475,100 +302,28 @@ const styles = StyleSheet.create({
         fontWeight: 'bold',
         fontSize: 16,
     },
-    statsContainer: {
-        marginBottom: 20,
-        paddingHorizontal: 16,
-    },
-    statsCard: {
-        borderRadius: 16,
-        padding: 20,
-        flexDirection: 'row',
-        alignItems: 'center',
-        shadowColor: '#000',
-        shadowOffset: {
-            width: 0,
-            height: 4,
-        },
-        shadowOpacity: 0.1,
-        shadowRadius: 8,
-        elevation: 8,
-    },
-    statItem: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        flex: 1,
-    },
-    statIconContainer: {
-        width: 40,
-        height: 40,
-        borderRadius: 10,
-        justifyContent: 'center',
-        alignItems: 'center',
-        marginRight: 8,
-    },
-    statIcon: {
-        width: 20,
-        height: 20,
-    },
-    heartIcon: {
-        fontSize: 20,
-        textAlign: 'center',
-    },
-    statContent: {
-        flex: 1,
-    },
-    statValue: {
-        fontSize: 24,
-        fontWeight: 'bold',
-        marginBottom: 2,
-    },
-    statLabel: {
-        fontSize: 13,
-        fontWeight: '600',
-        opacity: 0.8,
-    },
-    statsDivider: {
-        width: 1,
-        height: 40,
-        backgroundColor: '#E5E7EB',
-        marginHorizontal: 12,
-    },
-    blueIconContainer: {
-        backgroundColor: '#DBEAFE',
-    },
-    amberIconContainer: {
-        backgroundColor: '#FEF3C7',
-    },
-    blueText: {
-        color: '#1E40AF',
-    },
-    amberText: {
-        color: '#92400E',
-    },
-    blueLabelText: {
-        color: '#2563EB',
-    },
-    amberLabelText: {
-        color: '#D97706',
-    },
     tabsContainer: {
-        marginBottom: 16,
+        marginBottom: 10,
+        paddingHorizontal: 2,
     },
     tabsAndToggleWrapper: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        gap: 12,
+        gap: 10,
     },
     tabsWrapper: {
         flex: 1,
         flexDirection: 'row',
-        backgroundColor: '#E5E7EB',
-        borderRadius: 25,
-        padding: 4,
+        backgroundColor: 'rgba(255, 255, 255, 0.9)',
+        borderRadius: 16,
+        padding: 6,
+        elevation: 5,
+        borderWidth: 1,
+        borderColor: 'rgba(255, 255, 255, 0.2)',
     },
     linkCounter: {
-        fontSize: 14,
+        fontSize: 16,
         color: '#6B7280',
         textAlign: 'center',
         marginTop: 4,
@@ -578,18 +333,32 @@ const styles = StyleSheet.create({
         paddingVertical: 10,
         paddingHorizontal: 8,
         alignItems: 'center',
-        borderRadius: 20,
+        borderRadius: 12,
+        marginHorizontal: 2,
     },
     activeTab: {
-        backgroundColor: 'white',
+        backgroundColor: '#6366F1',
+        shadowColor: '#6366F1',
+        shadowOffset: {
+            width: 0,
+            height: 6,
+        },
+        shadowOpacity: 0.3,
+        shadowRadius: 10,
+        elevation: 6,
     },
     tabText: {
-        fontWeight: 'bold',
-        color: '#6B7280',
-        fontSize: 13,
+        fontWeight: '600',
+        color: '#64748B',
+        fontSize: 14,
+        letterSpacing: 0.5,
+        textAlign: 'center',
     },
     activeTabText: {
-        color: '#2563EB',
+        color: '#FFFFFF',
+        fontWeight: '700',
+        fontSize: 16,
+        letterSpacing: 0.5,
     },
     viewToggle: {
         flexDirection: 'row',
@@ -627,7 +396,7 @@ const styles = StyleSheet.create({
         color: '#FFFFFF',
     },
     listContent: {
-        paddingHorizontal: 16,
+        paddingHorizontal: 8,
         paddingBottom: 16,
     },
     row: {
@@ -836,7 +605,7 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         alignItems: 'center',
         paddingVertical: 16,
-        paddingHorizontal: 12,
+        paddingHorizontal: 8,
         gap: 8,
         flexWrap: 'wrap',
     },
@@ -900,7 +669,7 @@ const styles = StyleSheet.create({
     },
     gradientButton: {
         paddingVertical: 12,
-        paddingHorizontal: 24,
+        paddingHorizontal: 16,
         borderRadius: 25,
     },
     buttonText: {

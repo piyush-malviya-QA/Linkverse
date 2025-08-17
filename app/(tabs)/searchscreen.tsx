@@ -6,135 +6,9 @@ import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, FlatList, Image, ImageStyle, Modal, StyleSheet, Text, TextInput, TextStyle, TouchableOpacity, View, ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { icons } from '../../constants/icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { LinkCard } from '../../components/LinkCard';
 import { Link } from '../../interfaces/interfaces';
-
-// Helper function to get favicon URL
-const getFaviconUrl = (domain: string): string => {
-    if (!domain) return '';
-    
-    // Remove www. and get clean domain
-    const cleanDomain = domain.replace(/^www\./, '');
-    
-    // Use Google's favicon service as fallback
-    return `https://www.google.com/s2/favicons?sz=64&domain=${cleanDomain}`;
-};
-
-const LinkCard = ({ item }: { item: Link }) => {
-    const handlePress = async () => {
-        try {
-            if (item.url) {
-                await Linking.openURL(item.url);
-            }
-        } catch {
-            Alert.alert('Error', 'Unable to open the link');
-        }
-    };
-
-    const handleLongPress = () => {
-        router.push(`/links/${item.id}`);
-    };
-
-    // Get thumbnail image (either the extracted image or favicon)
-    const getThumbnail = () => {
-        if (item.image) {
-            return item.image;
-        }
-        return getFaviconUrl(item.domain || '');
-    };
-
-    const [imageError, setImageError] = useState(false);
-
-    return (
-        <TouchableOpacity 
-            style={[
-                styles.linkCard,
-                item.isFavorite && styles.favoriteCard
-            ]}
-            onPress={handlePress}
-            onLongPress={handleLongPress}
-            activeOpacity={0.7}
-            delayLongPress={500}
-        >
-            <View style={styles.cardContent}>
-                {/* Thumbnail */}
-                <View style={styles.thumbnailContainer}>
-                    {!imageError ? (
-                        <Image 
-                            source={{ uri: getThumbnail() }}
-                            style={styles.thumbnail}
-                            resizeMode="cover"
-                            onError={() => setImageError(true)}
-                        />
-                    ) : (
-                        <View style={[styles.thumbnail, styles.thumbnailFallback]}>
-                            <Image source={icons.link} style={styles.thumbnailIcon} />
-                        </View>
-                    )}
-                </View>
-
-                {/* Content */}
-                <View style={styles.contentContainer}>
-                    {/* Title */}
-                    <Text style={styles.linkTitle} numberOfLines={3}>
-                        {item.title}
-                    </Text>
-                    
-                    {/* Domain */}
-                    <Text style={styles.linkDomain} numberOfLines={1}>
-                        {item.domain}
-                    </Text>
-                    
-                    {/* Description */}
-                    {item.description && (
-                        <Text style={styles.linkDescription} numberOfLines={3}>
-                            {item.description}
-                        </Text>
-                    )}
-                    
-                    {/* Badges */}
-                    <View style={styles.badgeContainer}>
-                        {/* Category Badge */}
-                        <View style={styles.categoryBadge}>
-                            <Text style={styles.categoryText}>
-                                {item.aiClassification?.category || item.category?.name || 'General'}
-                                {item.isAnalyzing && ' 🔄'}
-                                {item.aiClassification && !item.isAnalyzing && ' ✓'}
-                            </Text>
-                        </View>
-                        
-                        {/* Subcategory Badge */}
-                        {item.aiClassification?.subcategory && item.aiClassification.subcategory !== 'Unknown' && (
-                            <View style={styles.subcategoryBadge}>
-                                <Text style={styles.subcategoryText}>
-                                    {item.aiClassification.subcategory}
-                                </Text>
-                            </View>
-                        )}
-                        
-                        {/* Platform Badge */}
-                        {item.aiClassification?.platform && item.aiClassification.platform !== 'Unknown' && (
-                            <View style={styles.platformBadge}>
-                                <Text style={styles.platformText}>
-                                    🌐 {item.aiClassification.platform}
-                                </Text>
-                            </View>
-                        )}
-                        
-                        {/* Domain Badge */}
-                        {/* {item.domain && (
-                            <View style={styles.domainBadge}>
-                                <Text style={styles.domainText}>
-                                    {item.domain.replace(/^www\./, '')}
-                                </Text>
-                            </View>
-                        )} */}
-                    </View>
-                </View>
-            </View>
-        </TouchableOpacity>
-    );
-};
 
 const SearchScreen = () => {
     const [allLinks, setAllLinks] = useState<Link[]>([]);
@@ -208,6 +82,32 @@ const SearchScreen = () => {
             }
         } catch (e) {
             // Failed to fetch links
+        }
+    };
+
+    const handleDeleteLink = async (linkId: string) => {
+        try {
+            const fileUri = FileSystem.documentDirectory + 'links.json';
+            const updatedLinks = allLinks.filter(link => link.id !== linkId);
+            await FileSystem.writeAsStringAsync(fileUri, JSON.stringify(updatedLinks));
+            setAllLinks(updatedLinks);
+        } catch (error) {
+            Alert.alert('Error', 'Failed to delete link');
+        }
+    };
+
+    const handleToggleFavorite = async (linkId: string) => {
+        try {
+            const fileUri = FileSystem.documentDirectory + 'links.json';
+            const updatedLinks = allLinks.map(link => 
+                link.id === linkId 
+                    ? { ...link, isFavorite: !link.isFavorite }
+                    : link
+            );
+            await FileSystem.writeAsStringAsync(fileUri, JSON.stringify(updatedLinks));
+            setAllLinks(updatedLinks);
+        } catch (error) {
+            Alert.alert('Error', 'Failed to update favorite status');
         }
     };
 
@@ -398,52 +298,138 @@ const SearchScreen = () => {
         </Modal>
     );
     const header = useCallback(() => (
-    <View style={styles.header}>
-        <Text style={styles.title}>Search Links</Text>
-        <View style={styles.searchBar}>
-            <Image source={icons.search} style={styles.searchIcon} />
-            <TextInput
-                placeholder="Search by title or description..."
-                style={styles.searchInput}
-                value={searchQuery}
-                onChangeText={setSearchQuery}
-                // ✅ Prevent keyboard from hiding by keeping focus intact
-                blurOnSubmit={false}
-                autoCorrect={false}
-                autoCapitalize="none"
-            />
-        </View>
-
-        <View style={styles.combinedFiltersSection}>
-            <Text style={styles.sectionTitle}>Filters</Text>
-            <View style={styles.filtersGrid}>
-                <View style={styles.filterRow}>
-                    <TouchableOpacity style={styles.filterInput} onPress={() => setDomainModalVisible(true)} activeOpacity={1}>
-                        <Text style={styles.filterText} numberOfLines={1}>{domainFilter === 'All' ? 'Domain/Platform' : domainFilter}</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity style={styles.filterInput} onPress={() => setMonthModalVisible(true)} activeOpacity={1}>
-                        <Text style={styles.filterText} numberOfLines={1}>{monthFilter === 'All' ? 'Select Month' : monthFilter}</Text>
-                    </TouchableOpacity>
+        <View style={styles.header}>
+            <View style={styles.titleSection}>
+                <Text style={styles.title}>Search & Discover</Text>
+                <Text style={styles.subtitle}>Find your perfect link</Text>
+            </View>
+            
+            <View style={styles.searchContainer}>
+                <View style={styles.searchBar}>
+                    <Ionicons name="search" size={20} color="#6B7280" style={styles.searchIcon} />
+                    <TextInput
+                        placeholder="Search links, categories, domains..."
+                        style={styles.searchInput}
+                        value={searchQuery}
+                        onChangeText={setSearchQuery}
+                        blurOnSubmit={false}
+                        autoCorrect={false}
+                        autoCapitalize="none"
+                        placeholderTextColor="#9CA3AF"
+                    />
+                    {searchQuery.length > 0 && (
+                        <TouchableOpacity 
+                            onPress={() => setSearchQuery('')} 
+                            style={styles.clearSearchButton}
+                            activeOpacity={0.7}
+                        >
+                            <Ionicons name="close-circle" size={20} color="#9CA3AF" />
+                        </TouchableOpacity>
+                    )}
                 </View>
-                <View style={styles.filterRow}>
-                    <TouchableOpacity style={styles.fullWidthFilter} onPress={() => setCategoryModalVisible(true)} activeOpacity={1}>
-                        <Text style={styles.filterText} numberOfLines={1}>{activeCategory === 'All' ? 'Select Category' : activeCategory}</Text>
+            </View>
+
+            <View style={styles.filtersSection}>
+                <View style={styles.filterHeader}>
+                    <View style={styles.filterTitleContainer}>
+                        <Ionicons name="options" size={18} color="#374151" />
+                        <Text style={styles.filterTitle}>Filters</Text>
+                    </View>
+                    {areFiltersActive() && (
+                        <TouchableOpacity 
+                            onPress={clearAllFilters} 
+                            style={styles.clearAllButton}
+                            activeOpacity={0.7}
+                        >
+                            <Ionicons name="refresh" size={16} color="#EF4444" />
+                            <Text style={styles.clearAllText}>Reset</Text>
+                        </TouchableOpacity>
+                    )}
+                </View>
+                
+                <View style={styles.filtersGrid}>
+                    <View style={styles.filterRow}>
+                        <TouchableOpacity 
+                            style={[styles.filterCard, activeCategory !== 'All' && styles.activeFilterCard]} 
+                            onPress={() => setCategoryModalVisible(true)} 
+                            activeOpacity={0.8}
+                        >
+                            <View style={styles.filterCardContent}>
+                                <Ionicons 
+                                    name="library" 
+                                    size={16} 
+                                    color={activeCategory !== 'All' ? '#6366F1' : '#6B7280'} 
+                                />
+                                <Text style={[styles.filterCardText, activeCategory !== 'All' && styles.activeFilterCardText]}>
+                                    {activeCategory === 'All' ? 'Categories' : activeCategory}
+                                </Text>
+                            </View>
+                            <Ionicons 
+                                name="chevron-down" 
+                                size={16} 
+                                color={activeCategory !== 'All' ? '#6366F1' : '#9CA3AF'} 
+                            />
+                        </TouchableOpacity>
+                        
+                        <TouchableOpacity 
+                            style={[styles.filterCard, domainFilter !== 'All' && styles.activeFilterCard]} 
+                            onPress={() => setDomainModalVisible(true)} 
+                            activeOpacity={0.8}
+                        >
+                            <View style={styles.filterCardContent}>
+                                <Ionicons 
+                                    name="globe" 
+                                    size={16} 
+                                    color={domainFilter !== 'All' ? '#6366F1' : '#6B7280'} 
+                                />
+                                <Text style={[styles.filterCardText, domainFilter !== 'All' && styles.activeFilterCardText]}>
+                                    {domainFilter === 'All' ? 'Domains' : domainFilter}
+                                </Text>
+                            </View>
+                            <Ionicons 
+                                name="chevron-down" 
+                                size={16} 
+                                color={domainFilter !== 'All' ? '#6366F1' : '#9CA3AF'} 
+                            />
+                        </TouchableOpacity>
+                    </View>
+                    
+                    <TouchableOpacity 
+                        style={[styles.filterCard, styles.fullWidthFilterCard, monthFilter !== 'All' && styles.activeFilterCard]} 
+                        onPress={() => setMonthModalVisible(true)} 
+                        activeOpacity={0.8}
+                    >
+                        <View style={styles.filterCardContent}>
+                            <Ionicons 
+                                name="calendar" 
+                                size={16} 
+                                color={monthFilter !== 'All' ? '#6366F1' : '#6B7280'} 
+                            />
+                            <Text style={[styles.filterCardText, monthFilter !== 'All' && styles.activeFilterCardText]}>
+                                {monthFilter === 'All' ? 'All Time' : monthFilter}
+                            </Text>
+                        </View>
+                        <Ionicons 
+                            name="chevron-down" 
+                            size={16} 
+                            color={monthFilter !== 'All' ? '#6366F1' : '#9CA3AF'} 
+                        />
                     </TouchableOpacity>
                 </View>
             </View>
+
+            <View style={styles.separator} />
+
+            <View style={styles.resultsSection}>
+                <View style={styles.resultsContainer}>
+                    <Ionicons name="list" size={16} color="#6B7280" />
+                    <Text style={styles.resultsCount}>
+                        {filteredLinks.length} {filteredLinks.length === 1 ? 'result' : 'results'} found
+                    </Text>
+                </View>
+            </View>
         </View>
-
-        {areFiltersActive() && (
-            <TouchableOpacity onPress={clearAllFilters} style={styles.clearButton}>
-                <Text style={styles.clearButtonText}>Clear All Filters</Text>
-            </TouchableOpacity>
-        )}
-
-        <Text style={styles.resultsCount}>
-            {filteredLinks.length} {filteredLinks.length === 1 ? 'link' : 'links'} found
-        </Text>
-    </View>
-), [
+    ), [
     domainFilter,
     monthFilter,
     activeCategory,
@@ -455,16 +441,28 @@ const SearchScreen = () => {
 
     return (
         <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-            <LinearGradient colors={['#F3F4F6', '#E5E7EB']} style={styles.gradient}>
+            <LinearGradient colors={['#ffffffff', '#ffffffff']} style={styles.gradient}>
             <FlatList
             data={filteredLinks}
-            renderItem={({ item }) => <LinkCard item={item} />}
+            renderItem={({ item }) => (
+                <LinkCard 
+                    link={item} 
+                    onFavorite={handleToggleFavorite} 
+                    onDelete={handleDeleteLink}
+                    onSelect={(id) => router.push(`/links/${id}`)}
+                />
+            )}
             keyExtractor={item => item.id}
             ListHeaderComponent={header}
             contentContainerStyle={styles.listContent}
             ListEmptyComponent={() => (
                 <View style={styles.emptyState}>
-                <Text style={styles.emptyText}>No links found.</Text>
+                    <Ionicons name="search-outline" size={64} color="#D1D5DB" />
+                    <Text style={styles.emptyText}>
+                        {searchQuery || activeCategory !== 'All' || domainFilter !== 'All' || monthFilter !== 'All' 
+                            ? 'No links match your search criteria.\nTry adjusting your filters.' 
+                            : 'No links to search yet.\nStart adding some links to explore!'}
+                    </Text>
                 </View>
             )}
             keyboardShouldPersistTaps="always"
@@ -482,286 +480,238 @@ const SearchScreen = () => {
 const styles = StyleSheet.create({
     container: { 
         flex: 1, 
-        backgroundColor: '#F9FAFB' 
+        backgroundColor: '#F8FAFC' 
     } as ViewStyle,
     gradient: { 
         flex: 1 
     } as ViewStyle,
     header: { 
-        paddingHorizontal: 16, 
-        paddingTop: 12 
+        paddingHorizontal: 12, 
+        paddingTop: 16,
+        paddingBottom: 4
+    } as ViewStyle,
+    titleSection: {
+        marginBottom: 12
     } as ViewStyle,
     title: { 
-        fontSize: 32, 
-        fontWeight: 'bold', 
-        color: '#1F2937' 
+        fontSize: 24, 
+        fontWeight: '700', 
+        color: '#1F2937',
+        marginBottom: 1
     } as TextStyle,
+    subtitle: {
+        fontSize: 14,
+        color: '#6B7280',
+        fontWeight: '400'
+    } as TextStyle,
+    searchContainer: {
+        marginBottom: 14
+    } as ViewStyle,
     searchBar: {
         flexDirection: 'row',
         alignItems: 'center',
         backgroundColor: 'white',
-        borderRadius: 999,
-        paddingHorizontal: 16,
-        marginTop: 16,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.05,
-        shadowRadius: 4,
-        elevation: 3
-    } as ViewStyle,
-    searchIcon: { 
-        width: 24, 
-        height: 24, 
-        opacity: 0.4, 
-        marginRight: 8 
-    } as ImageStyle,
-    searchInput: { 
-        flex: 1, 
-        fontSize: 16, 
-        paddingVertical: 12 
-    } as TextStyle,
-    filtersContainer: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        marginTop: 16,
-        gap: 8
-    } as ViewStyle,
-    filterInput: {
-        flex: 1,
-        backgroundColor: 'white',
         borderRadius: 12,
-        padding: 12,
-        fontSize: 14,
+        paddingHorizontal: 14,
+        height: 44,
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.05,
-        shadowRadius: 2,
+        shadowOpacity: 0.06,
+        shadowRadius: 6,
         elevation: 2,
-        minHeight: 44,
-        justifyContent: 'center'
+        borderWidth: 1,
+        borderColor: '#F1F5F9'
     } as ViewStyle,
-    filterText: {
-        fontSize: 14,
-        color: '#374151',
-        flexShrink: 1
+    searchIcon: { 
+        marginRight: 10 
     } as TextStyle,
-    categoriesSection: { 
-        marginTop: 24 
+    searchInput: { 
+        flex: 1, 
+        fontSize: 15, 
+        color: '#1F2937',
+        fontWeight: '400'
+    } as TextStyle,
+    clearSearchButton: {
+        marginLeft: 6,
+        padding: 3
     } as ViewStyle,
-    sectionTitle: {
-        fontSize: 18,
-        fontWeight: 'bold',
-        color: '#374151',
+    filtersSection: {
         marginBottom: 12
-    } as TextStyle,
-    clearButton: {
-        backgroundColor: '#EF4444',
-        borderRadius: 12,
-        padding: 12,
+    } as ViewStyle,
+    filterHeader: {
+        flexDirection: 'row',
         alignItems: 'center',
-        marginTop: 16
+        justifyContent: 'space-between',
+        marginBottom: 10
     } as ViewStyle,
-    combinedFiltersSection: {
-        marginTop: 24
+    filterTitleContainer: {
+        flexDirection: 'row',
+        alignItems: 'center'
     } as ViewStyle,
+    filterTitle: {
+        fontSize: 18,
+        fontWeight: '600',
+        color: '#374151',
+        marginLeft: 8
+    } as TextStyle,
+    clearAllButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#FEF2F2',
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        borderRadius: 20
+    } as ViewStyle,
+    clearAllText: {
+        fontSize: 14,
+        color: '#EF4444',
+        fontWeight: '600',
+        marginLeft: 4
+    } as TextStyle,
     filtersGrid: {
-        flexDirection: 'column',
-        gap: 12
+        gap: 8
     } as ViewStyle,
     filterRow: {
         flexDirection: 'row',
-        justifyContent: 'space-between',
-        gap: 12
+        gap: 8
     } as ViewStyle,
-    fullWidthFilter: {
+    filterCard: {
+        flex: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
         backgroundColor: 'white',
-        borderRadius: 12,
-        padding: 12,
-        fontSize: 14,
+        borderRadius: 8,
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.05,
+        shadowOpacity: 0.03,
         shadowRadius: 2,
-        elevation: 2,
-        minHeight: 44,
-        justifyContent: 'center',
-        width: '100%'
+        elevation: 1
     } as ViewStyle,
-    clearButtonText: { 
-        color: 'white', 
-        fontWeight: 'bold' 
+    activeFilterCard: {
+        borderColor: '#6366F1',
+        backgroundColor: '#F8FAFF',
+        shadowColor: '#6366F1',
+        shadowOpacity: 0.1
+    } as ViewStyle,
+    filterCardContent: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        flex: 1
+    } as ViewStyle,
+    filterCardText: {
+        fontSize: 14,
+        color: '#374151',
+        fontWeight: '500',
+        marginLeft: 8,
+        flex: 1
     } as TextStyle,
-    resultsCount: {
-        marginTop: 24,
-        marginBottom: 16,
-        paddingHorizontal: 16,
-        color: '#6B7280',
+    activeFilterCardText: {
+        color: '#6366F1',
         fontWeight: '600'
     } as TextStyle,
-    listContent: { 
-        paddingHorizontal: 16, 
-        paddingTop: 12 
+    fullWidthFilterCard: {
+        width: '100%'
     } as ViewStyle,
-    linkCard: {
-        backgroundColor: 'white',
-        borderRadius: 16,
-        padding: 16,
-        marginBottom: 16,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.05,
-        shadowRadius: 4,
-        elevation: 3
+    separator: {
+        height: 1,
+        backgroundColor: '#E2E8F0',
+        marginVertical: 12,
+        marginHorizontal: 4
     } as ViewStyle,
-    favoriteCard: {
-        borderLeftWidth: 4,
-        borderLeftColor: '#EF4444',
-    } as ViewStyle,
-    cardContent: {
-        flexDirection: 'row',
-        alignItems: 'flex-start'
-    } as ViewStyle,
-    thumbnailContainer: {
-        marginRight: 16
-    } as ViewStyle,
-    thumbnail: {
-        width: 80,
-        height: 80,
-        borderRadius: 12,
-        backgroundColor: '#F3F4F6'
-    } as ImageStyle,
-    thumbnailFallback: {
-        justifyContent: 'center',
-        alignItems: 'center',
-        backgroundColor: '#E5E7EB'
-    } as ViewStyle,
-    thumbnailIcon: {
-        width: 30,
-        height: 30,
-        opacity: 0.6
-    } as ImageStyle,
-    contentContainer: {
-        flex: 1,
-        justifyContent: 'flex-start'
-    } as ViewStyle,
-    linkTitle: { 
-        fontSize: 16, 
-        fontWeight: 'bold', 
-        color: '#1F2937',
+    resultsSection: {
         marginBottom: 4
-    } as TextStyle,
-    linkDomain: { 
-        fontSize: 14, 
-        color: '#6B7280',
-        marginBottom: 6
-    } as TextStyle,
-    linkDescription: {
-        color: '#4B5563',
-        fontSize: 14,
-        lineHeight: 20,
-        marginBottom: 8
-    } as TextStyle,
-    badgeContainer: {
+    } as ViewStyle,
+    resultsContainer: {
         flexDirection: 'row',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        gap: 6
+        alignItems: 'center'
     } as ViewStyle,
-    categoryBadge: {
-        backgroundColor: '#E0E7FF',
-        borderRadius: 16,
-        paddingHorizontal: 10,
-        paddingVertical: 4
-    } as ViewStyle,
-    categoryText: {
-        color: '#4338CA',
-        fontWeight: '600',
-        fontSize: 11
-    } as TextStyle,
-    subcategoryBadge: {
-        backgroundColor: '#DBEAFE',
-        borderRadius: 12,
-        paddingHorizontal: 8,
-        paddingVertical: 3
-    } as ViewStyle,
-    subcategoryText: {
-        color: '#1E40AF',
-        fontWeight: '500',
-        fontSize: 10
-    } as TextStyle,
-    platformBadge: {
-        backgroundColor: '#FEF3C7',
-        borderRadius: 12,
-        paddingHorizontal: 8,
-        paddingVertical: 3
-    } as ViewStyle,
-    platformText: {
-        color: '#92400E',
-        fontWeight: '500',
-        fontSize: 10
-    } as TextStyle,
-    domainBadge: {
-        backgroundColor: '#F3F4F6',
-        borderRadius: 16,
-        paddingHorizontal: 10,
-        paddingVertical: 4
-    } as ViewStyle,
-    domainText: {
+    resultsCount: {
+        marginLeft: 6,
+        fontSize: 13,
         color: '#6B7280',
-        fontWeight: '500',
-        fontSize: 11
+        fontWeight: '500'
     } as TextStyle,
+    listContent: { 
+        paddingHorizontal: 8, 
+        paddingTop: 4 
+    } as ViewStyle,
     emptyState: {
         alignItems: 'center',
         justifyContent: 'center',
-        marginTop: 80
+        marginTop: 40,
+        paddingHorizontal: 16
     } as ViewStyle,
     emptyText: { 
-        fontSize: 18, 
-        color: '#6B7280' 
+        fontSize: 16, 
+        color: '#9CA3AF',
+        textAlign: 'center',
+        lineHeight: 24,
+        fontWeight: '400'
     } as TextStyle,
     modalContainer: {
         flex: 1,
         justifyContent: 'center',
         alignItems: 'center',
-        backgroundColor: 'rgba(0,0,0,0.2)',
+        backgroundColor: 'rgba(0,0,0,0.5)',
     } as ViewStyle,
     modalContent: {
-        width: '80%',
+        width: '85%',
+        maxWidth: 400,
         backgroundColor: 'white',
-        borderRadius: 16,
-        padding: 20,
-        maxHeight: '60%',
-        elevation: 5,
+        borderRadius: 20,
+        paddingVertical: 20,
+        paddingHorizontal: 16,
+        maxHeight: '70%',
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 10 },
+        shadowOpacity: 0.25,
+        shadowRadius: 20,
+        elevation: 10,
     } as ViewStyle,
     modalTitle: {
         fontSize: 20,
-        fontWeight: 'bold',
+        fontWeight: '700',
         marginBottom: 20,
         textAlign: 'center',
+        color: '#1F2937'
     } as TextStyle,
     modalItem: {
-        height: 52,
-        paddingVertical: 15,
+        paddingVertical: 16,
+        paddingHorizontal: 12,
         borderBottomWidth: 1,
-        borderBottomColor: '#eee',
+        borderBottomColor: '#F1F5F9',
         backgroundColor: 'white',
+        borderRadius: 8,
+        marginBottom: 4
     } as ViewStyle,
     modalItemText: {
         fontSize: 16,
         textAlign: 'center',
         fontWeight: '500',
+        color: '#374151'
     } as TextStyle,
     modalCloseButton: {
         marginTop: 20,
-        backgroundColor: '#4F46E5',
-        borderRadius: 10,
-        padding: 15,
+        backgroundColor: '#6366F1',
+        borderRadius: 12,
+        paddingVertical: 14,
+        paddingHorizontal: 24,
+        shadowColor: '#6366F1',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.2,
+        shadowRadius: 8,
+        elevation: 4
     } as ViewStyle,
     modalCloseButtonText: {
         color: 'white',
         textAlign: 'center',
-        fontWeight: 'bold',
+        fontWeight: '600',
+        fontSize: 16
     } as TextStyle,
 });
 

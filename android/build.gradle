@@ -32,6 +32,11 @@ allprojects {
     maven { url 'https://www.jitpack.io' }
   }
 }
+ext {
+  compileSdkVersion = 35
+  targetSdkVersion = 35
+  minSdkVersion = 24 // or your project’s actual minimum
+}
 
 apply plugin: "expo-root-project"
 apply plugin: "com.facebook.react.rootproject"

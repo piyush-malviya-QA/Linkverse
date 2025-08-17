@@ -1,0 +1,12 @@
+{
+  "ios": {
+    "modules": {
+      "react-native-share-menu": false
+    }
+  },
+  "android": {
+    "modules": {
+      "react-native-share-menu": false
+    }
+  }
+}

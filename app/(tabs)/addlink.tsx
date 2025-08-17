@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Image, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import validator from 'validator';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Link } from '../../interfaces/interfaces';
 import { generateLinkId } from '../../utils/idGenerator';
 import { categorizeLinkWithAI } from '../../utils/linkCategorization';
@@ -578,7 +579,7 @@ const AddLink = () => {
     
     return (
         <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-            <LinearGradient colors={['#F3F4F6', '#E5E7EB']} style={styles.gradient}>
+            <LinearGradient colors={['#ffffffff', '#ffffffff']} style={styles.gradient}>
                 <View style={styles.content}>
                     <Text style={styles.title}>
                         {isImageContent ? 'Save Image 📸' : 'Add New Link ✨'}
@@ -658,8 +659,9 @@ const AddLink = () => {
                                             )}
                                             {linkData.aiClassification.platform && linkData.aiClassification.platform !== 'Unknown' && (
                                                 <View style={styles.previewPlatformBadge}>
+                                                    <Ionicons name="globe-outline" size={12} color="#6366F1" />
                                                     <Text style={styles.previewPlatformText}>
-                                                        🌐 {linkData.aiClassification.platform}
+                                                        {linkData.aiClassification.platform}
                                                     </Text>
                                                 </View>
                                             )}
@@ -685,9 +687,10 @@ const styles = StyleSheet.create({
     content: {
         flex: 1,
         padding: 20,
+        paddingTop: 16,
     },
     title: {
-        fontSize: 32,
+        fontSize: 24,
         fontWeight: 'bold',
         color: '#1F2937',
         marginBottom: 8,
