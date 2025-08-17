@@ -66,8 +66,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         throw error;
       }
 
+      if (data.user && !data.user.email_confirmed_at) {
+        // User was created but needs email confirmation
+        Alert.alert(
+          'Check Your Email', 
+          'We\'ve sent you a confirmation email. Please check your email and click the confirmation link to activate your account.',
+          [{ text: 'OK' }]
+        );
+        return;
+      }
+
       if (data.user) {
         console.log('✅ User created successfully');
+        
+        // Show success message for confirmed users
+        Alert.alert(
+          'Account Created!', 
+          'Your account has been created successfully.',
+          [{ text: 'OK' }]
+        );
         
         // After successful sign up, check for migration
         // Wait a moment for auth state to settle
@@ -86,7 +103,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       
     } catch (error: any) {
       console.error('❌ Complete signup error:', error);
-      Alert.alert('Error', error.message);
+      
+      // Handle specific Supabase errors
+      let errorMessage = error.message;
+      if (error.message?.includes('User already registered')) {
+        errorMessage = 'An account with this email already exists. Please try signing in instead.';
+      } else if (error.message?.includes('Invalid email')) {
+        errorMessage = 'Please enter a valid email address.';
+      } else if (error.message?.includes('Password should be at least')) {
+        errorMessage = 'Password should be at least 6 characters long.';
+      }
+      
+      Alert.alert('Signup Error', errorMessage);
     } finally {
       setLoading(false);
     }
