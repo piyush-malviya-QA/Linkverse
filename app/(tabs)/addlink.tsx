@@ -1,51 +1,215 @@
 import * as FileSystem from 'expo-file-system';
-import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { decode } from 'he';
 import { decode as htmlEntitiesDecode } from 'html-entities';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Image, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, useColorScheme, View, Keyboard } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import validator from 'validator';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import { 
+    Surface,
+    Text,
+    TextInput,
+    Button,
+    Card,
+    Chip,
+    ActivityIndicator,
+    useTheme,
+    IconButton,
+    Snackbar,
+    ProgressBar,
+} from 'react-native-paper';
 import { Link } from '../../interfaces/interfaces';
 import { generateLinkId } from '../../utils/idGenerator';
 import { categorizeLinkWithAI } from '../../utils/linkCategorization';
+import { lightTheme, darkTheme } from '../../constants/theme';
+import { LinkCard } from '../../components/LinkCard';
 
 // LinkPreview API fetcher
 const fetchLinkPreview = async (url: string) => {
     const apiKey = '044d8d9cc08923ddd7630cc7a1b6401e'; // Replace with your key
     const apiUrl = `https://api.linkpreview.net/?key=${apiKey}&q=${encodeURIComponent(url)}`;
+    
+    console.log('🌐 DEBUG: Making LinkPreview API request:', {
+        url: url,
+        api_url: apiUrl,
+        encoded_url: encodeURIComponent(url)
+    });
+    
     const response = await fetch(apiUrl);
-    if (!response.ok) throw new Error('LinkPreview API failed');
+    
+    console.log('📡 DEBUG: LinkPreview API response status:', {
+        status: response.status,
+        statusText: response.statusText,
+        ok: response.ok
+    });
+    
+    if (!response.ok) {
+        console.error('❌ DEBUG: LinkPreview API failed with status:', response.status);
+        throw new Error('LinkPreview API failed');
+    }
+    
     const data = await response.json();
+    
+    console.log('📥 DEBUG: Raw LinkPreview API data received:', data);
+    
     return data;
+};
+
+// Microlink API fallback fetcher
+const fetchMicrolinkPreview = async (url: string) => {
+    const apiUrl = `https://api.microlink.io/?url=${encodeURIComponent(url)}&meta=true`;
+    
+    console.log('🌐 DEBUG: Making Microlink API request:', {
+        url: url,
+        api_url: apiUrl,
+        encoded_url: encodeURIComponent(url)
+    });
+    
+    const response = await fetch(apiUrl);
+    
+    console.log('📡 DEBUG: Microlink API response status:', {
+        status: response.status,
+        statusText: response.statusText,
+        ok: response.ok
+    });
+    
+    if (!response.ok) {
+        console.error('❌ DEBUG: Microlink API failed with status:', response.status);
+        throw new Error('Microlink API failed');
+    }
+    
+    const result = await response.json();
+    
+    console.log('📥 DEBUG: Raw Microlink API data received:', result);
+    
+    if (result.status !== 'success' || !result.data) {
+        throw new Error('Microlink API returned invalid data');
+    }
+    
+    // Transform Microlink format to match LinkPreview format
+    const transformedData = {
+        title: result.data.title || 'Untitled',
+        description: result.data.description || '',
+        image: result.data.image?.url || null,
+        url: url
+    };
+    
+    console.log('🔄 DEBUG: Transformed Microlink data:', transformedData);
+    
+    return transformedData;
+};
+
+// HTML scraping fallback fetcher
+const fetchHtmlPreview = async (url: string) => {
+    console.log('🌐 DEBUG: Making HTML scraping request:', { url });
+    
+    try {
+        // Try to get HTML content
+        const response = await fetch(url, {
+            method: 'GET',
+            headers: {
+                'User-Agent': 'Mozilla/5.0 (compatible; LinkBot/1.0)',
+                'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+            }
+        });
+        
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+        }
+        
+        const html = await response.text();
+        console.log('📄 DEBUG: HTML content length:', html.length);
+        
+        // Extract title
+        let title = 'Link';
+        const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i);
+        if (titleMatch) {
+            title = titleMatch[1].trim();
+        }
+        
+        // Extract description from meta tags
+        let description = '';
+        const descMatches = [
+            html.match(/<meta[^>]*name\s*=\s*["']description["'][^>]*content\s*=\s*["']([^"']+)["'][^>]*>/i),
+            html.match(/<meta[^>]*content\s*=\s*["']([^"']+)["'][^>]*name\s*=\s*["']description["'][^>]*>/i),
+            html.match(/<meta[^>]*property\s*=\s*["']og:description["'][^>]*content\s*=\s*["']([^"']+)["'][^>]*>/i)
+        ];
+        
+        for (const match of descMatches) {
+            if (match && match[1]) {
+                description = match[1].trim();
+                break;
+            }
+        }
+        
+        // Extract image from meta tags
+        let image = null;
+        const imgMatches = [
+            html.match(/<meta[^>]*property\s*=\s*["']og:image["'][^>]*content\s*=\s*["']([^"']+)["'][^>]*>/i),
+            html.match(/<meta[^>]*name\s*=\s*["']twitter:image["'][^>]*content\s*=\s*["']([^"']+)["'][^>]*>/i)
+        ];
+        
+        for (const match of imgMatches) {
+            if (match && match[1]) {
+                image = match[1].trim();
+                break;
+            }
+        }
+        
+        const extractedData = {
+            title: sanitizeText(title),
+            description: sanitizeText(description),
+            image,
+            url
+        };
+        
+        console.log('🔄 DEBUG: HTML scraping extracted data:', extractedData);
+        
+        return extractedData;
+        
+    } catch (error) {
+        console.log('❌ DEBUG: HTML scraping failed:', error);
+        throw error;
+    }
 };
 
 // Function to validate if input is a valid URL using validator package
 const validateUrl = (input: string): { isValid: boolean; url?: string; error?: string } => {
+    console.log('🔍 DEBUG: Validating URL input:', input);
+    
     if (!input || !input.trim()) {
+        console.log('❌ DEBUG: URL validation failed - empty input');
         return { isValid: false, error: 'Please enter a URL' };
     }
 
     const trimmedInput = input.trim();
+    console.log('🔍 DEBUG: Trimmed input:', trimmedInput);
     
     // Try to construct a valid URL
     let formattedUrl = trimmedInput;
     if (!formattedUrl.startsWith('http://') && !formattedUrl.startsWith('https://')) {
         formattedUrl = 'https://' + formattedUrl;
     }
+    
+    console.log('🔍 DEBUG: Formatted URL:', formattedUrl);
 
     // Use validator.js to check if it's a valid URL
-    if (!validator.isURL(formattedUrl, { 
+    const isValidUrl = validator.isURL(formattedUrl, { 
         protocols: ['http', 'https'], 
         require_protocol: true,
         require_host: true,
         require_valid_protocol: true 
-    })) {
+    });
+    
+    console.log('🔍 DEBUG: validator.isURL result:', isValidUrl);
+    
+    if (!isValidUrl) {
+        console.log('❌ DEBUG: URL validation failed - invalid format');
         return { isValid: false, error: 'Please enter a valid URL (e.g., example.com or https://example.com)' };
     }
 
+    console.log('✅ DEBUG: URL validation successful:', formattedUrl);
     return { isValid: true, url: formattedUrl };
 };
 
@@ -65,15 +229,24 @@ const sanitizeText = (text: string): string => {
         // Only remove block characters used as separators
         .replace(/▀+/g, '')
         // Clean up extra whitespaces and normalize
-        .replace(/\s+/g, ' ')
+        .replace(/\\s+/g, ' ')
         .trim();
 };
 
 const AddLink = () => {
+    const colorScheme = useColorScheme();
+    const theme = colorScheme === 'dark' ? darkTheme : lightTheme;
+    const paperTheme = useTheme();
+    
     const [url, setUrl] = useState('');
     const [isAnalyzing, setIsAnalyzing] = useState(false);
     const [autoSaveStatus, setAutoSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
     const [linkData, setLinkData] = useState<Partial<Link> | null>(null);
+    const [snackbarVisible, setSnackbarVisible] = useState(false);
+    const [snackbarMessage, setSnackbarMessage] = useState('');
+    const [urlError, setUrlError] = useState('');
+    const [isPendingAutoAnalysis, setIsPendingAutoAnalysis] = useState(false);
+    
     const { sharedUrl, contentType } = useLocalSearchParams();
     const isMountedRef = useRef(true);
     const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -89,6 +262,7 @@ const AddLink = () => {
         setIsAnalyzing(false);
         setAutoSaveStatus('idle');
         setLinkData(null);
+        setUrlError('');
         processedSharedUrlRef.current = null;
         
         // Clear any pending timeouts
@@ -102,578 +276,439 @@ const AddLink = () => {
         }
     }, []);
 
-    const analyzeImage = useCallback(async (imageUri: string): Promise<Partial<Link> | null> => {
-        try {
-            if (!isMountedRef.current) return null;
-            setIsAnalyzing(true);
-            
-            // Generate unique link ID using app ID + user ID
-            const uniqueId = await generateLinkId(user?.sub || user?.email);
-            
-            // Create basic link data for image
-            const linkData: Partial<Link> = {
-                id: uniqueId,
-                url: imageUri,
-                title: 'Shared Image',
-                description: 'Image shared from another app',
-                domain: 'local',
-                image: imageUri,
-                aiClassification: {
-                    category: 'Media',
-                    subcategory: 'Image',
-                    platform: 'Unknown'
-                },
-                creator: '',
-                createdAt: new Date().toISOString()
-            };
+    const showSnackbar = (message: string) => {
+        setSnackbarMessage(message);
+        setSnackbarVisible(true);
+    };
 
-            // Try to categorize the image using AI if it's accessible
-            try {
-                const aiResult = await categorizeLinkWithAI(imageUri, 'Shared Image', 'Image shared from another app');
-                linkData.aiClassification = aiResult.aiClassification;
-            } catch (error) {
-                console.log('Could not categorize image with AI:', error);
-            }
-
-            return linkData;
-        } catch (error) {
-            console.error('Error analyzing image:', error);
-            throw error;
-        } finally {
-            if (isMountedRef.current) {
-                setIsAnalyzing(false);
-            }
+    const analyzeUrl = async (urlToAnalyze: string) => {
+        const validation = validateUrl(urlToAnalyze);
+        if (!validation.isValid) {
+            setUrlError(validation.error || 'Invalid URL');
+            setIsPendingAutoAnalysis(false);
+            return;
         }
-    }, [user]);
 
-    const analyzeLink = useCallback(async (linkUrl: string): Promise<Partial<Link> | null> => {
+        setUrlError('');
+        setIsPendingAutoAnalysis(false); // Clear pending state when analysis starts
+        setIsAnalyzing(true);
+        setAutoSaveStatus('idle');
+
         try {
-            if (!isMountedRef.current) return null;
-            setIsAnalyzing(true);
+            console.log('🔍 DEBUG: Starting URL analysis for:', validation.url!);
             
-            // Validate URL before proceeding
-            const validation = validateUrl(linkUrl);
-            if (!validation.isValid) {
-                throw new Error(validation.error || 'Invalid URL');
+            // First get the link preview data with fallback mechanism
+            let linkPreviewData = null;
+            let previewSource = 'none';
+            
+            // Try LinkPreview API first
+            try {
+                linkPreviewData = await fetchLinkPreview(validation.url!);
+                previewSource = 'linkpreview';
+                console.log('✅ DEBUG: LinkPreview API successful');
+            } catch (linkPreviewError) {
+                console.log('❌ DEBUG: LinkPreview API failed, trying Microlink fallback...');
+                
+                // Fallback to Microlink API
+                try {
+                    linkPreviewData = await fetchMicrolinkPreview(validation.url!);
+                    previewSource = 'microlink';
+                    console.log('✅ DEBUG: Microlink API fallback successful');
+                } catch (microlinkError) {
+                    console.log('❌ DEBUG: Microlink API also failed, trying HTML scraping fallback...');
+                    
+                    // Final fallback with HTML scraping
+                    try {
+                        linkPreviewData = await fetchHtmlPreview(validation.url!);
+                        previewSource = 'html-scraping';
+                        console.log('✅ DEBUG: HTML scraping fallback successful');
+                    } catch (htmlError) {
+                        console.log('❌ DEBUG: HTML scraping also failed, using basic fallback...');
+                        
+                        // Ultimate fallback with basic URL info
+                        linkPreviewData = {
+                            title: 'Link',
+                            description: 'Saved Link',
+                            url: validation.url!,
+                            image: null
+                        };
+                        previewSource = 'basic-fallback';
+                    }
+                }
             }
+            
+            console.log('📊 DEBUG: Link Preview Result:', {
+                source: previewSource,
+                data: linkPreviewData
+            });
+            
+            if (!isMountedRef.current) return;
 
-            const formattedUrl = validation.url!;
+            const sanitizedTitle = sanitizeText(linkPreviewData.title || 'Untitled');
+            const sanitizedDescription = sanitizeText(linkPreviewData.description || '');
+
+            console.log('🧹 DEBUG: Sanitized data for AI analysis:', {
+                original_title: linkPreviewData.title,
+                sanitized_title: sanitizedTitle,
+                original_description: linkPreviewData.description,
+                sanitized_description: sanitizedDescription,
+                url: validation.url!
+            });
+
+            // Now categorize with the actual content
+            let category = null;
+            try {
+                console.log('🤖 DEBUG: Starting Gemini AI categorization with actual content...');
+                category = await categorizeLinkWithAI(validation.url!, sanitizedTitle, sanitizedDescription);
+                console.log('✅ DEBUG: AI categorization result:', category);
+            } catch (categoryError) {
+                console.log('❌ DEBUG: Category analysis failed, using fallback:', categoryError);
+            }
 
             // Extract domain from URL
-            const urlObj = new URL(formattedUrl);
-            const domain = urlObj.hostname;
-            
-            // Generate unique link ID using app ID + user ID
-            const uniqueId = await generateLinkId(user?.sub || user?.email);
-            
-            // Start AI classification immediately (runs in parallel)
-            console.log('🤖 Starting AI classification...');
-            const aiClassificationPromise = categorizeLinkWithAI(formattedUrl);
-            
-            // Create basic link data
-            const linkData: Partial<Link> = {
-                id: uniqueId,
-                url: formattedUrl,
-                title: domain, // Use domain as title initially
-                description: `Link from ${domain}`,
+            const domain = new URL(validation.url!).hostname.replace('www.', '');
+
+            const newLinkData: Partial<Link> = {
+                id: await generateLinkId(),
+                title: sanitizedTitle,
+                description: sanitizedDescription,
+                url: validation.url!,
                 domain: domain,
-                image: '', // No image for now
-                creator: '',
-                createdAt: new Date().toISOString()
+                image: linkPreviewData.image || undefined,
+                category: category?.category ? {
+                    id: category.category.id,
+                    name: category.category.name,
+                    icon: category.category.icon
+                } : undefined,
+                aiClassification: category?.aiClassification || undefined,
+                // New AI categorization fields
+                primary_category: category?.aiClassification?.primary_category || undefined,
+                secondary_category: category?.aiClassification?.secondary_category || undefined,
+                createdAt: new Date().toISOString(),
+                isFavorite: false,
             };
 
-            // Try LinkPreview API first (priority method)
-            console.log('🔍 Trying LinkPreview API first for:', formattedUrl);
-            let metadataSuccess = false;
-            
-            // Use LinkPreview API to fetch metadata
-            try {
-                const linkPreviewData = await fetchLinkPreview(formattedUrl);
-                if (linkPreviewData) {
-                    console.log('✅ LinkPreview API successful');
-                    metadataSuccess = true;
-                    linkData.title = sanitizeText(linkPreviewData.title);
-                    linkData.description = sanitizeText(linkPreviewData.description);
-                    linkData.image = linkPreviewData.image;
+            console.log('💾 DEBUG: Final link data to be stored:', {
+                ...newLinkData,
+                categorization_summary: {
+                    primary_category: newLinkData.primary_category,
+                    secondary_category: newLinkData.secondary_category,
+                    domain: newLinkData.domain,
+                    ai_classification: newLinkData.aiClassification
                 }
-            } catch (error: any) {
-                // Always try Microlink fallback if LinkPreview fails
-                try {
-                    const apiUrl = `https://api.microlink.io/?url=${encodeURIComponent(formattedUrl)}&meta=true`;
-                    const response = await fetch(apiUrl);
-                    const result = await response.json();
-                    if (result.status === 'success' && result.data) {
-                        linkData.title = sanitizeText(result.data.title);
-                        linkData.description = sanitizeText(result.data.description);
-                        linkData.image = result.data.image?.url || '';
-                        metadataSuccess = true;
-                        console.log('✅ Microlink HTTP fallback successful');
-                    }
-                } catch (microlinkError) {
-                    console.log('Microlink HTTP fallback failed:', microlinkError);
-                }
-                // Log the original LinkPreview error for debugging
-                console.log('⚠️ LinkPreview API failed:', error);
-            }
+            });
 
-            // Fallback to HTML scraping if LinkPreview failed
-            if (!metadataSuccess) {
-                console.log('🔄 Falling back to HTML scraping');
-                
-                try {
-                    // Try to get URL info using fetch
-                    const response = await fetch(formattedUrl, {
-                        method: 'HEAD',
-                        headers: {
-                            'User-Agent': 'Mozilla/5.0 (compatible; LinkBot/1.0)'
-                        }
-                    });
+            setLinkData(newLinkData);
+            setAutoSaveStatus('saving');
 
-                    if (response.ok) {
-                        const htmlResponse = await fetch(formattedUrl);
-                        const html = await htmlResponse.text();
-                        
-                        // Extract title from HTML
-                        const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i);
-                        if (titleMatch) {
-                            linkData.title = sanitizeText(titleMatch[1]);
-                        }
+            // Auto-save after 1 second
+            timeoutRef.current = setTimeout(async () => {
+                if (!isMountedRef.current) return;
+                await handleSaveLink(newLinkData as Link, true);
+            }, 1000);
 
-                        // Extract meta description
-                        const descMatch = html.match(/<meta[^>]*name=["|']description["|'][^>]*content=["|']([^"|']+)["|']/i);
-                        if (descMatch) {
-                            linkData.description = sanitizeText(descMatch[1]);
-                        }
-
-                        // Extract og:image, twitter:image, or any other image meta tags
-                        const imageMatch = html.match(/<meta[^>]*(?:property=["|']og:image["|']|name=["|']twitter:image["|']|property=["|']twitter:image["|'])[^>]*content=["|']([^"|']+)["|']/i);
-                        if (imageMatch) {
-                            let imageUrl = imageMatch[1].trim();
-                            // Handle relative URLs
-                            if (imageUrl.startsWith('/')) {
-                                imageUrl = urlObj.origin + imageUrl;
-                            } else if (!imageUrl.startsWith('http')) {
-                                imageUrl = urlObj.origin + '/' + imageUrl;
-                            }
-                            linkData.image = imageUrl;
-                        }
-                        
-                        console.log('✅ HTML scraping successful');
-                    }
-                } catch (error) {
-                    console.log('❌ HTML scraping also failed:', error);
-                }
-            }
-
-            // Wait for AI classification to complete (runs in parallel)
-            try {
-                console.log('⏳ Waiting for AI classification to complete...');
-                const aiResult = await aiClassificationPromise;
-                linkData.aiClassification = aiResult.aiClassification;
-                console.log('✅ AI classification completed');
-                
-                // If we have better metadata now, re-classify with enhanced data
-                if (metadataSuccess || linkData.title !== domain) {
-                    console.log('🔄 Re-running AI classification with enhanced metadata...');
-                    const enhancedAiResult = await categorizeLinkWithAI(formattedUrl, linkData.title, linkData.description);
-                    linkData.aiClassification = enhancedAiResult.aiClassification;
-                    console.log('✅ Enhanced AI classification completed');
-                }
-            } catch (error) {
-                console.log('❌ AI classification failed:', error);
-                // Set default classification
-                linkData.aiClassification = {
-                    category: 'Other',
-                    subcategory: 'Unknown',
-                    platform: 'Unknown'
-                };
-            }
-
-            return linkData;
         } catch (error) {
-            console.error('Error analyzing link:', error);
-            throw error;
+            if (!isMountedRef.current) return;
+            console.error('❌ DEBUG: Link analysis failed:', error);
+            setUrlError('Failed to analyze link. Please check the URL and try again.');
         } finally {
             if (isMountedRef.current) {
                 setIsAnalyzing(false);
             }
         }
-    }, [user]);
+    };
 
-    const handleAutoSave = useCallback(async (linkToSave: Partial<Link>) => {
+    const handleSaveLink = async (link: Link, isAutoSave = false) => {
         try {
-            if (!isMountedRef.current) return;
-            setAutoSaveStatus('saving');
-            
-            // Ensure we have all required fields
-            if (!linkToSave.url || !linkToSave.title) {
-                throw new Error('Missing required link data');
-            }
+            console.log('💾 DEBUG: Starting save process:', {
+                isAutoSave,
+                link_data: {
+                    id: link.id,
+                    title: link.title,
+                    url: link.url,
+                    category: link.category,
+                    createdAt: link.createdAt
+                }
+            });
 
             const fileUri = FileSystem.documentDirectory + 'links.json';
-            
-            // Read existing links
             let existingLinks: Link[] = [];
-            try {
+
+            const fileInfo = await FileSystem.getInfoAsync(fileUri);
+            if (fileInfo.exists) {
                 const fileContent = await FileSystem.readAsStringAsync(fileUri);
                 existingLinks = JSON.parse(fileContent);
-            } catch (error) {
-                console.log('No existing links file, creating new one:', error);
+                console.log('📂 DEBUG: Existing links count:', existingLinks.length);
+            } else {
+                console.log('📂 DEBUG: No existing links file found, creating new one');
             }
 
-            // Check if link already exists
-            const existingLinkIndex = existingLinks.findIndex(link => link.url === linkToSave.url);
-            
-            if (existingLinkIndex !== -1) {
-                // Link already exists - show duplicate alert
-                const existingLink = existingLinks[existingLinkIndex];
-                setAutoSaveStatus('idle');
-                
-                Alert.alert(
-                    'Duplicate Link Found',
-                    `This link already exists in your collection:\n\n"${existingLink.title}"\n\nWhat would you like to do?`,
-                    [
-                        {
-                            text: 'Cancel',
-                            style: 'cancel',
-                            onPress: () => {
-                                // Clear form and go back to home
-                                clearAllStates();
-                                router.push('/');
-                            }
-                        },
-                        {
-                            text: 'View Existing',
-                            onPress: () => {
-                                // Navigate to the existing link
-                                clearAllStates();
-                                router.push(`/links/${existingLink.id}`);
-                            }
-                        },
-                        {
-                            text: 'Update Link',
-                            onPress: async () => {
-                                try {
-                                    // Update existing link with new metadata
-                                    existingLinks[existingLinkIndex] = {
-                                        ...existingLink,
-                                        ...linkToSave,
-                                        id: existingLink.id, // Keep original ID
-                                        createdAt: existingLink.createdAt, // Keep original creation date
-                                        updatedAt: new Date().toISOString() // Add update timestamp
-                                    } as Link;
-
-                                    // Save updated links
-                                    await FileSystem.writeAsStringAsync(fileUri, JSON.stringify(existingLinks));
-                                    
-                                    if (isMountedRef.current) {
-                                        setAutoSaveStatus('saved');
-                                        
-                                        // Show success and navigate
-                                        timeoutRef.current = setTimeout(() => {
-                                            if (isMountedRef.current) {
-                                                clearAllStates();
-                                                router.push('/');
-                                            }
-                                        }, 1500);
-                                    }
-                                } catch (error) {
-                                    console.error('Failed to update existing link:', error);
-                                    if (isMountedRef.current) {
-                                        setAutoSaveStatus('error');
-                                    }
-                                }
-                            }
-                        }
-                    ],
-                    { cancelable: false }
-                );
+            // Check for duplicates
+            const isDuplicate = existingLinks.some(existingLink => existingLink.url === link.url);
+            if (isDuplicate) {
+                console.log('⚠️ DEBUG: Duplicate link detected:', link.url);
+                if (!isAutoSave) {
+                    showSnackbar('This link already exists in your collection');
+                }
+                setAutoSaveStatus('error');
                 return;
             }
 
-            // Add new link at the beginning (newest first)
-            existingLinks.unshift(linkToSave as Link);
-
-            // Save to file
+            existingLinks.unshift(link);
             await FileSystem.writeAsStringAsync(fileUri, JSON.stringify(existingLinks));
-            
-            if (!isMountedRef.current) return;
-            setAutoSaveStatus('saved');
-            
-            // Show success message briefly then navigate and clear form
-            timeoutRef.current = setTimeout(() => {
-                if (isMountedRef.current) {
-                    // Clear all states before navigating
-                    clearAllStates();
-                    router.push('/');
-                }
-            }, 1500);
-            
-        } catch (error) {
-            console.error('Auto-save failed:', error);
-            if (isMountedRef.current) {
-                setAutoSaveStatus('error');
-            }
-        }
-    }, [clearAllStates]);
 
-    const handleUrlChange = useCallback(async (newUrl: string, isImageContent: boolean = false) => {
-        if (!isMountedRef.current) return;
-        
-        setUrl(newUrl);
-        
-        // Reset auto-save status and link data
+            console.log('✅ DEBUG: Link saved successfully:', {
+                total_links_count: existingLinks.length,
+                saved_link_id: link.id,
+                saved_to_file: fileUri
+            });
+
+            if (isAutoSave) {
+                setAutoSaveStatus('saved');
+                // Show preview for 3 seconds then navigate to home
+                setTimeout(() => {
+                    if (isMountedRef.current) {
+                        clearAllStates(); // Clear all states including URL field
+                        router.push('/(tabs)');
+                    }
+                }, 3000);
+            } else {
+                showSnackbar('Link saved successfully!');
+                // Clear all states and navigate immediately for manual save
+                clearAllStates();
+                router.push('/(tabs)');
+            }
+
+        } catch (error) {
+            console.error('❌ DEBUG: Error saving link:', error);
+            setAutoSaveStatus('error');
+            showSnackbar('Failed to save link. Please try again.');
+        }
+    };
+
+    const handleUrlSubmit = () => {
+        console.log('🎯 DEBUG: handleUrlSubmit called with URL:', url.trim());
+        setIsPendingAutoAnalysis(false); // Clear pending state
+        if (timeoutRef.current) {
+            clearTimeout(timeoutRef.current);
+            timeoutRef.current = null;
+        }
+        Keyboard.dismiss();
+        if (url.trim()) {
+            console.log('🎯 DEBUG: URL is valid, calling analyzeUrl');
+            analyzeUrl(url.trim());
+        } else {
+            console.log('⚠️ DEBUG: URL is empty or invalid, not calling analyzeUrl');
+        }
+    };
+
+    const handleManualSave = () => {
+        if (linkData) {
+            handleSaveLink(linkData as Link, false);
+        }
+    };
+
+    const handleUrlChange = (text: string) => {
+        console.log('📝 DEBUG: URL input changed:', text);
+        setUrl(text);
+        setUrlError('');
+        setIsPendingAutoAnalysis(false); // Reset pending state
+        if (timeoutRef.current) {
+            clearTimeout(timeoutRef.current);
+            timeoutRef.current = null;
+        }
         setAutoSaveStatus('idle');
         setLinkData(null);
-        
-        // Handle image content differently
-        if (isImageContent) {
-            try {
-                const analyzed = await analyzeImage(newUrl);
-                if (!isMountedRef.current || !analyzed) return;
-                
-                setLinkData(analyzed);
-                
-                // Auto-save after analysis
-                await handleAutoSave(analyzed);
-            } catch (error) {
-                console.error('Auto-analysis of image failed:', error);
-                if (isMountedRef.current) {
-                    setAutoSaveStatus('error');
-                    setLinkData(null);
-                }
-            }
-            return;
-        }
-        
-        // Only analyze if URL looks complete and is valid
-        if (newUrl.trim().length > 3) {
-            const validation = validateUrl(newUrl);
+
+        // Auto-trigger analysis for valid URLs after a short delay
+        const trimmedText = text.trim();
+        if (trimmedText && validator.isURL(trimmedText, { 
+            protocols: ['http', 'https'], 
+            require_protocol: true,
+            require_valid_protocol: true,
+            allow_underscores: true
+        })) {
+            console.log('🚀 DEBUG: Valid URL detected, scheduling auto-analysis:', trimmedText);
+            setIsPendingAutoAnalysis(true); // Show pending state
             
-            if (validation.isValid) {
-                try {
-                    const analyzed = await analyzeLink(newUrl);
-                    if (!isMountedRef.current || !analyzed) return;
-                    
-                    setLinkData(analyzed);
-                    
-                    // Auto-save after analysis
-                    await handleAutoSave(analyzed);
-                } catch (error) {
-                    console.error('Auto-analysis failed:', error);
-                    if (isMountedRef.current) {
-                        setAutoSaveStatus('error');
-                        // Clear link data on error
-                        setLinkData(null);
-                    }
-                }
-            } else if (newUrl.includes('.') && newUrl.length > 5) {
-                // Show error for invalid URLs that look like they should be URLs
-                if (isMountedRef.current) {
-                    setAutoSaveStatus('error');
-                }
-            }
+            // Debounce the auto-analysis to avoid excessive API calls
+            timeoutRef.current = setTimeout(() => {
+                console.log('⚡ DEBUG: Auto-triggering analysis for URL:', trimmedText);
+                setIsPendingAutoAnalysis(false);
+                Keyboard.dismiss();
+                analyzeUrl(trimmedText);
+            }, 800); // 800ms delay - good balance between responsiveness and avoiding excessive calls
         }
-    }, [analyzeLink, analyzeImage, handleAutoSave]);
+    };
 
-    // Clear all states when component mounts (fresh navigation)
+    // Handle shared URL from other apps
     useEffect(() => {
-        // Clear states on component mount
-        clearAllStates();
-        isMountedRef.current = true;
+        if (sharedUrl && typeof sharedUrl === 'string' && sharedUrl !== processedSharedUrlRef.current) {
+            processedSharedUrlRef.current = sharedUrl;
+            setUrl(sharedUrl);
+            
+            sharedUrlTimeoutRef.current = setTimeout(() => {
+                analyzeUrl(sharedUrl);
+            }, 500);
+        }
 
-        // Cleanup function
         return () => {
             isMountedRef.current = false;
-            clearAllStates();
+            if (timeoutRef.current) {
+                clearTimeout(timeoutRef.current);
+            }
+            if (sharedUrlTimeoutRef.current) {
+                clearTimeout(sharedUrlTimeoutRef.current);
+            }
         };
-    }, [clearAllStates]);
-
-    // Handle shared URL - process it whenever it changes and hasn't been processed yet
-    useEffect(() => {
-        const currentSharedUrl = typeof sharedUrl === 'string' ? sharedUrl : null;
-        
-        if (currentSharedUrl && 
-            currentSharedUrl !== processedSharedUrlRef.current && 
-            isMountedRef.current) {
-            
-            console.log('Processing shared URL:', currentSharedUrl);
-            processedSharedUrlRef.current = currentSharedUrl;
-            
-            // Clear existing states first
-            setAutoSaveStatus('idle');
-            setLinkData(null);
-            
-            // Set the URL and start analysis
-            setUrl(currentSharedUrl);
-            
-            // Check if this is image content
-            const isImageContent = contentType === 'image';
-            
-            // Use a small delay to ensure state updates are processed
-            sharedUrlTimeoutRef.current = setTimeout(() => {
-                if (isMountedRef.current) {
-                    handleUrlChange(currentSharedUrl, isImageContent);
-                }
-                sharedUrlTimeoutRef.current = null;
-            }, 100);
-        }
-    }, [sharedUrl, contentType, handleUrlChange]);
-
-    // Debug: Log when component mounts and receives shared URL
-    useEffect(() => {
-        console.log('AddLink component mounted, sharedUrl:', sharedUrl, 'contentType:', contentType);
-        
-        // If we have a shared URL but it's not being processed, try again
-        if (sharedUrl && !processedSharedUrlRef.current) {
-            console.log('Retrying shared URL processing after mount');
-            setTimeout(() => {
-                if (isMountedRef.current && sharedUrl) {
-                    const currentSharedUrl = typeof sharedUrl === 'string' ? sharedUrl : null;
-                    if (currentSharedUrl) {
-                        processedSharedUrlRef.current = currentSharedUrl;
-                        setUrl(currentSharedUrl);
-                        const isImageContent = contentType === 'image';
-                        handleUrlChange(currentSharedUrl, isImageContent);
-                    }
-                }
-            }, 200);
-        }
-    }, [sharedUrl, contentType, handleUrlChange]);
-
-    useEffect(() => {
-        console.log('sharedUrl changed to:', sharedUrl);
     }, [sharedUrl]);
 
-    const getStatusMessage = () => {
-        const isImageContent = contentType === 'image';
+    const renderPreviewCard = () => {
+        if (!linkData) return null;
+
+        // Use LinkCard component for consistent UI
+        return (
+            <View style={styles.previewContainer}>
+                <Text variant="titleMedium" style={{ color: theme.colors.onSurface, marginBottom: 12 }}>
+                    Preview
+                </Text>
+                <LinkCard
+                    link={linkData as Link}
+                    onFavorite={() => {}} // Disabled in preview
+                    onDelete={() => {}} // Disabled in preview
+                />
+            </View>
+        );
+    };
+
+    const renderStatusIndicator = () => {
+        // Only show "Auto-saved" status, not both auto-saved and success message
+        if (autoSaveStatus === 'saving') {
+            return (
+                <View style={styles.statusContainer}>
+                    <ActivityIndicator size="small" color={theme.colors.primary} />
+                    <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, marginLeft: 8 }}>
+                        Saving...
+                    </Text>
+                </View>
+            );
+        }
         
-        switch (autoSaveStatus) {
-            case 'saving':
-                return isImageContent ? 'Saving image...' : 'Saving link...';
-            case 'saved':
-                return isImageContent ? 'Image saved successfully!' : 'Link saved successfully!';
-            case 'error':
-                return isImageContent ? 
-                    'Failed to save image. Please try again.' : 
-                    'Failed to analyze or save link. Please check URL and try again.';
-            default:
-                return '';
+        if (autoSaveStatus === 'saved') {
+            return (
+                <View style={styles.statusContainer}>
+                    <IconButton icon="check-circle" iconColor={theme.colors.primary} size={16} />
+                    <Text variant="bodySmall" style={{ color: theme.colors.primary, marginLeft: 8 }}>
+                        Auto-saved
+                    </Text>
+                </View>
+            );
         }
+        
+        if (autoSaveStatus === 'error') {
+            return (
+                <View style={styles.statusContainer}>
+                    <IconButton icon="alert-circle" iconColor={theme.colors.error} size={16} />
+                    <Text variant="bodySmall" style={{ color: theme.colors.error, marginLeft: 8 }}>
+                        Save failed
+                    </Text>
+                </View>
+            );
+        }
+        
+        return null;
     };
 
-    const getStatusColor = () => {
-        switch (autoSaveStatus) {
-            case 'saving':
-                return '#F59E0B';
-            case 'saved':
-                return '#10B981';
-            case 'error':
-                return '#EF4444';
-            default:
-                return '#6B7280';
-        }
-    };
-
-    const isImageContent = contentType === 'image';
-    
     return (
-        <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-            <LinearGradient colors={['#ffffffff', '#ffffffff']} style={styles.gradient}>
-                <View style={styles.content}>
-                    <Text style={styles.title}>
-                        {isImageContent ? 'Save Image 📸' : 'Add New Link ✨'}
-                    </Text>
-                    <Text style={styles.subtitle}>
-                        {isImageContent ? 
-                            'Your shared image will be saved automatically' : 
-                            'Paste your link below and it will be saved automatically'
-                        }
-                    </Text>
-                    
-                    <View style={styles.inputContainer}>
+        <SafeAreaView style={[styles.container, { backgroundColor: theme.colors.background }]} edges={['top', 'left', 'right']}>
+            <Surface style={[styles.header, { backgroundColor: theme.colors.surface }]}>
+                <Text variant="headlineMedium" style={{ color: theme.colors.onSurface }}>
+                    Add New Link
+                </Text>
+                <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant, marginTop: 4 }}>
+                    Paste or type a URL for instant auto-analysis
+                </Text>
+            </Surface>
+
+                <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+                    <Surface style={[styles.inputSection, { backgroundColor: theme.colors.surface }]}>
                         <TextInput
-                            style={styles.input}
-                            placeholder={isImageContent ? "Image path..." : "Paste your link here..."}
-                            placeholderTextColor="#9CA3AF"
+                            label="URL or Link"
                             value={url}
-                            onChangeText={(text) => handleUrlChange(text, false)}
-                            autoCapitalize="none"
-                            keyboardType="url"
-                            autoCorrect={false}
-                            editable={!isImageContent}
+                            onChangeText={handleUrlChange}
+                            onSubmitEditing={handleUrlSubmit}
+                            placeholder="https://example.com"
+                            mode="outlined"
+                            style={styles.urlInput}
+                            error={!!urlError}
+                            disabled={isAnalyzing}
+                            right={
+                                <TextInput.Icon 
+                                    icon={isAnalyzing ? "loading" : isPendingAutoAnalysis ? "clock-outline" : "arrow-right"}
+                                    onPress={handleUrlSubmit}
+                                    disabled={isAnalyzing || !url.trim()}
+                                    color={isPendingAutoAnalysis ? theme.colors.primary : undefined}
+                                />
+                            }
                         />
                         
-                        {isAnalyzing && (
-                            <View style={styles.analyzingContainer}>
-                                <ActivityIndicator size="small" color="#6D28D9" />
-                                <Text style={styles.analyzingText}>
-                                    {isImageContent ? 'Processing image...' : 'Analyzing link...'}
-                                </Text>
-                            </View>
-                        )}
-                        
-                        {autoSaveStatus !== 'idle' && (
-                            <View style={styles.statusContainer}>
-                                <Text style={[styles.statusText, { color: getStatusColor() }]}>
-                                    {getStatusMessage()}
-                                </Text>
-                            </View>
-                        )}
-                    </View>
-
-                    {linkData && (
-                        <View style={styles.previewContainer}>
-                            <Text style={styles.previewTitle}>
-                                {isImageContent ? 'Image Preview:' : 'Link Preview:'}
+                        {urlError ? (
+                            <Text variant="bodySmall" style={{ color: theme.colors.error, marginTop: 4 }}>
+                                {urlError}
                             </Text>
-                            <View style={styles.previewCard}>
-                                {linkData.image && (
-                                    <Image 
-                                        source={{ uri: linkData.image }} 
-                                        style={styles.previewImage}
-                                        resizeMode="cover"
-                                    />
-                                )}
-                                <View style={styles.previewContent}>
-                                    <Text style={styles.previewLinkTitle}>{linkData.title}</Text>
-                                    <Text style={styles.previewDomain}>{linkData.domain}</Text>
-                                    <Text style={styles.previewDescription} numberOfLines={5}>
-                                        {linkData.description}
-                                    </Text>
-                                    
-                                    {/* AI Classification Preview */}
-                                    {linkData.aiClassification && (
-                                        <View style={styles.previewCategoryContainer}>
-                                            <View style={styles.previewCategoryBadge}>
-                                                <Text style={styles.previewCategoryText}>
-                                                    {linkData.aiClassification.category}
-                                                </Text>
-                                            </View>
-                                            {linkData.aiClassification.subcategory && linkData.aiClassification.subcategory !== 'Unknown' && (
-                                                <View style={styles.previewSubcategoryBadge}>
-                                                    <Text style={styles.previewSubcategoryText}>
-                                                        {linkData.aiClassification.subcategory}
-                                                    </Text>
-                                                </View>
-                                            )}
-                                            {linkData.aiClassification.platform && linkData.aiClassification.platform !== 'Unknown' && (
-                                                <View style={styles.previewPlatformBadge}>
-                                                    <Ionicons name="globe-outline" size={12} color="#6366F1" />
-                                                    <Text style={styles.previewPlatformText}>
-                                                        {linkData.aiClassification.platform}
-                                                    </Text>
-                                                </View>
-                                            )}
-                                        </View>
-                                    )}
-                                </View>
-                            </View>
-                        </View>
+                        ) : isPendingAutoAnalysis ? (
+                            <Text variant="bodySmall" style={{ color: theme.colors.primary, marginTop: 4 }}>
+                                ⏱️ Auto-analysis starting soon...
+                            </Text>
+                        ) : url.trim() && !validator.isURL(url.trim(), { 
+                            protocols: ['http', 'https'], 
+                            require_protocol: true,
+                            require_valid_protocol: true,
+                            allow_underscores: true
+                        }) ? (
+                            <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, marginTop: 4 }}>
+                                💡 Enter a complete URL (e.g., https://example.com) for auto-analysis
+                            </Text>
+                        ) : null}
+
+                        {renderStatusIndicator()}
+                    </Surface>
+
+                    {isAnalyzing && (
+                        <Surface style={[styles.loadingSection, { backgroundColor: theme.colors.surface }]}>
+                            <ProgressBar indeterminate color={theme.colors.primary} style={styles.progressBar} />
+                            <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant, textAlign: 'center', marginTop: 12 }}>
+                                Analyzing link and extracting information...
+                            </Text>
+                        </Surface>
                     )}
-                </View>
-            </LinearGradient>
-        </SafeAreaView>
+
+                    {renderPreviewCard()}
+
+                    {/* Remove the success section since we're navigating automatically */}
+                    {linkData && autoSaveStatus !== 'saved' && (
+                        <Surface style={[styles.actionSection, { backgroundColor: theme.colors.surface }]}>
+                            <Button
+                                mode="contained"
+                                onPress={handleManualSave}
+                                disabled={isAnalyzing}
+                                style={styles.saveButton}
+                            >
+                                Save Link Manually
+                            </Button>
+                        </Surface>
+                    )}
+                </ScrollView>
+
+                <Snackbar
+                    visible={snackbarVisible}
+                    onDismiss={() => setSnackbarVisible(false)}
+                    duration={3000}
+                    style={{ backgroundColor: theme.colors.inverseSurface }}
+                >
+                    <Text style={{ color: theme.colors.inverseOnSurface }}>{snackbarMessage}</Text>
+                </Snackbar>
+            </SafeAreaView>
     );
 };
 
@@ -681,157 +716,73 @@ const styles = StyleSheet.create({
     container: {
         flex: 1,
     },
-    gradient: {
-        flex: 1,
+    header: {
+        padding: 16,
+        elevation: 2,
     },
     content: {
         flex: 1,
-        padding: 20,
-        paddingTop: 16,
-    },
-    title: {
-        fontSize: 24,
-        fontWeight: 'bold',
-        color: '#1F2937',
-        marginBottom: 8,
-    },
-    subtitle: {
-        fontSize: 16,
-        color: '#6B7280',
-        marginBottom: 32,
-    },
-    inputContainer: {
-        marginBottom: 24,
-    },
-    input: {
-        backgroundColor: 'white',
-        borderRadius: 12,
         padding: 16,
-        fontSize: 16,
-        color: '#1F2937', // Dark gray text color for visibility
-        borderWidth: 1,
-        borderColor: '#E5E7EB',
-        shadowColor: '#000',
-        shadowOffset: {
-            width: 0,
-            height: 2,
-        },
-        shadowOpacity: 0.1,
-        shadowRadius: 3.84,
-        elevation: 5,
     },
-    analyzingContainer: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        marginTop: 12,
-        paddingHorizontal: 4,
+    inputSection: {
+        padding: 16,
+        borderRadius: 16,
+        marginBottom: 16,
+        elevation: 1,
     },
-    analyzingText: {
-        marginLeft: 8,
-        fontSize: 14,
-        color: '#6D28D9',
-        fontWeight: '500',
+    urlInput: {
+        marginBottom: 8,
     },
     statusContainer: {
+        flexDirection: 'row',
+        alignItems: 'center',
         marginTop: 8,
-        paddingHorizontal: 4,
     },
-    statusText: {
-        fontSize: 14,
-        fontWeight: '500',
+    loadingSection: {
+        padding: 16,
+        borderRadius: 16,
+        marginBottom: 16,
+        elevation: 1,
+    },
+    progressBar: {
+        height: 4,
+        borderRadius: 2,
     },
     previewContainer: {
-        marginBottom: 24,
-    },
-    previewTitle: {
-        fontSize: 18,
-        fontWeight: 'bold',
-        color: '#1F2937',
-        marginBottom: 12,
+        marginBottom: 16,
     },
     previewCard: {
-        backgroundColor: 'white',
-        borderRadius: 12,
-        padding: 0,
-        shadowColor: '#000',
-        shadowOffset: {
-            width: 0,
-            height: 2,
-        },
-        shadowOpacity: 0.1,
-        shadowRadius: 3.84,
-        elevation: 5,
-        overflow: 'hidden',
+        marginBottom: 16,
+        elevation: 2,
     },
     previewImage: {
-        width: '100%',
-        height: 120,
-        borderTopLeftRadius: 12,
-        borderTopRightRadius: 12,
-    },
-    previewContent: {
-        padding: 16,
-    },
-    previewLinkTitle: {
-        fontSize: 16,
-        fontWeight: 'bold',
-        color: '#1F2937',
-        marginBottom: 4,
-    },
-    previewDomain: {
-        fontSize: 14,
-        color: '#6B7280',
-        marginBottom: 8,
-    },
-    previewDescription: {
-        fontSize: 14,
-        color: '#4B5563',
-        lineHeight: 20,
-    },
-    previewCategoryContainer: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        gap: 4,
-        marginTop: 12,
-    },
-    previewCategoryBadge: {
-        backgroundColor: '#E5E7EB',
-        paddingHorizontal: 8,
-        paddingVertical: 4,
+        height: 200,
         borderRadius: 12,
-        flexShrink: 1,
     },
-    previewCategoryText: {
-        fontSize: 12,
-        color: '#4B5563',
-        fontWeight: '500',
+    categoryChip: {
+        alignSelf: 'flex-start',
+        marginTop: 8,
     },
-    previewSubcategoryBadge: {
-        backgroundColor: '#DBEAFE',
-        paddingHorizontal: 6,
-        paddingVertical: 2,
-        borderRadius: 8,
-        flexShrink: 1,
+    actionSection: {
+        padding: 16,
+        borderRadius: 16,
+        marginBottom: 16,
+        elevation: 1,
     },
-    previewSubcategoryText: {
-        fontSize: 10,
-        color: '#1E40AF',
-        fontWeight: '500',
+    saveButton: {
+        paddingVertical: 8,
     },
-    previewPlatformBadge: {
-        backgroundColor: '#FEF3C7',
-        paddingHorizontal: 6,
-        paddingVertical: 2,
-        borderRadius: 8,
-        flexShrink: 1,
+    successSection: {
+        padding: 16,
+        borderRadius: 16,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginBottom: 16,
     },
-    previewPlatformText: {
-        fontSize: 10,
-        color: '#92400E',
-        fontWeight: '500',
+    newLinkButton: {
+        marginLeft: 16,
     },
 });
 
 export default AddLink;
-

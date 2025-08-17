@@ -216,57 +216,53 @@ const LinkDetails = () => {
 
                         {/* Meta Information */}
                         <View style={styles.metaContainer}>
-                            {link.category && (
+                            {/* AI Categorization Section */}
+                            {(link.primary_category || link.secondary_category || link.domain || link.category) && (
                                 <View style={styles.categorySection}>
-                                    <View style={styles.categoryBadge}>
-                                        <Text style={styles.categoryText}>
-                                            {link.category.name}
-                                            {link.isAnalyzing && ' '}
-                                            {link.aiClassification && !link.isAnalyzing && ' '}
-                                        </Text>
-                                        {link.isAnalyzing && (
-                                            <Ionicons name="sync" size={12} color="#64748B" />
+                                    <Text style={styles.sectionLabel}>🤖 AI Analysis</Text>
+                                    
+                                    <View style={styles.aiCategoriesContainer}>
+                                        {/* Primary Category */}
+                                        {link.primary_category && link.primary_category !== 'Information Unavailable' && (
+                                            <View style={styles.primaryCategoryBadge}>
+                                                <Text style={styles.categoryLabel}>Primary:</Text>
+                                                <Text style={styles.primaryCategoryText}>{link.primary_category}</Text>
+                                            </View>
                                         )}
-                                        {link.aiClassification && !link.isAnalyzing && (
-                                            <Ionicons name="checkmark-circle" size={12} color="#10B981" />
+                                        
+                                        {/* Secondary Category */}
+                                        {link.secondary_category && 
+                                         link.secondary_category !== 'Information Unavailable' && 
+                                         link.secondary_category !== 'Unknown' && (
+                                            <View style={styles.secondaryCategoryBadge}>
+                                                <Text style={styles.categoryLabel}>Secondary:</Text>
+                                                <Text style={styles.secondaryCategoryText}>{link.secondary_category}</Text>
+                                            </View>
+                                        )}
+                                        
+                                        {/* Domain */}
+                                        {link.domain && link.domain !== 'Unknown' && (
+                                            <View style={styles.domainBadge}>
+                                                <Ionicons name="globe-outline" size={14} color="#6366F1" />
+                                                <Text style={styles.domainText}>{link.domain}</Text>
+                                            </View>
+                                        )}
+                                        
+                                        {/* Fallback to old category structure if no AI categories */}
+                                        {!link.primary_category && !link.secondary_category && link.category && (
+                                            <View style={styles.fallbackCategoryBadge}>
+                                                <Text style={styles.categoryLabel}>Category:</Text>
+                                                <Text style={styles.fallbackCategoryText}>
+                                                    {typeof link.category === 'object' ? link.category.name : link.category}
+                                                </Text>
+                                                {link.isAnalyzing && (
+                                                    <Ionicons name="sync" size={12} color="#64748B" style={{ marginLeft: 4 }} />
+                                                )}
+                                            </View>
                                         )}
                                     </View>
                                     
-                                    {/* AI Enhanced Information */}
-                                    {link.aiClassification && (
-                                        <View style={styles.aiEnhancedSection}>
-                                            <Text style={styles.aiLabel}>🤖 AI Analysis:</Text>
-                                            
-                                            {link.aiClassification.category !== link.category.name && 
-                                             link.aiClassification.category !== 'Other' && (
-                                                <View style={styles.aiCategoryBadge}>
-                                                    <Text style={styles.aiCategoryText}>
-                                                        AI: {link.aiClassification.category}
-                                                    </Text>
-                                                </View>
-                                            )}
-                                            
-                                            {link.aiClassification.subcategory && 
-                                             link.aiClassification.subcategory !== 'Unknown' && (
-                                                <View style={styles.subcategoryBadge}>
-                                                    <Text style={styles.subcategoryText}>
-                                                        {link.aiClassification.subcategory}
-                                                    </Text>
-                                                </View>
-                                            )}
-                                            
-                                            {link.aiClassification.platform && 
-                                             link.aiClassification.platform !== 'Unknown' && (
-                                                <View style={styles.platformBadge}>
-                                                    <Ionicons name="globe-outline" size={12} color="#6366F1" />
-                                                    <Text style={styles.platformText}>
-                                                        {link.aiClassification.platform}
-                                                    </Text>
-                                                </View>
-                                            )}
-                                        </View>
-                                    )}
-                                    
+                                    {/* Analysis Status */}
                                     {link.isAnalyzing && (
                                         <View style={styles.analyzingContainer}>
                                             <Ionicons name="sync" size={14} color="#6366F1" />
@@ -279,7 +275,9 @@ const LinkDetails = () => {
                             )}
                             
                             {link.creator && (
-                                <Text style={styles.creatorText}>By: {link.creator}</Text>
+                                <View style={{ marginBottom: SPACING.md }}>
+                                    <Text style={styles.creatorText}>By: {link.creator}</Text>
+                                </View>
                             )}
                             
                             {/* Date Information */}
@@ -296,7 +294,7 @@ const LinkDetails = () => {
                                     </Text>
                                 )}
                                 {link.updatedAt && link.updatedAt !== link.createdAt && (
-                                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: SPACING.xs, marginTop: SPACING.xs }}>
                                         <Ionicons name="refresh-outline" size={14} color="#64748B" />
                                         <Text style={styles.dateText}>
                                             Modified: {new Date(link.updatedAt).toLocaleDateString('en-US', {
@@ -348,6 +346,17 @@ const LinkDetails = () => {
     );
 };
 
+// Consistent spacing system
+const SPACING = {
+    xs: 4,
+    sm: 8,
+    md: 12,
+    lg: 16,
+    xl: 20,
+    xxl: 24,
+    xxxl: 32,
+};
+
 const styles = StyleSheet.create({
     container: {
         flex: 1,
@@ -360,7 +369,7 @@ const styles = StyleSheet.create({
         flex: 1,
     },
     scrollContent: {
-        paddingBottom: 32,
+        paddingBottom: SPACING.xxxl,
     },
     loadingContainer: {
         flex: 1,
@@ -375,24 +384,24 @@ const styles = StyleSheet.create({
         flex: 1,
         justifyContent: 'center',
         alignItems: 'center',
-        paddingHorizontal: 32,
+        paddingHorizontal: SPACING.xxxl,
     },
     errorText: {
         fontSize: 18,
         color: '#EF4444',
-        marginBottom: 24,
+        marginBottom: SPACING.xxl,
         textAlign: 'center',
     },
     header: {
-        padding: 16,
-        paddingTop: 8,
+        padding: SPACING.lg,
+        paddingTop: SPACING.sm,
     },
     backButton: {
         alignSelf: 'flex-start',
-        paddingVertical: 8,
-        paddingHorizontal: 16,
+        paddingVertical: SPACING.sm,
+        paddingHorizontal: SPACING.lg,
         backgroundColor: 'white',
-        borderRadius: 20,
+        borderRadius: SPACING.xl,
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.1,
@@ -411,28 +420,28 @@ const styles = StyleSheet.create({
     linkImage: {
         width: '100%',
         height: 200,
-        marginBottom: 16,
+        marginBottom: SPACING.lg,
     },
     linkInfo: {
-        paddingHorizontal: 16,
+        paddingHorizontal: SPACING.lg,
     },
     linkTitle: {
         fontSize: 24,
         fontWeight: 'bold',
         color: '#1F2937',
-        marginBottom: 8,
+        marginBottom: SPACING.sm,
         lineHeight: 32,
     },
     linkDomain: {
         fontSize: 16,
         color: '#6B7280',
-        marginBottom: 16,
+        marginBottom: SPACING.lg,
     },
     urlContainer: {
         backgroundColor: '#F3F4F6',
-        padding: 12,
-        borderRadius: 8,
-        marginBottom: 16,
+        padding: SPACING.md,
+        borderRadius: SPACING.sm,
+        marginBottom: SPACING.lg,
         borderWidth: 1,
         borderColor: '#E5E7EB',
     },
@@ -440,7 +449,7 @@ const styles = StyleSheet.create({
         fontSize: 12,
         color: '#6B7280',
         fontWeight: '600',
-        marginBottom: 4,
+        marginBottom: SPACING.xs,
         textTransform: 'uppercase',
     },
     urlText: {
@@ -453,21 +462,106 @@ const styles = StyleSheet.create({
         fontSize: 16,
         color: '#4B5563',
         lineHeight: 24,
-        marginBottom: 24,
+        marginBottom: SPACING.xxl,
     },
     metaContainer: {
-        marginBottom: 32,
+        marginBottom: SPACING.lg,
     },
     categorySection: {
-        marginBottom: 16,
+        marginBottom: SPACING.lg,
+    },
+    sectionLabel: {
+        fontSize: 16,
+        fontWeight: '600',
+        color: '#1F2937',
+        marginBottom: SPACING.md,
+    },
+    aiCategoriesContainer: {
+        gap: SPACING.sm,
+        marginBottom: SPACING.sm,
+    },
+    primaryCategoryBadge: {
+        backgroundColor: '#DCFCE7',
+        paddingHorizontal: SPACING.md,
+        paddingVertical: SPACING.sm,
+        borderRadius: SPACING.md,
+        flexDirection: 'row',
+        alignItems: 'center',
+        alignSelf: 'flex-start',
+        marginBottom: SPACING.xs,
+        borderWidth: 1,
+        borderColor: '#BBF7D0',
+    },
+    secondaryCategoryBadge: {
+        backgroundColor: '#FEF3C7',
+        paddingHorizontal: SPACING.md,
+        paddingVertical: SPACING.sm,
+        borderRadius: SPACING.md,
+        flexDirection: 'row',
+        alignItems: 'center',
+        alignSelf: 'flex-start',
+        marginBottom: SPACING.xs,
+        borderWidth: 1,
+        borderColor: '#FDE68A',
+    },
+    domainBadge: {
+        backgroundColor: '#F3E8FF',
+        paddingHorizontal: SPACING.md,
+        paddingVertical: SPACING.sm,
+        borderRadius: SPACING.md,
+        flexDirection: 'row',
+        alignItems: 'center',
+        alignSelf: 'flex-start',
+        marginBottom: SPACING.xs,
+        borderWidth: 1,
+        borderColor: '#E9D5FF',
+        gap: SPACING.xs,
+    },
+    fallbackCategoryBadge: {
+        backgroundColor: '#F3F4F6',
+        paddingHorizontal: SPACING.md,
+        paddingVertical: SPACING.sm,
+        borderRadius: SPACING.md,
+        flexDirection: 'row',
+        alignItems: 'center',
+        alignSelf: 'flex-start',
+        marginBottom: SPACING.xs,
+        borderWidth: 1,
+        borderColor: '#D1D5DB',
+    },
+    categoryLabel: {
+        fontSize: 12,
+        fontWeight: '600',
+        color: '#6B7280',
+        marginRight: SPACING.xs,
+    },
+    primaryCategoryText: {
+        fontSize: 14,
+        color: '#15803D',
+        fontWeight: '600',
+    },
+    secondaryCategoryText: {
+        fontSize: 14,
+        color: '#B45309',
+        fontWeight: '600',
+    },
+    domainText: {
+        fontSize: 14,
+        color: '#7C3AED',
+        fontWeight: '600',
+    },
+    fallbackCategoryText: {
+        fontSize: 14,
+        color: '#4B5563',
+        fontWeight: '500',
     },
     categoryBadge: {
         backgroundColor: '#E5E7EB',
-        paddingHorizontal: 12,
-        paddingVertical: 6,
-        borderRadius: 16,
+        paddingHorizontal: SPACING.md,
+        paddingVertical: SPACING.xs,
+        borderRadius: SPACING.lg,
         alignSelf: 'flex-start',
-        marginBottom: 12,
+        marginBottom: SPACING.md,
     },
     categoryText: {
         fontSize: 14,
@@ -476,25 +570,25 @@ const styles = StyleSheet.create({
     },
     aiEnhancedSection: {
         backgroundColor: '#F0F9FF',
-        padding: 12,
-        borderRadius: 12,
+        padding: SPACING.md,
+        borderRadius: SPACING.md,
         borderWidth: 1,
         borderColor: '#E0F2FE',
-        marginBottom: 8,
+        marginBottom: SPACING.sm,
     },
     aiLabel: {
         fontSize: 13,
         color: '#0369A1',
         fontWeight: '600',
-        marginBottom: 8,
+        marginBottom: SPACING.sm,
     },
     aiCategoryBadge: {
         backgroundColor: '#DBEAFE',
-        paddingHorizontal: 8,
-        paddingVertical: 4,
-        borderRadius: 12,
+        paddingHorizontal: SPACING.sm,
+        paddingVertical: SPACING.xs,
+        borderRadius: SPACING.md,
         alignSelf: 'flex-start',
-        marginBottom: 6,
+        marginBottom: SPACING.xs,
     },
     aiCategoryText: {
         fontSize: 12,
@@ -503,11 +597,11 @@ const styles = StyleSheet.create({
     },
     subcategoryBadge: {
         backgroundColor: '#FEF3C7',
-        paddingHorizontal: 8,
-        paddingVertical: 4,
+        paddingHorizontal: SPACING.sm,
+        paddingVertical: SPACING.xs,
         borderRadius: 10,
         alignSelf: 'flex-start',
-        marginBottom: 6,
+        marginBottom: SPACING.xs,
     },
     subcategoryText: {
         fontSize: 12,
@@ -516,11 +610,11 @@ const styles = StyleSheet.create({
     },
     platformBadge: {
         backgroundColor: '#F3E8FF',
-        paddingHorizontal: 8,
-        paddingVertical: 4,
+        paddingHorizontal: SPACING.sm,
+        paddingVertical: SPACING.xs,
         borderRadius: 10,
         alignSelf: 'flex-start',
-        marginBottom: 6,
+        marginBottom: SPACING.xs,
     },
     platformText: {
         fontSize: 12,
@@ -528,18 +622,20 @@ const styles = StyleSheet.create({
         fontWeight: '500',
     },
     analyzingContainer: {
-        backgroundColor: '#FEF7CD',
-        padding: 8,
-        borderRadius: 8,
+        backgroundColor: '#EEF2FF',
+        padding: SPACING.md,
+        borderRadius: SPACING.md,
         borderWidth: 1,
-        borderColor: '#FDE68A',
-        marginBottom: 8,
+        borderColor: '#C7D2FE',
+        marginTop: SPACING.sm,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: SPACING.sm,
     },
     analyzingText: {
-        fontSize: 12,
-        color: '#92400E',
-        fontStyle: 'italic',
-        textAlign: 'center',
+        fontSize: 14,
+        color: '#4338CA',
+        fontWeight: '500',
     },
     creatorText: {
         fontSize: 14,
@@ -548,33 +644,33 @@ const styles = StyleSheet.create({
     },
     dateSection: {
         backgroundColor: '#F3F4F6',
-        borderRadius: 8,
-        padding: 12,
-        marginTop: 12,
+        borderRadius: SPACING.sm,
+        padding: SPACING.md,
+        marginTop: SPACING.sm,
         borderWidth: 1,
         borderColor: '#E5E7EB',
     },
     dateText: {
         fontSize: 13,
         color: '#4B5563',
-        marginBottom: 4,
+        marginBottom: SPACING.xs,
         fontWeight: '500',
     },
     actionsContainer: {
         flexDirection: 'row',
         justifyContent: 'space-around',
         backgroundColor: '#F9FAFB',
-        borderRadius: 12,
-        padding: 16,
-        marginBottom: 24,
+        borderRadius: SPACING.md,
+        padding: SPACING.lg,
+        marginBottom: SPACING.md,
         borderWidth: 1,
         borderColor: '#E5E7EB',
     },
     actionButton: {
         alignItems: 'center',
-        paddingVertical: 8,
-        paddingHorizontal: 12,
-        borderRadius: 8,
+        paddingVertical: SPACING.sm,
+        paddingHorizontal: SPACING.md,
+        borderRadius: SPACING.sm,
         backgroundColor: 'white',
         minWidth: 70,
         shadowColor: '#000',
@@ -585,7 +681,7 @@ const styles = StyleSheet.create({
     },
     actionIcon: {
         fontSize: 20,
-        marginBottom: 4,
+        marginBottom: SPACING.xs,
     },
     actionText: {
         fontSize: 12,
@@ -594,12 +690,12 @@ const styles = StyleSheet.create({
         textAlign: 'center',
     },
     openButton: {
-        marginTop: 16,
+        marginTop: SPACING.sm,
     },
     gradientButton: {
-        paddingVertical: 16,
-        paddingHorizontal: 32,
-        borderRadius: 12,
+        paddingVertical: SPACING.lg,
+        paddingHorizontal: SPACING.xxxl,
+        borderRadius: SPACING.md,
         alignItems: 'center',
     },
     openButtonText: {
