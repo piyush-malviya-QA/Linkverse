@@ -1,1 +1,1 @@
-// Dummy file to satisfy linter
+export { LinkCard } from './LinkCard';

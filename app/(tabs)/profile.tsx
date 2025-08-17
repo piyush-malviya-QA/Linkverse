@@ -305,7 +305,7 @@ const ProfileContent = () => {
 
     return (
         <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-            <LinearGradient colors={['#F3F4F6', '#E5E7EB']} style={styles.gradient}>
+            <LinearGradient colors={['#ffffffff', '#ffffffff']} style={styles.gradient}>
                 <ScrollView>
                     <View style={styles.header}>
                         <Text style={styles.title}>Profile</Text>
@@ -372,34 +372,34 @@ const ProfileContent = () => {
 const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: '#F9FAFB' },
     gradient: { flex: 1 },
-    header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 24, paddingBottom: 12 },
-    title: { fontSize: 32, fontWeight: 'bold', color: '#1F2937' },
+    header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16, paddingBottom: 12 },
+    title: { fontSize: 24, fontWeight: 'bold', color: '#1F2937' },
     logoutText: { color: '#4F46E5', fontWeight: '600' },
-    profileSection: { alignItems: 'center', paddingVertical: 24 },
+    profileSection: { alignItems: 'center', paddingVertical: 20 },
     avatar: { width: 112, height: 112, borderRadius: 56, backgroundColor: '#4F46E5', justifyContent: 'center', alignItems: 'center', shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 8, elevation: 10 },
     avatarText: { color: 'white', fontSize: 48, fontWeight: 'bold' },
     username: { fontSize: 24, fontWeight: 'bold', marginTop: 16, color: '#1F2937' },
     email: { fontSize: 16, color: '#6B7280', marginTop: 4 },
-    statsContainer: { flexDirection: 'row', justifyContent: 'space-around', paddingHorizontal: 24, gap: 12 },
+    statsContainer: { flexDirection: 'row', justifyContent: 'space-around', paddingHorizontal: 16, gap: 12 },
     statCard: { backgroundColor: 'white', borderRadius: 16, padding: 16, flex: 1, alignItems: 'center', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 4, elevation: 3 },
     statValue: { fontSize: 28, fontWeight: 'bold', color: '#4F46E5' },
     statLabel: { fontSize: 14, color: '#6B7280', marginTop: 4 },
-    card: { backgroundColor: 'white', borderRadius: 16, margin: 24, padding: 24, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 4, elevation: 3 },
+    card: { backgroundColor: 'white', borderRadius: 16, margin: 16, padding: 20, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 4, elevation: 3 },
     cardTitle: { fontSize: 20, fontWeight: 'bold', color: '#1F2937', marginBottom: 16 },
     categoriesContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-    categoryBadge: { backgroundColor: '#E0E7FF', borderRadius: 20, paddingHorizontal: 12, paddingVertical: 6, flexDirection: 'row', alignItems: 'center' },
+    categoryBadge: { backgroundColor: '#E0E7FF', borderRadius: 20, paddingHorizontal: 8, paddingVertical: 6, flexDirection: 'row', alignItems: 'center' },
     categoryText: { color: '#4338CA', fontWeight: '600' },
     categoryCount: { color: '#4338CA', fontWeight: '400', fontSize: 12, marginLeft: 4 },
     subcategoryBadge: { backgroundColor: '#DBEAFE' },
     subcategoryText: { color: '#1E40AF', fontSize: 12 },
     subcategoryCount: { color: '#1E40AF', fontSize: 11 },
-    tabsWrapper: { flexDirection: 'row', backgroundColor: '#E5E7EB', borderRadius: 25, marginHorizontal: 24, padding: 4 },
+    tabsWrapper: { flexDirection: 'row', backgroundColor: '#E5E7EB', borderRadius: 25, marginHorizontal: 16, padding: 4 },
     tab: { flex: 1, paddingVertical: 10, alignItems: 'center', borderRadius: 25 },
     activeTab: { backgroundColor: 'white', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 4, elevation: 3 },
     tabText: { fontWeight: 'bold', color: '#6B7280', textTransform: 'capitalize' },
     activeTabText: { color: '#4F46E5' },
-    contentArea: { padding: 24 },
-    contentCard: { backgroundColor: 'white', borderRadius: 16, padding: 24, marginBottom: 16, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 4, elevation: 3 },
+    contentArea: { padding: 16 },
+    contentCard: { backgroundColor: 'white', borderRadius: 16, padding: 16, marginBottom: 16, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 4, elevation: 3 },
     contentTitle: { fontSize: 20, fontWeight: 'bold', color: '#1F2937', marginBottom: 16 },
     input: { backgroundColor: '#F9FAFB', borderRadius: 12, padding: 16, fontSize: 16, borderWidth: 1, borderColor: '#E5E7EB', marginBottom: 12 },
     button: { backgroundColor: '#4F46E5', borderRadius: 12, padding: 16, alignItems: 'center' },

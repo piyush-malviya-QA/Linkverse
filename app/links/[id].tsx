@@ -6,6 +6,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Image, ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Link as LinkType } from '../../interfaces/interfaces';
 
 // Component to render text with clickable URLs
@@ -220,9 +221,15 @@ const LinkDetails = () => {
                                     <View style={styles.categoryBadge}>
                                         <Text style={styles.categoryText}>
                                             {link.category.name}
-                                            {link.isAnalyzing && ' 🔄'}
-                                            {link.aiClassification && !link.isAnalyzing && ' ✓'}
+                                            {link.isAnalyzing && ' '}
+                                            {link.aiClassification && !link.isAnalyzing && ' '}
                                         </Text>
+                                        {link.isAnalyzing && (
+                                            <Ionicons name="sync" size={12} color="#64748B" />
+                                        )}
+                                        {link.aiClassification && !link.isAnalyzing && (
+                                            <Ionicons name="checkmark-circle" size={12} color="#10B981" />
+                                        )}
                                     </View>
                                     
                                     {/* AI Enhanced Information */}
@@ -251,8 +258,9 @@ const LinkDetails = () => {
                                             {link.aiClassification.platform && 
                                              link.aiClassification.platform !== 'Unknown' && (
                                                 <View style={styles.platformBadge}>
+                                                    <Ionicons name="globe-outline" size={12} color="#6366F1" />
                                                     <Text style={styles.platformText}>
-                                                        🌐 {link.aiClassification.platform}
+                                                        {link.aiClassification.platform}
                                                     </Text>
                                                 </View>
                                             )}
@@ -261,8 +269,9 @@ const LinkDetails = () => {
                                     
                                     {link.isAnalyzing && (
                                         <View style={styles.analyzingContainer}>
+                                            <Ionicons name="sync" size={14} color="#6366F1" />
                                             <Text style={styles.analyzingText}>
-                                                🔄 AI analysis in progress...
+                                                AI analysis in progress...
                                             </Text>
                                         </View>
                                     )}
@@ -287,15 +296,18 @@ const LinkDetails = () => {
                                     </Text>
                                 )}
                                 {link.updatedAt && link.updatedAt !== link.createdAt && (
-                                    <Text style={styles.dateText}>
-                                        🔄 Modified: {new Date(link.updatedAt).toLocaleDateString('en-US', {
+                                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                                        <Ionicons name="refresh-outline" size={14} color="#64748B" />
+                                        <Text style={styles.dateText}>
+                                            Modified: {new Date(link.updatedAt).toLocaleDateString('en-US', {
                                             year: 'numeric',
                                             month: 'short',
                                             day: 'numeric',
                                             hour: '2-digit',
                                             minute: '2-digit'
                                         })}
-                                    </Text>
+                                        </Text>
+                                    </View>
                                 )}
                             </View>
                         </View>
