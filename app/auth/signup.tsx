@@ -33,8 +33,23 @@ export default function SignupScreen() {
   const { signUp, loading } = useAuth();
 
   const handleSignup = async () => {
+    console.log('🔄 Starting signup validation...', { fullName, email, agreeToTerms });
+    
     if (!fullName || !email || !password || !confirmPassword) {
       Alert.alert('Error', 'Please fill in all fields');
+      return;
+    }
+
+    // Email validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      Alert.alert('Error', 'Please enter a valid email address');
+      return;
+    }
+
+    // Password validation
+    if (password.length < 6) {
+      Alert.alert('Error', 'Password must be at least 6 characters long');
       return;
     }
 
@@ -48,7 +63,13 @@ export default function SignupScreen() {
       return;
     }
 
-    await signUp(email, password, fullName);
+    console.log('✅ Validation passed, calling signUp...');
+    
+    try {
+      await signUp(email, password, fullName);
+    } catch (error) {
+      console.error('❌ Signup error in component:', error);
+    }
   };
 
   return (
@@ -84,7 +105,9 @@ export default function SignupScreen() {
                 placeholder="Full Name"
                 placeholderTextColor="#9CA3AF"
                 value={fullName}
-                onChangeText={setFullName}
+                onChangeText={(text) => setFullName(text.trim())}
+                autoCapitalize="words"
+                autoCorrect={false}
               />
             </View>
 
@@ -96,8 +119,9 @@ export default function SignupScreen() {
                 placeholderTextColor="#9CA3AF"
                 keyboardType="email-address"
                 autoCapitalize="none"
+                autoCorrect={false}
                 value={email}
-                onChangeText={setEmail}
+                onChangeText={(text) => setEmail(text.trim().toLowerCase())}
               />
             </View>
 
@@ -105,11 +129,13 @@ export default function SignupScreen() {
               <Ionicons name="lock-closed-outline" size={20} color="#6B7280" style={styles.inputIcon} />
               <TextInput
                 style={styles.input}
-                placeholder="Password"
+                placeholder="Password (min 6 characters)"
                 placeholderTextColor="#9CA3AF"
                 secureTextEntry={!showPassword}
                 value={password}
                 onChangeText={setPassword}
+                autoCapitalize="none"
+                autoCorrect={false}
               />
               <Pressable onPress={() => setShowPassword(!showPassword)} style={styles.eyeIcon}>
                 <Ionicons
@@ -129,6 +155,8 @@ export default function SignupScreen() {
                 secureTextEntry={!showConfirmPassword}
                 value={confirmPassword}
                 onChangeText={setConfirmPassword}
+                autoCapitalize="none"
+                autoCorrect={false}
               />
               <Pressable onPress={() => setShowConfirmPassword(!showConfirmPassword)} style={styles.eyeIcon}>
                 <Ionicons
