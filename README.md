@@ -1,4 +1,4 @@
-# Linkverse - Smart Link Management App �
+# Linkverse - Smart Link Management App
 
 This is a React Native [Expo](https://expo.dev) app for managing and organizing your links with smart categorization.
 
