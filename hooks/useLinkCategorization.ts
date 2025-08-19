@@ -211,9 +211,9 @@ export function useLinkCategorization(initialLinks: EnhancedLink[] = []): UseLin
             link.title?.toLowerCase().includes(lowercaseQuery) ||
             link.description?.toLowerCase().includes(lowercaseQuery) ||
             link.category.name.toLowerCase().includes(lowercaseQuery) ||
-            link.aiClassification?.category.toLowerCase().includes(lowercaseQuery) ||
-            link.aiClassification?.subcategory.toLowerCase().includes(lowercaseQuery) ||
-            link.aiClassification?.platform.toLowerCase().includes(lowercaseQuery)
+            link.aiClassification?.category?.toLowerCase().includes(lowercaseQuery) ||
+            link.aiClassification?.subcategory?.toLowerCase().includes(lowercaseQuery) ||
+            link.aiClassification?.platform?.toLowerCase().includes(lowercaseQuery)
         );
     }, [links]);
 
