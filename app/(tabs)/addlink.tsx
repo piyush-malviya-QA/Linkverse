@@ -27,7 +27,12 @@ import { LinkCard } from '../../components/LinkCard';
 
 // LinkPreview API fetcher
 const fetchLinkPreview = async (url: string) => {
-    const apiKey = '044d8d9cc08923ddd7630cc7a1b6401e'; // Replace with your key
+    const apiKey = process.env.EXPO_PUBLIC_LINKPREVIEW_API_KEY;
+
+    if (!apiKey) {
+        throw new Error('LinkPreview API key is not configured');
+    }
+
     const apiUrl = `https://api.linkpreview.net/?key=${apiKey}&q=${encodeURIComponent(url)}`;
     
     console.log('🌐 DEBUG: Making LinkPreview API request:', {

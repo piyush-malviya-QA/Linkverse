@@ -82,6 +82,19 @@ In the output, you'll find options to open the app in a
 
 You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
 
+## Environment Variables
+
+Create a `.env` file (or set these in your Expo environment) before running the app:
+
+```bash
+EXPO_PUBLIC_GEMINI_API_KEY=your_gemini_api_key
+EXPO_PUBLIC_LINKPREVIEW_API_KEY=your_linkpreview_api_key
+```
+
+If either key is missing, the app falls back to local behavior:
+- Missing `EXPO_PUBLIC_GEMINI_API_KEY`: AI categorization falls back to local heuristic classification.
+- Missing `EXPO_PUBLIC_LINKPREVIEW_API_KEY`: Link preview uses Microlink/HTML scraping fallbacks.
+
 ## Development Notes
 
 ### Customizing Categorization
@@ -124,3 +137,32 @@ Join our community of developers creating universal apps.
 
 - [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
 - [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+
+## Android Production Key Generation & APK Build
+
+1. Generate a release keystore:
+
+```bash
+cd android/app
+keytool -genkeypair -v -storetype PKCS12 -keystore upload-keystore.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000
+```
+
+2. Set signing values in `android/gradle.properties` (or your CI secrets):
+
+```properties
+MYAPP_UPLOAD_STORE_FILE=app/upload-keystore.jks
+MYAPP_UPLOAD_KEY_ALIAS=upload
+MYAPP_UPLOAD_STORE_PASSWORD=your_store_password
+MYAPP_UPLOAD_KEY_PASSWORD=your_key_password
+```
+
+3. Build release APK:
+
+```bash
+cd android
+./gradlew assembleRelease
+```
+
+Output APK:
+`android/app/build/outputs/apk/release/app-release.apk`
+
