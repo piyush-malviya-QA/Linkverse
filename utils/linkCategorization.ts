@@ -170,7 +170,7 @@ export const CATEGORIES: Category[] = [
 // AI Classification Service
 class AIClassificationService {
     private static instance: AIClassificationService;
-    private readonly apiKey = "AIzaSyAXt0jS-cMfsu3bMebCc6tTRyMyL4Lz0lM";
+    private readonly apiKey = process.env.EXPO_PUBLIC_GEMINI_API_KEY;
     private readonly baseUrl = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite-preview-06-17:generateContent";
     private classificationCache = new Map<string, AIClassification>();
     private pendingRequests = new Map<string, Promise<AIClassification>>();
@@ -266,6 +266,11 @@ class AIClassificationService {
 
     private async performClassification(url: string, title?: string, description?: string): Promise<AIClassification> {
         const urlInfo = this.extractDomainInfo(url);
+
+        if (!this.apiKey) {
+            console.warn('⚠️ Gemini API key is not configured. Falling back to local classification.');
+            return this.getFallbackClassification(url, title);
+        }
         
         const headers = {
             'Content-Type': 'application/json',
