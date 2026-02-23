@@ -3,10 +3,22 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 const APP_ID_KEY = 'linkverse_app_id';
 const USER_COUNTER_KEY = 'linkverse_user_counter';
 
+const createSecureRandomPart = (length: number = 12): string => {
+    const cryptoApi = (globalThis as any).crypto;
+
+    if (cryptoApi?.getRandomValues) {
+        const bytes = new Uint8Array(length);
+        cryptoApi.getRandomValues(bytes);
+        return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('').slice(0, length);
+    }
+
+    return Math.random().toString(36).substring(2, 2 + length);
+};
+
 // Generate a unique app ID (runs once per app installation)
 export const generateAppId = (): string => {
     const timestamp = Date.now().toString(36);
-    const random = Math.random().toString(36).substring(2, 8);
+    const random = createSecureRandomPart(12);
     return `lv_${timestamp}_${random}`;
 };
 
@@ -38,12 +50,12 @@ export const generateLinkId = async (userId?: string): Promise<string> => {
         const counterNum = counter ? parseInt(counter) + 1 : 1;
         await AsyncStorage.setItem(counterKey, counterNum.toString());
         
-        const random = Math.random().toString(36).substring(2, 4);
+        const random = createSecureRandomPart(6);
         
         return `${appId}_${userPart}_${timestamp}_${counterNum}_${random}`;
     } catch (error) {
         // Fallback to simple unique ID
-        return `lv_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
+        return `lv_${Date.now()}_${createSecureRandomPart(12)}`;
     }
 };
 
