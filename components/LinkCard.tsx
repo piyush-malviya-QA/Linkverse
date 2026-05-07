@@ -1,173 +1,195 @@
-import React, { useState } from 'react';
-import { View, Image, Share, StyleSheet, useColorScheme } from 'react-native';
-import * as Clipboard from 'expo-clipboard';
-import * as Linking from 'expo-linking';
-import { router } from 'expo-router';
-import { Card, Text as PaperText, Chip, IconButton, Surface } from 'react-native-paper';
+import React, { useRef } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, Image } from 'react-native';
+import { Swipeable } from 'react-native-gesture-handler';
+import { Ionicons } from '@expo/vector-icons';
 import { Link } from '../interfaces/interfaces';
-import { lightTheme, darkTheme } from '../constants/theme';
-import { CustomDialog } from './CustomDialog';
-import { CustomSnackbar } from './CustomSnackbar';
-import { getPlatform } from '../utils/getPlatform';
+import { N } from '../constants/theme';
 
-interface LinkCardProps {
+interface LinkRowProps {
   link: Link;
-  onDelete: (id: string) => void;
-  onSelect?: (id: string) => void;
+  onOpen: (id: string) => void;
+  onArchive: (id: string) => void;
+  onTogglePin?: (id: string) => void;
 }
 
-export const LinkCard: React.FC<LinkCardProps> = ({ link, onDelete, onSelect }) => {
-  const [deleteDialogVisible, setDeleteDialogVisible] = useState(false);
-  const [snackbarVisible, setSnackbarVisible] = useState(false);
-  const [snackbarMessage, setSnackbarMessage] = useState('');
-  const [snackbarType, setSnackbarType] = useState<'info' | 'success' | 'error' | 'warning'>('info');
-  const colorScheme = useColorScheme();
-  const theme = colorScheme === 'dark' ? darkTheme : lightTheme;
+const TAG_COLORS: Record<string, { bg: string; fg: string }> = {
+  craft: { bg: N.tagOrange, fg: N.tagOrangeText },
+  longread: { bg: N.tagBlue, fg: N.tagBlueText },
+  essay: { bg: N.tagPurple, fg: N.tagPurpleText },
+  ml: { bg: N.tagGreen, fg: N.tagGreenText },
+  research: { bg: N.tagBlue, fg: N.tagBlueText },
+  design: { bg: N.tagPink, fg: N.tagPinkText },
+  reference: { bg: N.panel, fg: N.inkMuted },
+};
 
-  const showSnackbar = (message: string, type: 'info' | 'success' | 'error' | 'warning' = 'info') => {
-    setSnackbarMessage(message);
-    setSnackbarType(type);
-    setSnackbarVisible(true);
-  };
+const tagColor = (t: string) => TAG_COLORS[t] || { bg: N.panel, fg: N.inkMuted };
 
-  const platformInfo = link.platform ? getPlatform(link.url) : null;
+export function getSavedDay(createdAt: string): 'today' | 'yesterday' | 'week' | 'older' {
+  const saved = new Date(createdAt);
+  const now = new Date();
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const yesterdayStart = new Date(todayStart.getTime() - 86400000);
+  const weekStart = new Date(todayStart.getTime() - 7 * 86400000);
 
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' });
-  };
+  if (saved >= todayStart) return 'today';
+  if (saved >= yesterdayStart) return 'yesterday';
+  if (saved >= weekStart) return 'week';
+  return 'older';
+}
 
-  const handleCopy = async () => {
-    try {
-      await Clipboard.setStringAsync(link.url);
-      showSnackbar('Link copied to clipboard', 'success');
-    } catch {
-      showSnackbar('Failed to copy link', 'error');
-    }
-  };
+export function getSavedAtLabel(createdAt: string): string {
+  const day = getSavedDay(createdAt);
+  const saved = new Date(createdAt);
+  if (day === 'today') {
+    return saved.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  }
+  if (day === 'yesterday') return 'Yesterday';
+  return saved.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
 
-  const handleShare = async () => {
-    try {
-      await Share.share({ message: `${link.title}\n${link.url}`, title: link.title });
-    } catch { /* silent */ }
-  };
+export const LinkCard: React.FC<LinkRowProps> = ({ link, onOpen, onArchive }) => {
+  const swipeableRef = useRef<Swipeable>(null);
+  const isArchived = link.state === 'archived';
+  const savedAt = getSavedAtLabel(link.createdAt);
+  const firstTag = link.tags?.[0];
 
-  const handleOpenLink = async () => {
-    try {
-      if (link.url) await Linking.openURL(link.url);
-    } catch {
-      showSnackbar('Unable to open the link', 'error');
-    }
-  };
+  const isFaviconUrl = link.favicon?.startsWith('http');
 
-  const handleCardPress = () => {
-    if (onSelect) onSelect(link.id);
-    else router.push(`/links/${link.id}`);
-  };
-
-  const getThumbnail = () => {
-    if (link.image) return { uri: link.image };
-    return { uri: `https://icons.duckduckgo.com/ip3/${link.domain}.ico` };
-  };
+  const renderRightActions = () => (
+    <TouchableOpacity
+      onPress={() => {
+        swipeableRef.current?.close();
+        onArchive(link.id);
+      }}
+      style={styles.archiveAction}
+    >
+      <Ionicons name={isArchived ? 'arrow-undo-outline' : 'archive-outline'} size={18} color="#fff" />
+      <Text style={styles.archiveLabel}>{isArchived ? 'Restore' : 'Archive'}</Text>
+    </TouchableOpacity>
+  );
 
   return (
-    <>
-      <Card
-        style={[styles.card, { backgroundColor: theme.colors.surface }]}
-        onPress={handleCardPress}
-        elevation={2}
-      >
-        <Card.Content style={styles.cardContent}>
-          <View style={styles.mainContent}>
-            <Surface style={[styles.thumbnailContainer, { backgroundColor: theme.colors.surfaceVariant }]} elevation={1}>
-              <Image source={getThumbnail()} style={styles.thumbnail} resizeMode="cover" />
-            </Surface>
+    <Swipeable
+      ref={swipeableRef}
+      renderRightActions={renderRightActions}
+      rightThreshold={60}
+      overshootRight={false}
+    >
+      <TouchableOpacity onPress={() => onOpen(link.id)} activeOpacity={0.75} style={styles.row}>
+        {/* Favicon tile */}
+        <View style={styles.faviconTile}>
+          {isFaviconUrl ? (
+            <Image source={{ uri: link.favicon! }} style={styles.faviconImg} resizeMode="cover" />
+          ) : (
+            <Text style={styles.faviconEmoji}>{link.favicon || '🔗'}</Text>
+          )}
+        </View>
 
-            <View style={styles.contentContainer}>
-              <PaperText variant="titleMedium" style={[styles.title, { color: theme.colors.onSurface }]} numberOfLines={2}>
-                {link.title}
-              </PaperText>
-              <Chip
-                icon={platformInfo?.icon ?? 'web'}
-                mode="outlined"
-                style={[styles.domainChip, { backgroundColor: theme.colors.primaryContainer }]}
-                textStyle={[styles.domainText, { color: theme.colors.onPrimaryContainer }]}
-                compact
-              >
-                {link.platform ?? link.domain}
-              </Chip>
-              {(link.status ?? 'unknown') === 'dead' && (
-                <Chip
-                  icon="link-off"
-                  mode="flat"
-                  style={[styles.deadChip, { backgroundColor: theme.colors.errorContainer }]}
-                  textStyle={[styles.deadChipText, { color: theme.colors.onErrorContainer }]}
-                  compact
-                >
-                  Dead link
-                </Chip>
-              )}
-            </View>
+        {/* Content */}
+        <View style={styles.content}>
+          <View style={styles.titleRow}>
+            {link.pinned && (
+              <Ionicons name="star" size={11} color={N.pinYellowText} style={styles.pinIcon} />
+            )}
+            <Text style={styles.title} numberOfLines={1}>
+              {link.title}
+            </Text>
           </View>
+          <Text style={styles.meta} numberOfLines={1}>
+            {link.domain}
+            <Text style={styles.dot}> · </Text>
+            {savedAt}
+          </Text>
+        </View>
 
-          <Surface style={[styles.bottomContainer, { backgroundColor: theme.colors.surfaceVariant }]} elevation={0}>
-            <Chip
-              icon="calendar"
-              mode="outlined"
-              style={[styles.dateChip, { backgroundColor: theme.colors.surface }]}
-              textStyle={[styles.dateText, { color: theme.colors.onSurface }]}
-              compact
-            >
-              {formatDate(link.createdAt)}
-            </Chip>
-            <View style={styles.actionsContainer}>
-              <IconButton icon="content-copy" iconColor={theme.colors.onSurfaceVariant} size={20} onPress={handleCopy} style={styles.actionButton} />
-              <IconButton icon="share" iconColor={theme.colors.onSurfaceVariant} size={20} onPress={handleShare} style={styles.actionButton} />
-              <IconButton icon="open-in-new" iconColor={theme.colors.onSurfaceVariant} size={20} onPress={handleOpenLink} style={styles.actionButton} />
-              <IconButton icon="delete-outline" iconColor={theme.colors.onSurfaceVariant} size={20} onPress={() => setDeleteDialogVisible(true)} style={styles.actionButton} />
-            </View>
-          </Surface>
-        </Card.Content>
-      </Card>
-
-      <CustomDialog
-        visible={deleteDialogVisible}
-        title="Delete Link"
-        content="Are you sure you want to delete this link?"
-        type="confirm"
-        confirmText="Delete"
-        cancelText="Cancel"
-        onConfirm={() => { onDelete(link.id); setDeleteDialogVisible(false); showSnackbar('Link deleted', 'success'); }}
-        onCancel={() => setDeleteDialogVisible(false)}
-        onDismiss={() => setDeleteDialogVisible(false)}
-      />
-      <CustomSnackbar
-        visible={snackbarVisible}
-        message={snackbarMessage}
-        type={snackbarType}
-        onDismiss={() => setSnackbarVisible(false)}
-        duration={2000}
-      />
-    </>
+        {/* Tag chip */}
+        {firstTag && (
+          <View style={[styles.tagChip, { backgroundColor: tagColor(firstTag).bg }]}>
+            <Text style={[styles.tagText, { color: tagColor(firstTag).fg }]}>{firstTag}</Text>
+          </View>
+        )}
+      </TouchableOpacity>
+    </Swipeable>
   );
 };
 
 const styles = StyleSheet.create({
-  card: { marginBottom: 12, marginHorizontal: 8, borderRadius: 16 },
-  cardContent: { padding: 16 },
-  mainContent: { flexDirection: 'row', gap: 16, marginBottom: 16 },
-  thumbnailContainer: { width: 120, height: 120, borderRadius: 12, overflow: 'hidden', justifyContent: 'center', alignItems: 'center' },
-  thumbnail: { width: 120, height: 120 },
-  contentContainer: { flex: 1, gap: 10, justifyContent: 'flex-start' },
-  title: { lineHeight: 22, marginBottom: 2 },
-  domainChip: { alignSelf: 'flex-start', height: 32 },
-  domainText: { fontSize: 12, fontWeight: '500', lineHeight: 16 },
-  deadChip: { alignSelf: 'flex-start', height: 28 },
-  deadChipText: { fontSize: 11, fontWeight: '600', lineHeight: 14 },
-  bottomContainer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12 },
-  dateChip: { height: 32, elevation: 1 },
-  dateText: { fontSize: 12, fontWeight: '600', lineHeight: 16 },
-  actionsContainer: { flexDirection: 'row', gap: 4 },
-  actionButton: { margin: 0 },
+  archiveAction: {
+    backgroundColor: N.archive,
+    justifyContent: 'center',
+    alignItems: 'center',
+    width: 80,
+    gap: 4,
+  },
+  archiveLabel: {
+    color: '#fff',
+    fontSize: 11,
+    fontWeight: '500',
+  },
+  row: {
+    backgroundColor: N.bg,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 6,
+    gap: 12,
+  },
+  faviconTile: {
+    width: 44,
+    height: 44,
+    borderRadius: 6,
+    backgroundColor: N.panel,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  faviconImg: {
+    width: 28,
+    height: 28,
+    borderRadius: 4,
+  },
+  faviconEmoji: {
+    fontSize: 24,
+  },
+  content: {
+    flex: 1,
+    minWidth: 0,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  pinIcon: {
+    flexShrink: 0,
+  },
+  title: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: N.ink,
+    lineHeight: 20,
+    flex: 1,
+  },
+  meta: {
+    fontSize: 12,
+    color: N.inkMuted,
+    marginTop: 3,
+  },
+  dot: {
+    color: N.inkFaint,
+  },
+  tagChip: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 3,
+    flexShrink: 0,
+  },
+  tagText: {
+    fontSize: 11,
+    fontWeight: '500',
+    lineHeight: 16,
+  },
 });
 
 export default LinkCard;

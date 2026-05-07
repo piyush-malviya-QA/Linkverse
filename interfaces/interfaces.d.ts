@@ -10,4 +10,7 @@ export interface Link {
   image?: string;
   favicon?: string;
   createdAt: string;
+  pinned?: boolean;
+  state?: 'unread' | 'archived';
+  tags?: string[];
 }
