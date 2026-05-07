@@ -15,7 +15,10 @@
         "CFBundleURLTypes": [
           {
             "CFBundleURLName": "com.save.linkverse",
-            "CFBundleURLSchemes": ["linkverse", "com.save.linkverse"]
+            "CFBundleURLSchemes": [
+              "linkverse",
+              "com.save.linkverse"
+            ]
           }
         ],
         "NSExtensionJavaScriptPreprocessingFile": "ShareExtension.js"
@@ -66,7 +69,8 @@
           "resizeMode": "contain",
           "backgroundColor": "#ffffff"
         }
-      ]
+      ],
+      "expo-sqlite"
     ],
     "experiments": {
       "typedRoutes": true

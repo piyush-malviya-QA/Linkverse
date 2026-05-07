@@ -123,7 +123,7 @@ const styles = StyleSheet.create({
   },
   archiveLabel: {
     color: '#fff',
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '500',
   },
   row: {
@@ -150,7 +150,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   faviconEmoji: {
-    fontSize: 24,
+    fontSize: 29,
   },
   content: {
     flex: 1,
@@ -165,14 +165,14 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   title: {
-    fontSize: 15,
+    fontSize: 18,
     fontWeight: '600',
     color: N.ink,
     lineHeight: 20,
     flex: 1,
   },
   meta: {
-    fontSize: 12,
+    fontSize: 14,
     color: N.inkMuted,
     marginTop: 3,
   },
@@ -186,7 +186,7 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   tagText: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '500',
     lineHeight: 16,
   },

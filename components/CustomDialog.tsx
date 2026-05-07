@@ -130,7 +130,7 @@ const styles = StyleSheet.create({
   },
   title: {
     textAlign: 'center',
-    fontSize: 20,
+    fontSize: 24,
     fontWeight: '600',
     marginBottom: 8,
   },
