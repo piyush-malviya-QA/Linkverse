@@ -17,6 +17,7 @@ import {
 } from 'react-native-paper';
 import { Link } from '../../interfaces/interfaces';
 import { generateLinkId } from '../../utils/idGenerator';
+import { resolveUrl } from '../../utils/urlResolver';
 import { lightTheme, darkTheme } from '../../constants/theme';
 import { LinkCard } from '../../components/LinkCard';
 
@@ -120,9 +121,12 @@ export default function AddLink() {
         setAutoSaveStatus('idle');
 
         try {
+            const { resolvedUrl, originalUrl } = await resolveUrl(validation.url!);
+            const effectiveUrl = resolvedUrl;
+
             let preview = { title: 'Link', description: '', image: null as string | null };
             try {
-                const result = await fetchHtmlPreview(validation.url!);
+                const result = await fetchHtmlPreview(effectiveUrl);
                 preview = { title: result.title, description: result.description, image: result.image };
             } catch {
                 // fallback: use domain as title
@@ -130,13 +134,14 @@ export default function AddLink() {
 
             if (!isMountedRef.current) return;
 
-            const domain = new URL(validation.url!).hostname.replace(/^www\./, '');
+            const domain = new URL(effectiveUrl).hostname.replace(/^www\./, '');
 
             const newLinkData: Partial<Link> = {
                 id: await generateLinkId(),
                 title: preview.title,
                 description: preview.description,
-                url: validation.url!,
+                url: effectiveUrl,
+                originalUrl: originalUrl !== effectiveUrl ? originalUrl : undefined,
                 domain,
                 image: preview.image || undefined,
                 createdAt: new Date().toISOString(),
@@ -167,6 +172,7 @@ export default function AddLink() {
                 existingLinks = JSON.parse(await FileSystem.readAsStringAsync(fileUri));
             }
 
+            // compare resolved URLs so bit.ly/xyz and example.com/page don't create duplicates
             if (existingLinks.some(l => l.url === link.url)) {
                 showSnackbar('This link already exists in your collection');
                 setAutoSaveStatus('error');
