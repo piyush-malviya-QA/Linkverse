@@ -21,6 +21,7 @@ import { getLinkPreview } from 'link-preview-js';
 import { resolveUrl } from '../../utils/urlResolver';
 import { checkLinkStatus } from '../../utils/linkChecker';
 import { fetchOEmbed } from '../../utils/oEmbed';
+import { getPlatform } from '../../utils/getPlatform';
 import { lightTheme, darkTheme } from '../../constants/theme';
 import { LinkCard } from '../../components/LinkCard';
 
@@ -142,6 +143,7 @@ export default function AddLink() {
             if (!isMountedRef.current) return;
 
             const domain = new URL(effectiveUrl).hostname.replace(/^www\./, '');
+            const platformInfo = getPlatform(effectiveUrl);
 
             const newLinkData: Partial<Link> = {
                 id: await generateLinkId(),
@@ -151,6 +153,7 @@ export default function AddLink() {
                 originalUrl: originalUrl !== effectiveUrl ? originalUrl : undefined,
                 status,
                 domain,
+                platform: platformInfo?.name,
                 image: preview.image || undefined,
                 favicon: favicon || `https://icons.duckduckgo.com/ip3/${domain}.ico`,
                 createdAt: new Date().toISOString(),

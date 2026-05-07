@@ -8,6 +8,7 @@ import { Link } from '../interfaces/interfaces';
 import { lightTheme, darkTheme } from '../constants/theme';
 import { CustomDialog } from './CustomDialog';
 import { CustomSnackbar } from './CustomSnackbar';
+import { getPlatform } from '../utils/getPlatform';
 
 interface LinkCardProps {
   link: Link;
@@ -28,6 +29,8 @@ export const LinkCard: React.FC<LinkCardProps> = ({ link, onDelete, onSelect }) 
     setSnackbarType(type);
     setSnackbarVisible(true);
   };
+
+  const platformInfo = link.platform ? getPlatform(link.url) : null;
 
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -84,13 +87,13 @@ export const LinkCard: React.FC<LinkCardProps> = ({ link, onDelete, onSelect }) 
                 {link.title}
               </PaperText>
               <Chip
-                icon="web"
+                icon={platformInfo?.icon ?? 'web'}
                 mode="outlined"
                 style={[styles.domainChip, { backgroundColor: theme.colors.primaryContainer }]}
                 textStyle={[styles.domainText, { color: theme.colors.onPrimaryContainer }]}
                 compact
               >
-                {link.domain}
+                {link.platform ?? link.domain}
               </Chip>
               {(link.status ?? 'unknown') === 'dead' && (
                 <Chip
