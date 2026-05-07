@@ -7,6 +7,7 @@ export interface Link {
   description: string;
   domain: string;
   platform?: string;
+  platformIcon?: string;
   image?: string;
   favicon?: string;
   createdAt: string;

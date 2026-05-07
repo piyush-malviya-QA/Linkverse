@@ -7,12 +7,16 @@ const DB_NAME = 'linkverse.db';
 const MIGRATION_KEY = 'db_migrated_v1';
 const LEGACY_FILE_URI = FileSystem.documentDirectory + 'links.json';
 
-let _db: SQLite.SQLiteDatabase | null = null;
+let _dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 
-async function getDb(): Promise<SQLite.SQLiteDatabase> {
-  if (_db) return _db;
-  _db = await SQLite.openDatabaseAsync(DB_NAME);
-  return _db;
+function getDb(): Promise<SQLite.SQLiteDatabase> {
+  if (!_dbPromise) {
+    _dbPromise = (async () => {
+      const db = await SQLite.openDatabaseAsync(DB_NAME);
+      return db;
+    })();
+  }
+  return _dbPromise;
 }
 
 export async function initDb(): Promise<void> {
@@ -50,31 +54,33 @@ async function runMigration(db: SQLite.SQLiteDatabase): Promise<void> {
     if (info.exists) {
       const raw = await FileSystem.readAsStringAsync(LEGACY_FILE_URI);
       const links: Link[] = JSON.parse(raw);
-      for (const link of links) {
-        await db.runAsync(
-          `INSERT OR IGNORE INTO links
-            (id, url, original_url, status, title, description, domain,
-             platform, platform_icon, image, favicon, created_at, pinned, state, tags)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          [
-            link.id,
-            link.url,
-            link.originalUrl ?? null,
-            link.status ?? 'unknown',
-            link.title ?? '',
-            link.description ?? '',
-            link.domain ?? '',
-            link.platform ?? null,
-            (link as any).platformIcon ?? null,
-            link.image ?? null,
-            link.favicon ?? null,
-            link.createdAt,
-            link.pinned ? 1 : 0,
-            link.state ?? 'unread',
-            JSON.stringify(link.tags ?? []),
-          ]
-        );
-      }
+      await db.withTransactionAsync(async () => {
+        for (const link of links) {
+          await db.runAsync(
+            `INSERT OR IGNORE INTO links
+              (id, url, original_url, status, title, description, domain,
+               platform, platform_icon, image, favicon, created_at, pinned, state, tags)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [
+              link.id,
+              link.url,
+              link.originalUrl ?? null,
+              link.status ?? 'unknown',
+              link.title ?? '',
+              link.description ?? '',
+              link.domain ?? '',
+              link.platform ?? null,
+              link.platformIcon ?? null,
+              link.image ?? null,
+              link.favicon ?? null,
+              link.createdAt,
+              link.pinned ? 1 : 0,
+              link.state ?? 'unread',
+              JSON.stringify(link.tags ?? []),
+            ]
+          );
+        }
+      });
     }
   } catch {
     // Migration failure is non-fatal — app works with empty db
@@ -93,6 +99,7 @@ function rowToLink(row: Record<string, unknown>): Link {
     description: row.description as string,
     domain: row.domain as string,
     platform: (row.platform as string) ?? undefined,
+    platformIcon: (row.platform_icon as string) ?? undefined,
     image: (row.image as string) ?? undefined,
     favicon: (row.favicon as string) ?? undefined,
     createdAt: row.created_at as string,
@@ -131,7 +138,7 @@ export async function findByUrl(url: string): Promise<Link | null> {
 export async function saveLink(link: Link): Promise<void> {
   const db = await getDb();
   await db.runAsync(
-    `INSERT INTO links
+    `INSERT OR IGNORE INTO links
       (id, url, original_url, status, title, description, domain,
        platform, platform_icon, image, favicon, created_at, pinned, state, tags)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -144,7 +151,7 @@ export async function saveLink(link: Link): Promise<void> {
       link.description,
       link.domain,
       link.platform ?? null,
-      (link as any).platformIcon ?? null,
+      link.platformIcon ?? null,
       link.image ?? null,
       link.favicon ?? null,
       link.createdAt,
@@ -168,7 +175,6 @@ export async function updateLink(id: string, changes: Partial<Link>): Promise<vo
     platformIcon: 'platform_icon',
     image: 'image',
     favicon: 'favicon',
-    createdAt: 'created_at',
     pinned: 'pinned',
     state: 'state',
     tags: 'tags',
