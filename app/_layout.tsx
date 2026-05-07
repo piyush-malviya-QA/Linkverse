@@ -1,16 +1,65 @@
-import { Stack } from "expo-router";
-import { useEffect } from "react";
-import { StyleSheet } from "react-native";
-import { GestureHandlerRootView } from "react-native-gesture-handler";
-import "../utils/polyfills";
-import { setupDeepLinking } from "../utils/shareHandler";
+import { Stack, router } from 'expo-router';
+import { useEffect } from 'react';
+import { StyleSheet, Platform } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import * as Notifications from 'expo-notifications';
+import '../utils/polyfills';
+import { setupDeepLinking } from '../utils/shareHandler';
+import { initDb } from '../utils/db';
+
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowAlert: true,
+    shouldPlaySound: false,
+    shouldSetBadge: false,
+  }),
+});
+
+async function requestNotificationPermission(): Promise<void> {
+  if (Platform.OS === 'android') {
+    await Notifications.setNotificationChannelAsync('default', {
+      name: 'Default',
+      importance: Notifications.AndroidImportance.DEFAULT,
+    });
+  }
+  const { status } = await Notifications.requestPermissionsAsync();
+  if (status !== 'granted') {
+    // Permission denied — notifications will not fire, save still works silently
+  }
+}
 
 export default function RootLayout() {
   useEffect(() => {
+    initDb().catch(() => {});
+    requestNotificationPermission().catch(() => {});
+
+    const responseSub = Notifications.addNotificationResponseReceivedListener(response => {
+      const data = response.notification.request.content.data as {
+        type: 'success' | 'duplicate' | 'failure';
+        linkId?: string;
+        sharedUrl?: string;
+      };
+
+      if (data.type === 'success') {
+        router.push('/(tabs)/');
+      } else if (data.type === 'duplicate' && data.linkId) {
+        router.push(`/links/${data.linkId}`);
+      } else if (data.type === 'failure' && data.sharedUrl) {
+        router.push({
+          pathname: '/(tabs)/addlink',
+          params: { sharedUrl: data.sharedUrl },
+        });
+      }
+    });
+
     const timer = setTimeout(() => {
       setupDeepLinking();
     }, 100);
-    return () => clearTimeout(timer);
+
+    return () => {
+      clearTimeout(timer);
+      responseSub.remove();
+    };
   }, []);
 
   return (
