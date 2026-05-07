@@ -76,7 +76,7 @@ export async function autoSave(sharedUrl: string): Promise<void> {
       try {
         const result = await Promise.race([
           getLinkPreview(resolvedUrl, {
-            timeout: 5000,
+            timeout: 9000,
             headers: {
               'User-Agent': 'Mozilla/5.0 (compatible; LinkBot/1.0)',
               Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
