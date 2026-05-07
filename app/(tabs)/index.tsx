@@ -1,7 +1,7 @@
 import { useIsFocused } from '@react-navigation/native';
-import * as FileSystem from 'expo-file-system';
 import { router } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { getLinks, updateLink } from '../../utils/db';
 import {
   Alert,
   FlatList,
@@ -19,9 +19,8 @@ import { checkLinkStatus } from '../../utils/linkChecker';
 import { N } from '../../constants/theme';
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
-const FILE_URI = FileSystem.documentDirectory + 'links.json';
 
-async function repingStaleLinks(links: LinkType[], fileUri: string) {
+async function repingStaleLinks(links: LinkType[]): Promise<void> {
   const now = Date.now();
   const stale = links.filter(link => {
     const savedAt = link.createdAt ? new Date(link.createdAt).getTime() : 0;
@@ -29,26 +28,14 @@ async function repingStaleLinks(links: LinkType[], fileUri: string) {
   });
   if (stale.length === 0) return;
 
-  const updates = await Promise.all(
+  await Promise.all(
     stale.map(async link => {
       const { status } = await checkLinkStatus(link.url);
-      return { id: link.id, status };
+      if ((link.status ?? 'unknown') !== status) {
+        await updateLink(link.id, { status });
+      }
     })
   );
-
-  const changed = updates.filter(u => {
-    const original = links.find(l => l.id === u.id);
-    return original && (original.status ?? 'unknown') !== u.status;
-  });
-
-  if (changed.length === 0) return;
-
-  const updated = links.map(link => {
-    const change = changed.find(c => c.id === link.id);
-    return change ? { ...link, status: change.status } : link;
-  });
-
-  await FileSystem.writeAsStringAsync(fileUri, JSON.stringify(updated));
 }
 
 type TabId = 'all' | 'today' | 'pinned' | 'archive';
@@ -87,31 +74,23 @@ export default function Index() {
   const [activeTab, setActiveTab] = useState<TabId>('all');
   const [links, setLinks] = useState<LinkType[]>([]);
   const isFocused = useIsFocused();
-  const refreshIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const lastFileModifiedRef = useRef<number>(0);
 
   const fetchLinks = async () => {
     try {
-      const fileInfo = await FileSystem.getInfoAsync(FILE_URI);
-      if (!fileInfo.exists) { setLinks([]); return; }
-      const content = await FileSystem.readAsStringAsync(FILE_URI);
-      setLinks(JSON.parse(content));
+      const data = await getLinks();
+      setLinks(data);
     } catch {
       setLinks([]);
     }
   };
 
-  const saveLinks = async (updated: LinkType[]) => {
-    await FileSystem.writeAsStringAsync(FILE_URI, JSON.stringify(updated));
-    setLinks(updated);
-  };
-
   const handleArchive = async (id: string) => {
     try {
-      const updated = links.map(l =>
-        l.id === id ? { ...l, state: l.state === 'archived' ? 'unread' : 'archived' } as LinkType : l
-      );
-      await saveLinks(updated);
+      const link = links.find(l => l.id === id);
+      if (!link) return;
+      const nextState: LinkType['state'] = link.state === 'archived' ? 'unread' : 'archived';
+      await updateLink(id, { state: nextState });
+      setLinks(prev => prev.map(l => l.id === id ? { ...l, state: nextState } : l));
     } catch {
       Alert.alert('Error', 'Failed to update link');
     }
@@ -119,45 +98,23 @@ export default function Index() {
 
   const handleTogglePin = async (id: string) => {
     try {
-      const updated = links.map(l => l.id === id ? { ...l, pinned: !l.pinned } : l);
-      await saveLinks(updated);
+      const link = links.find(l => l.id === id);
+      if (!link) return;
+      const pinned = !link.pinned;
+      await updateLink(id, { pinned });
+      setLinks(prev => prev.map(l => l.id === id ? { ...l, pinned } : l));
     } catch {
       Alert.alert('Error', 'Failed to update link');
     }
   };
 
-  const checkForUpdates = async () => {
-    try {
-      const fileInfo = await FileSystem.getInfoAsync(FILE_URI);
-      if (fileInfo.exists && fileInfo.modificationTime) {
-        const modTime = fileInfo.modificationTime * 1000;
-        if (modTime !== lastFileModifiedRef.current) {
-          lastFileModifiedRef.current = modTime;
-          await fetchLinks();
-        }
-      }
-    } catch { /* ignore */ }
-  };
-
   useEffect(() => {
     if (isFocused) {
       fetchLinks();
-      FileSystem.readAsStringAsync(FILE_URI)
-        .then(content => JSON.parse(content) as LinkType[])
-        .then(loaded => repingStaleLinks(loaded, FILE_URI))
+      getLinks()
+        .then(loaded => repingStaleLinks(loaded))
+        .then(() => fetchLinks())
         .catch(() => {});
-      refreshIntervalRef.current = setInterval(checkForUpdates, 2000);
-      return () => {
-        if (refreshIntervalRef.current) {
-          clearInterval(refreshIntervalRef.current);
-          refreshIntervalRef.current = null;
-        }
-      };
-    } else {
-      if (refreshIntervalRef.current) {
-        clearInterval(refreshIntervalRef.current);
-        refreshIntervalRef.current = null;
-      }
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isFocused]);
@@ -307,7 +264,7 @@ const styles = StyleSheet.create({
     paddingBottom: 2,
     gap: 2,
   },
-  breadcrumbText: { fontSize: 13, color: N.inkMuted, fontWeight: '500' },
+  breadcrumbText: { fontSize: 16, color: N.inkMuted, fontWeight: '500' },
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -316,15 +273,15 @@ const styles = StyleSheet.create({
     paddingBottom: 2,
     gap: 10,
   },
-  titleEmoji: { fontSize: 32 },
+  titleEmoji: { fontSize: 38 },
   titleText: {
-    fontSize: 30,
+    fontSize: 36,
     fontWeight: '700',
     color: N.ink,
     letterSpacing: -0.5,
   },
   subtitle: {
-    fontSize: 13,
+    fontSize: 16,
     color: N.inkMuted,
     paddingHorizontal: 20,
     paddingBottom: 4,
@@ -342,7 +299,7 @@ const styles = StyleSheet.create({
     marginBottom: -1,
   },
   tabActive: { borderBottomColor: N.ink },
-  tabLabel: { fontSize: 13, color: N.inkMuted, fontWeight: '500' },
+  tabLabel: { fontSize: 16, color: N.inkMuted, fontWeight: '500' },
   tabLabelActive: { color: N.ink, fontWeight: '600' },
 
   // Groups
@@ -355,13 +312,13 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   groupLabel: {
-    fontSize: 11,
+    fontSize: 13,
     color: N.inkMuted,
     fontWeight: '600',
     letterSpacing: 0.5,
     textTransform: 'uppercase',
   },
-  groupCount: { fontSize: 11, color: N.inkFaint, marginLeft: 2 },
+  groupCount: { fontSize: 13, color: N.inkFaint, marginLeft: 2 },
 
   // List
   listContent: { paddingBottom: 100, paddingHorizontal: 8 },
@@ -369,9 +326,9 @@ const styles = StyleSheet.create({
   // Empty
   emptyWrapper: { paddingTop: 40 },
   emptyState: { alignItems: 'center', paddingHorizontal: 32, paddingVertical: 20 },
-  emptyEmoji: { fontSize: 32, marginBottom: 10 },
-  emptyTitle: { fontSize: 15, fontWeight: '600', color: N.ink, marginBottom: 4 },
-  emptySubtitle: { fontSize: 13, color: N.inkMuted, textAlign: 'center' },
+  emptyEmoji: { fontSize: 38, marginBottom: 10 },
+  emptyTitle: { fontSize: 18, fontWeight: '600', color: N.ink, marginBottom: 4 },
+  emptySubtitle: { fontSize: 16, color: N.inkMuted, textAlign: 'center' },
 
   // FAB
   fab: {
@@ -391,5 +348,5 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     elevation: 6,
   },
-  fabLabel: { color: '#fff', fontSize: 14, fontWeight: '600' },
+  fabLabel: { color: '#fff', fontSize: 17, fontWeight: '600' },
 });
