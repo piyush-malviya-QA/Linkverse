@@ -34,6 +34,7 @@
       "intentFilters": [
         {
           "action": "android.intent.action.SEND",
+          "category": ["DEFAULT"],
           "data": [
             {
               "mimeType": "text/plain"

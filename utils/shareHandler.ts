@@ -10,6 +10,23 @@ try {
   ShareMenu = null;
 }
 
+const extractUrl = (data: unknown): string | null => {
+  // share.data can be a plain string, an array of {mimeType, data} objects, or an array of strings
+  let text = '';
+  if (typeof data === 'string') {
+    text = data;
+  } else if (Array.isArray(data)) {
+    for (const item of data) {
+      const candidate = typeof item === 'string' ? item : (item as any)?.data ?? '';
+      if (typeof candidate === 'string') text += ' ' + candidate;
+    }
+  }
+  // Strip trailing punctuation that isn't part of the URL
+  const match = text.match(/https?:\/\/[^\s]*/);
+  if (!match) return null;
+  return match[0].replace(/[.,)>\]'"!?]+$/, '');
+};
+
 const processSharedUrl = (url: string): void => {
   autoSave(url)
     .catch(() => {})
@@ -27,15 +44,13 @@ export const setupShareIntents = () => {
 
     shareMenuInstance.getInitialShare((share: any) => {
       if (!share?.data) return;
-      const text = typeof share.data === 'string' ? share.data : '';
-      const url = text.match(/(https?:\/\/[^\s]+)/)?.[0];
+      const url = extractUrl(share.data);
       if (url) processSharedUrl(url);
     });
 
     shareMenuInstance.addNewShareListener((share: any) => {
       if (!share?.data) return;
-      const text = typeof share.data === 'string' ? share.data : '';
-      const url = text.match(/(https?:\/\/[^\s]+)/)?.[0];
+      const url = extractUrl(share.data);
       if (url) processSharedUrl(url);
     });
   } catch {
