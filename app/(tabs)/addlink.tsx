@@ -1,9 +1,9 @@
-import * as FileSystem from 'expo-file-system';
+import { saveLink, findByUrl } from '../../utils/db';
+import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Keyboard,
   ScrollView,
   StyleSheet,
@@ -20,6 +20,7 @@ import { generateLinkId } from '../../utils/idGenerator';
 import { getLinkPreview } from 'link-preview-js';
 import { resolveUrl } from '../../utils/urlResolver';
 import { checkLinkStatus } from '../../utils/linkChecker';
+import { resolveDNSHost } from '../../utils/dnsResolver';
 import { fetchOEmbed } from '../../utils/oEmbed';
 import { getPlatform } from '../../utils/getPlatform';
 import { N } from '../../constants/theme';
@@ -39,26 +40,6 @@ const validateUrl = (input: string): { isValid: boolean; url?: string; error?: s
   if (!isValid) return { isValid: false, error: 'Please enter a valid URL (e.g., example.com)' };
   return { isValid: true, url: formatted };
 };
-
-function PropertyRow({
-  icon,
-  label,
-  children,
-}: {
-  icon: keyof typeof Ionicons.glyphMap;
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <View style={styles.propRow}>
-      <View style={styles.propLabelCol}>
-        <Ionicons name={icon} size={13} color={N.inkMuted} />
-        <Text style={styles.propLabel}>{label}</Text>
-      </View>
-      <View style={styles.propValue}>{children}</View>
-    </View>
-  );
-}
 
 export default function AddLink() {
   const [url, setUrl] = useState('');
@@ -128,14 +109,21 @@ export default function AddLink() {
         };
       } else {
         try {
-          const result = await getLinkPreview(resolvedUrl, {
-            timeout: 5000,
-            headers: {
-              'User-Agent': 'Mozilla/5.0 (compatible; LinkBot/1.0)',
-              Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-            },
-            followRedirects: 'follow',
-          });
+          const previewTimeout = new Promise<never>((_, reject) =>
+            setTimeout(() => reject(new Error('preview timeout')), 10000)
+          );
+          const result = await Promise.race([
+            getLinkPreview(resolvedUrl, {
+              timeout: 5000,
+              headers: {
+                'User-Agent': 'Mozilla/5.0 (compatible; LinkBot/1.0)',
+                Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+              },
+              followRedirects: 'follow',
+              resolveDNSHost,
+            }),
+            previewTimeout,
+          ]);
           if ('title' in result) {
             preview = {
               title: result.title || 'Link',
@@ -144,7 +132,7 @@ export default function AddLink() {
             };
             favicon = result.favicons?.[0] || null;
           }
-        } catch { /* fallback */ }
+        } catch { /* fallback to basic preview */ }
       }
 
       if (!isMountedRef.current) return;
@@ -161,6 +149,7 @@ export default function AddLink() {
         status,
         domain,
         platform: platformInfo?.name,
+        platformIcon: platformInfo?.icon,
         image: preview.image || undefined,
         favicon: favicon || `https://icons.duckduckgo.com/ip3/${domain}.ico`,
         createdAt: new Date().toISOString(),
@@ -183,23 +172,23 @@ export default function AddLink() {
 
   const handleSave = async (link: Link, isAuto = false) => {
     try {
-      const fileUri = FileSystem.documentDirectory + 'links.json';
-      let existing: Link[] = [];
-      const info = await FileSystem.getInfoAsync(fileUri);
-      if (info.exists) existing = JSON.parse(await FileSystem.readAsStringAsync(fileUri));
-
-      if (existing.some(l => l.url === link.url)) {
+      const existing = await findByUrl(link.url);
+      if (existing) {
         showSnack('This link already exists in your collection');
         setAutoSaveStatus('error');
         return;
       }
 
-      existing.unshift(link);
-      await FileSystem.writeAsStringAsync(fileUri, JSON.stringify(existing));
+      await saveLink(link);
 
       if (isAuto) {
         setAutoSaveStatus('saved');
-        setTimeout(() => { if (isMountedRef.current) { clearAll(); router.push('/(tabs)'); } }, 3000);
+        setTimeout(() => {
+          if (isMountedRef.current) {
+            clearAll();
+            router.push('/(tabs)');
+          }
+        }, 3000);
       } else {
         showSnack('Link saved!');
         clearAll();
@@ -216,6 +205,13 @@ export default function AddLink() {
     if (timeoutRef.current) { clearTimeout(timeoutRef.current); timeoutRef.current = null; }
     Keyboard.dismiss();
     if (url.trim()) analyzeUrl(url.trim());
+  };
+
+  const handlePaste = async () => {
+    const text = await Clipboard.getStringAsync();
+    if (text) {
+      handleUrlChange(text.trim());
+    }
   };
 
   const handleUrlChange = (text: string) => {
@@ -257,81 +253,82 @@ export default function AddLink() {
     hour: 'numeric', minute: '2-digit',
   });
 
-  const previewDomain = url ? (url.match(/\/\/([^/]+)/) || [, ''])[1]?.replace('www.', '') : '';
-
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity
           onPress={() => { clearAll(); router.push('/(tabs)'); }}
-          style={styles.headerBtn}
+          style={styles.cancelBtn}
         >
-          <Ionicons name="close" size={14} color={N.inkMuted} />
-          <Text style={styles.headerBtnText}>Cancel</Text>
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>New link</Text>
-        <TouchableOpacity
-          disabled={!canSave}
-          onPress={() => canSave && handleSave(linkData as Link)}
-          style={[styles.saveBtn, canSave ? styles.saveBtnActive : styles.saveBtnDisabled]}
-        >
-          <Text style={[styles.saveBtnText, canSave ? styles.saveBtnTextActive : styles.saveBtnTextDisabled]}>
-            Save
-          </Text>
+          <Ionicons name="close" size={13} color={N.inkMuted} />
+          <Text style={styles.cancelText}>Cancel</Text>
         </TouchableOpacity>
       </View>
 
       <ScrollView style={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View style={styles.body}>
-          {/* Icon */}
-          <View style={styles.iconBlock}>
-            <Text style={styles.iconEmoji}>🔖</Text>
-          </View>
+          {/* Emoji */}
+          <Text style={styles.emoji}>🗒️</Text>
 
-          {/* URL input styled as a Notion title */}
-          <View style={styles.urlSection}>
-            <PropertyRow icon="link-outline" label="URL">
-              <View style={styles.urlRow}>
-                <TextInput
-                  value={url}
-                  onChangeText={handleUrlChange}
-                  onSubmitEditing={handleSubmit}
-                  placeholder="Paste or type a URL"
-                  placeholderTextColor={N.inkFaint}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  keyboardType="url"
-                  style={[styles.urlInput, url ? styles.urlInputFilled : {}]}
-                  editable={!isAnalyzing}
-                />
-                {isAnalyzing ? (
-                  <ActivityIndicator size="small" color={N.accent} />
-                ) : isPendingAutoAnalysis ? (
-                  <Ionicons name="time-outline" size={16} color={N.inkMuted} />
-                ) : url ? (
-                  <TouchableOpacity onPress={handleSubmit}>
-                    <Ionicons name="arrow-forward-circle" size={18} color={N.accent} />
-                  </TouchableOpacity>
-                ) : null}
-              </View>
-            </PropertyRow>
+          {/* Heading */}
+          <Text style={styles.heading}>Save a link</Text>
+          <Text style={styles.subtitle}>Paste a URL below.</Text>
 
-            {urlError ? (
-              <Text style={styles.errorText}>{urlError}</Text>
+          {/* URL Input */}
+          <View style={[styles.inputWrapper, urlError ? styles.inputWrapperError : null]}>
+            {isAnalyzing ? (
+              <ActivityIndicator size="small" color={N.accent} style={styles.inputIcon} />
+            ) : (
+              <Ionicons name="link-outline" size={16} color={N.inkFaint} style={styles.inputIcon} />
+            )}
+            <TextInput
+              value={url}
+              onChangeText={handleUrlChange}
+              onSubmitEditing={handleSubmit}
+              placeholder="https://"
+              placeholderTextColor={N.inkFaint}
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="url"
+              style={styles.urlInput}
+              editable={!isAnalyzing}
+            />
+            {url ? (
+              <TouchableOpacity onPress={() => handleUrlChange('')}>
+                <Ionicons name="close-circle" size={16} color={N.inkFaint} />
+              </TouchableOpacity>
             ) : null}
           </View>
 
-          {/* Preview properties after analysis */}
+          {urlError ? (
+            <Text style={styles.errorText}>{urlError}</Text>
+          ) : null}
+
+          {/* Action Buttons */}
+          <View style={styles.buttonRow}>
+            <TouchableOpacity style={styles.pasteBtn} onPress={handlePaste} disabled={isAnalyzing}>
+              <Ionicons name="clipboard-outline" size={15} color={N.inkMuted} />
+              <Text style={styles.pasteBtnText}>Paste</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.saveBtn, canSave ? styles.saveBtnActive : styles.saveBtnDisabled]}
+              disabled={!canSave}
+              onPress={() => canSave && handleSave(linkData as Link)}
+            >
+              {autoSaveStatus === 'saving' ? (
+                <ActivityIndicator size="small" color={N.inkFaint} />
+              ) : (
+                <Text style={[styles.saveBtnText, canSave ? styles.saveBtnTextActive : styles.saveBtnTextDisabled]}>
+                  Save
+                </Text>
+              )}
+            </TouchableOpacity>
+          </View>
+
+          {/* Fetched preview */}
           {linkData && (
             <View style={styles.previewSection}>
-              {/* Auto-save status */}
-              {autoSaveStatus === 'saving' && (
-                <View style={styles.statusRow}>
-                  <ActivityIndicator size="small" color={N.accent} />
-                  <Text style={styles.statusText}>Saving…</Text>
-                </View>
-              )}
               {autoSaveStatus === 'saved' && (
                 <View style={styles.statusRow}>
                   <Ionicons name="checkmark-circle" size={14} color={N.accent} />
@@ -345,22 +342,13 @@ export default function AddLink() {
                 </View>
               )}
 
-              {/* Fetched properties */}
-              <View style={styles.fetchedProps}>
-                <PropertyRow icon="document-text-outline" label="Title">
-                  <Text style={styles.propValueText}>{linkData.title}</Text>
-                </PropertyRow>
-                <PropertyRow icon="globe-outline" label="Domain">
-                  <Text style={styles.propValueText}>{linkData.domain || previewDomain || '—'}</Text>
-                </PropertyRow>
-                <PropertyRow icon="time-outline" label="Saved">
-                  <Text style={styles.propValueText}>{today}</Text>
-                </PropertyRow>
-                {linkData.status === 'dead' && (
-                  <PropertyRow icon="warning-outline" label="Status">
-                    <Text style={[styles.propValueText, { color: N.danger }]}>Dead link</Text>
-                  </PropertyRow>
-                )}
+              <View style={styles.previewCard}>
+                <Text style={styles.previewTitle} numberOfLines={2}>{linkData.title}</Text>
+                {linkData.description ? (
+                  <Text style={styles.previewDesc} numberOfLines={2}>{linkData.description}</Text>
+                ) : null}
+                <Text style={styles.previewDomain}>{linkData.domain}</Text>
+                <Text style={styles.previewSaved}>Saved {today}</Text>
               </View>
             </View>
           )}
@@ -390,84 +378,94 @@ const styles = StyleSheet.create({
 
   // Header
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: N.rule,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
   },
-  headerBtn: {
+  cancelBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    borderRadius: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    alignSelf: 'flex-start',
   },
-  headerBtnText: { fontSize: 13, color: N.inkMuted, fontWeight: '500' },
-  headerTitle: { fontSize: 13, color: N.ink, fontWeight: '600' },
-  saveBtn: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: 4 },
-  saveBtnActive: { backgroundColor: N.accent },
-  saveBtnDisabled: { backgroundColor: N.panel },
-  saveBtnText: { fontSize: 13, fontWeight: '600' },
-  saveBtnTextActive: { color: '#fff' },
-  saveBtnTextDisabled: { color: N.inkFaint },
+  cancelText: { fontSize: 14, color: N.inkMuted },
 
   // Body
   scroll: { flex: 1 },
-  body: { padding: 28 },
+  body: { paddingHorizontal: 24, paddingTop: 32, paddingBottom: 40 },
 
-  // Icon
-  iconBlock: {
-    width: 56,
-    height: 56,
-    backgroundColor: N.panel,
-    borderRadius: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
-  },
-  iconEmoji: { fontSize: 32 },
+  // Heading block
+  emoji: { fontSize: 40, marginBottom: 16 },
+  heading: { fontSize: 28, fontWeight: '700', color: N.ink, marginBottom: 6 },
+  subtitle: { fontSize: 15, color: N.inkMuted, marginBottom: 28 },
 
-  // URL section
-  urlSection: { marginBottom: 8 },
-  urlRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 },
-  urlInput: {
-    flex: 1,
-    fontSize: 13,
-    color: N.inkFaint,
-    padding: 0,
-    paddingVertical: 4,
-  },
-  urlInputFilled: { color: N.accent, textDecorationLine: 'underline' },
-  errorText: { fontSize: 12, color: N.danger, marginTop: 4, marginLeft: 90 },
-
-  // Property rows (shared with detail)
-  propRow: { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 4, minHeight: 28 },
-  propLabelCol: {
+  // Input
+  inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    width: 90,
-    flexShrink: 0,
-    gap: 6,
-    paddingTop: 5,
-    paddingRight: 4,
+    borderWidth: 1,
+    borderColor: N.ruleStrong,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    backgroundColor: N.bg,
+    gap: 8,
+    marginBottom: 6,
   },
-  propLabel: { fontSize: 12, color: N.inkMuted },
-  propValue: { flex: 1, minWidth: 0, paddingTop: 4 },
-  propValueText: { fontSize: 13, color: N.ink },
+  inputWrapperError: { borderColor: N.danger },
+  inputIcon: { flexShrink: 0 },
+  urlInput: {
+    flex: 1,
+    fontSize: 15,
+    color: N.ink,
+    padding: 0,
+  },
+  errorText: { fontSize: 13, color: N.danger, marginBottom: 12 },
 
-  // Preview section
-  previewSection: { marginTop: 8 },
-  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 12 },
-  statusText: { fontSize: 12, color: N.inkMuted },
-  fetchedProps: { borderTopWidth: 1, borderTopColor: N.rule, paddingTop: 8 },
+  // Buttons
+  buttonRow: { flexDirection: 'row', gap: 10, marginTop: 16 },
+  pasteBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: N.panel,
+    borderRadius: 8,
+    paddingVertical: 13,
+  },
+  pasteBtnText: { fontSize: 15, color: N.inkMuted, fontWeight: '500' },
+  saveBtn: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 8,
+    paddingVertical: 13,
+  },
+  saveBtnActive: { backgroundColor: N.ink },
+  saveBtnDisabled: { backgroundColor: N.panel },
+  saveBtnText: { fontSize: 15, fontWeight: '600' },
+  saveBtnTextActive: { color: '#fff' },
+  saveBtnTextDisabled: { color: N.inkFaint },
+
+  // Preview card
+  previewSection: { marginTop: 28 },
+  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 10 },
+  statusText: { fontSize: 13, color: N.inkMuted },
+  previewCard: {
+    borderWidth: 1,
+    borderColor: N.rule,
+    borderRadius: 8,
+    padding: 14,
+    gap: 4,
+  },
+  previewTitle: { fontSize: 15, fontWeight: '600', color: N.ink },
+  previewDesc: { fontSize: 13, color: N.inkMuted, lineHeight: 18 },
+  previewDomain: { fontSize: 12, color: N.inkFaint, marginTop: 4 },
+  previewSaved: { fontSize: 12, color: N.inkFaint },
 
   // Loading
-  loadingBlock: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 20 },
-  loadingText: { fontSize: 13, color: N.inkMuted },
+  loadingBlock: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 20, marginTop: 12 },
+  loadingText: { fontSize: 14, color: N.inkMuted },
 
   // Snackbar
   snack: {
@@ -476,9 +474,9 @@ const styles = StyleSheet.create({
     left: 16,
     right: 16,
     backgroundColor: N.ink,
-    borderRadius: 6,
+    borderRadius: 8,
     padding: 12,
     alignItems: 'center',
   },
-  snackText: { color: '#fff', fontSize: 13, fontWeight: '500' },
+  snackText: { color: '#fff', fontSize: 14, fontWeight: '500' },
 });
