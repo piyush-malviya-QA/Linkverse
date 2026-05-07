@@ -1,4 +1,4 @@
-import { BackHandler } from 'react-native';
+import { BackHandler, Platform } from 'react-native';
 import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
 import { autoSave } from './autoSave';
@@ -11,10 +11,11 @@ try {
 }
 
 const processSharedUrl = (url: string): void => {
-  // Fire-and-forget: pipeline runs in background JS thread
-  // BackHandler.exitApp() returns user to previous app while pipeline continues
-  autoSave(url).catch(() => {});
-  BackHandler.exitApp();
+  autoSave(url)
+    .catch(() => {})
+    .finally(() => {
+      if (Platform.OS === 'android') BackHandler.exitApp();
+    });
 };
 
 export const setupShareIntents = () => {
