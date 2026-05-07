@@ -51,8 +51,8 @@ Plans:
 **Plans**: 2 plans
 
 Plans:
-- [ ] 03-01: Build provider registry (15 platforms) + `fetchOEmbed` service with session cache
-- [ ] 03-02: Wire oEmbed into preview pipeline (try oEmbed first, fall through if no match)
+- [x] 03-01: Build provider registry (15 platforms) + `fetchOEmbed` service with session cache
+- [x] 03-02: Wire oEmbed into preview pipeline (try oEmbed first, fall through if no match)
 
 ---
 
@@ -84,6 +84,6 @@ Plans:
 |-------|----------------|--------|-----------|
 | 1. Redirect Resolution | 2/2 | Complete | 2026-05-07 |
 | 2. Broken Link Safeguard | 2/2 | Complete | 2026-05-07 |
-| 3. oEmbed Layer | 0/2 | Not started | - |
+| 3. oEmbed Layer | 2/2 | Complete | 2026-05-07 |
 | 4. link-preview-js + Favicon | 0/1 | Not started | - |
 | 5. Platform Identification | 0/1 | Not started | - |
