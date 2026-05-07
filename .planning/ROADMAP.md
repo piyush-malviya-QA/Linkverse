@@ -63,7 +63,7 @@ Plans:
 **Plans**: 1 plan
 
 Plans:
-- [ ] 04-01: Install `link-preview-js`, replace scraper in `addlink.tsx`, wire DuckDuckGo favicon, add final fallback
+- [x] 04-01: Install `link-preview-js`, replace scraper in `addlink.tsx`, wire DuckDuckGo favicon, add final fallback
 
 ---
 
@@ -85,5 +85,5 @@ Plans:
 | 1. Redirect Resolution | 2/2 | Complete | 2026-05-07 |
 | 2. Broken Link Safeguard | 2/2 | Complete | 2026-05-07 |
 | 3. oEmbed Layer | 2/2 | Complete | 2026-05-07 |
-| 4. link-preview-js + Favicon | 0/1 | Not started | - |
+| 4. link-preview-js + Favicon | 1/1 | Complete | 2026-05-07 |
 | 5. Platform Identification | 0/1 | Not started | - |
