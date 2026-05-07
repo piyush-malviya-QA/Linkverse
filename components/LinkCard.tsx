@@ -92,6 +92,17 @@ export const LinkCard: React.FC<LinkCardProps> = ({ link, onDelete, onSelect }) 
               >
                 {link.domain}
               </Chip>
+              {(link.status ?? 'unknown') === 'dead' && (
+                <Chip
+                  icon="link-off"
+                  mode="flat"
+                  style={[styles.deadChip, { backgroundColor: theme.colors.errorContainer }]}
+                  textStyle={[styles.deadChipText, { color: theme.colors.onErrorContainer }]}
+                  compact
+                >
+                  Dead link
+                </Chip>
+              )}
             </View>
           </View>
 
@@ -147,6 +158,8 @@ const styles = StyleSheet.create({
   title: { lineHeight: 22, marginBottom: 2 },
   domainChip: { alignSelf: 'flex-start', height: 32 },
   domainText: { fontSize: 12, fontWeight: '500', lineHeight: 16 },
+  deadChip: { alignSelf: 'flex-start', height: 28 },
+  deadChipText: { fontSize: 11, fontWeight: '600', lineHeight: 14 },
   bottomContainer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12 },
   dateChip: { height: 32, elevation: 1 },
   dateText: { fontSize: 12, fontWeight: '600', lineHeight: 16 },

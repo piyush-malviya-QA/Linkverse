@@ -8,7 +8,40 @@ import { Button, FAB, SegmentedButtons, useTheme } from 'react-native-paper';
 import { images } from '../../constants/images';
 import { LinkCard } from '../../components/LinkCard';
 import { Link as LinkType } from '../../interfaces/interfaces';
+import { checkLinkStatus } from '../../utils/linkChecker';
 import { lightTheme, darkTheme } from '../../constants/theme';
+
+const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+
+async function repingStaleLinks(links: LinkType[], fileUri: string) {
+  const now = Date.now();
+  const stale = links.filter(link => {
+    const savedAt = link.createdAt ? new Date(link.createdAt).getTime() : 0;
+    return (link.status ?? 'unknown') !== 'ok' || now - savedAt > SEVEN_DAYS_MS;
+  });
+  if (stale.length === 0) return;
+
+  const updates = await Promise.all(
+    stale.map(async (link) => {
+      const { status } = await checkLinkStatus(link.url);
+      return { id: link.id, status };
+    })
+  );
+
+  const changed = updates.filter(u => {
+    const original = links.find(l => l.id === u.id);
+    return original && (original.status ?? 'unknown') !== u.status;
+  });
+
+  if (changed.length === 0) return;
+
+  const updated = links.map(link => {
+    const change = changed.find(c => c.id === link.id);
+    return change ? { ...link, status: change.status } : link;
+  });
+
+  await FileSystem.writeAsStringAsync(fileUri, JSON.stringify(updated));
+}
 
 const EmptyState = () => {
   const theme = useTheme();
@@ -75,6 +108,11 @@ export default function Index() {
   useEffect(() => {
     if (isFocused) {
       fetchLinks();
+      const fileUri = FileSystem.documentDirectory + 'links.json';
+      FileSystem.readAsStringAsync(fileUri)
+        .then(content => JSON.parse(content) as LinkType[])
+        .then(loaded => repingStaleLinks(loaded, fileUri))
+        .catch(() => { /* silent — re-ping is best-effort */ });
       refreshIntervalRef.current = setInterval(checkForUpdates, 2000);
       return () => {
         if (refreshIntervalRef.current) {
