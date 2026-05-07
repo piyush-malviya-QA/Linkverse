@@ -17,6 +17,7 @@ import {
 } from 'react-native-paper';
 import { Link } from '../../interfaces/interfaces';
 import { generateLinkId } from '../../utils/idGenerator';
+import { getLinkPreview } from 'link-preview-js';
 import { resolveUrl } from '../../utils/urlResolver';
 import { checkLinkStatus } from '../../utils/linkChecker';
 import { fetchOEmbed } from '../../utils/oEmbed';
@@ -39,39 +40,6 @@ const validateUrl = (input: string): { isValid: boolean; url?: string; error?: s
     return { isValid: true, url: formatted };
 };
 
-const fetchHtmlPreview = async (url: string) => {
-    const response = await fetch(url, {
-        method: 'GET',
-        headers: {
-            'User-Agent': 'Mozilla/5.0 (compatible; LinkBot/1.0)',
-            'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-        },
-    });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const html = await response.text();
-
-    const extract = (html: string, ...patterns: RegExp[]) => {
-        for (const p of patterns) { const m = html.match(p); if (m?.[1]?.trim()) return m[1].trim(); }
-        return null;
-    };
-
-    const title = extract(html,
-        /<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i,
-        /<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:title["']/i,
-        /<title[^>]*>([^<]+)<\/title>/i,
-    );
-    const description = extract(html,
-        /<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']+)["']/i,
-        /<meta[^>]+content=["']([^"']+)["'][^>]+name=["']description["']/i,
-        /<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i,
-    );
-    const image = extract(html,
-        /<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i,
-        /<meta[^>]+name=["']twitter:image["'][^>]+content=["']([^"']+)["']/i,
-    );
-
-    return { title: title || 'Link', description: description || '', image };
-};
 
 export default function AddLink() {
     const colorScheme = useColorScheme();
@@ -139,6 +107,7 @@ export default function AddLink() {
             }
 
             let preview = { title: 'Link', description: '', image: null as string | null };
+            let favicon: string | null = null;
 
             const oEmbed = await fetchOEmbed(effectiveUrl);
             if (oEmbed) {
@@ -149,8 +118,22 @@ export default function AddLink() {
                 };
             } else {
                 try {
-                    const result = await fetchHtmlPreview(effectiveUrl);
-                    preview = { title: result.title, description: result.description, image: result.image };
+                    const result = await getLinkPreview(effectiveUrl, {
+                        timeout: 5000,
+                        headers: {
+                            'User-Agent': 'Mozilla/5.0 (compatible; LinkBot/1.0)',
+                            'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+                        },
+                        followRedirects: 'follow',
+                    });
+                    if ('title' in result) {
+                        preview = {
+                            title: result.title || 'Link',
+                            description: result.description || '',
+                            image: result.images?.[0] || null,
+                        };
+                        favicon = result.favicons?.[0] || null;
+                    }
                 } catch {
                     // fallback: use domain as title
                 }
@@ -169,6 +152,7 @@ export default function AddLink() {
                 status,
                 domain,
                 image: preview.image || undefined,
+                favicon: favicon || `https://icons.duckduckgo.com/ip3/${domain}.ico`,
                 createdAt: new Date().toISOString(),
             };
 
