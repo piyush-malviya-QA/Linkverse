@@ -84,18 +84,6 @@ export default function Index() {
     }
   };
 
-  const handleArchive = async (id: string) => {
-    try {
-      const link = links.find(l => l.id === id);
-      if (!link) return;
-      const nextState: LinkType['state'] = link.state === 'archived' ? 'unread' : 'archived';
-      await updateLink(id, { state: nextState });
-      setLinks(prev => prev.map(l => l.id === id ? { ...l, state: nextState } : l));
-    } catch {
-      Alert.alert('Error', 'Failed to update link');
-    }
-  };
-
   const handleTogglePin = async (id: string) => {
     try {
       const link = links.find(l => l.id === id);
@@ -171,7 +159,6 @@ export default function Index() {
       <LinkCard
         link={item.link}
         onOpen={id => router.push(`/links/${id}`)}
-        onArchive={handleArchive}
         onTogglePin={handleTogglePin}
       />
     );

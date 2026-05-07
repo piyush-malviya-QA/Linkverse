@@ -1,6 +1,5 @@
-import React, { useRef } from 'react';
+import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Image } from 'react-native';
-import { Swipeable } from 'react-native-gesture-handler';
 import { Ionicons } from '@expo/vector-icons';
 import { Link } from '../interfaces/interfaces';
 import { N } from '../constants/theme';
@@ -8,7 +7,6 @@ import { N } from '../constants/theme';
 interface LinkRowProps {
   link: Link;
   onOpen: (id: string) => void;
-  onArchive: (id: string) => void;
   onTogglePin?: (id: string) => void;
 }
 
@@ -47,35 +45,14 @@ export function getSavedAtLabel(createdAt: string): string {
   return saved.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
-export const LinkCard: React.FC<LinkRowProps> = ({ link, onOpen, onArchive }) => {
-  const swipeableRef = useRef<Swipeable>(null);
-  const isArchived = link.state === 'archived';
+export const LinkCard: React.FC<LinkRowProps> = ({ link, onOpen }) => {
   const savedAt = getSavedAtLabel(link.createdAt);
   const firstTag = link.tags?.[0];
 
   const isFaviconUrl = link.favicon?.startsWith('http');
 
-  const renderRightActions = () => (
-    <TouchableOpacity
-      onPress={() => {
-        swipeableRef.current?.close();
-        onArchive(link.id);
-      }}
-      style={styles.archiveAction}
-    >
-      <Ionicons name={isArchived ? 'arrow-undo-outline' : 'archive-outline'} size={18} color="#fff" />
-      <Text style={styles.archiveLabel}>{isArchived ? 'Restore' : 'Archive'}</Text>
-    </TouchableOpacity>
-  );
-
   return (
-    <Swipeable
-      ref={swipeableRef}
-      renderRightActions={renderRightActions}
-      rightThreshold={60}
-      overshootRight={false}
-    >
-      <TouchableOpacity onPress={() => onOpen(link.id)} activeOpacity={0.75} style={styles.row}>
+    <TouchableOpacity onPress={() => onOpen(link.id)} activeOpacity={0.75} style={styles.row}>
         {/* Favicon tile */}
         <View style={styles.faviconTile}>
           {isFaviconUrl ? (
@@ -109,23 +86,10 @@ export const LinkCard: React.FC<LinkRowProps> = ({ link, onOpen, onArchive }) =>
           </View>
         )}
       </TouchableOpacity>
-    </Swipeable>
   );
 };
 
 const styles = StyleSheet.create({
-  archiveAction: {
-    backgroundColor: N.archive,
-    justifyContent: 'center',
-    alignItems: 'center',
-    width: 80,
-    gap: 4,
-  },
-  archiveLabel: {
-    color: '#fff',
-    fontSize: 13,
-    fontWeight: '500',
-  },
   row: {
     backgroundColor: N.bg,
     flexDirection: 'row',
