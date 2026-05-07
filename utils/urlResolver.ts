@@ -3,6 +3,8 @@ const SHORTENER_DOMAINS = new Set([
     'short.io', 'buff.ly', 'goo.gl', 'cutt.ly',
 ]);
 
+const FETCH_TIMEOUT_MS = 8000;
+
 function isShortenerDomain(url: string): boolean {
     try {
         const hostname = new URL(url).hostname.toLowerCase().replace(/^www\./, '');
@@ -21,7 +23,7 @@ export async function resolveUrl(url: string): Promise<{
 
     const doFetch = async (method: 'HEAD' | 'GET'): Promise<Response> => {
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 5000);
+        const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
         try {
             return await fetch(url, { method, redirect: 'follow', signal: controller.signal });
         } finally {
