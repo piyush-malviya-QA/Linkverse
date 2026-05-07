@@ -74,7 +74,7 @@ Plans:
 **Plans**: 1 plan
 
 Plans:
-- [ ] 05-01: Build `getPlatform` utility (25-entry map + unknown fallback), update `Link` interface, update `LinkCard` UI
+- [x] 05-01: Build `getPlatform` utility (25-entry map + unknown fallback), update `Link` interface, update `LinkCard` UI
 
 ---
 
@@ -86,4 +86,4 @@ Plans:
 | 2. Broken Link Safeguard | 2/2 | Complete | 2026-05-07 |
 | 3. oEmbed Layer | 2/2 | Complete | 2026-05-07 |
 | 4. link-preview-js + Favicon | 1/1 | Complete | 2026-05-07 |
-| 5. Platform Identification | 0/1 | Not started | - |
+| 5. Platform Identification | 1/1 | Complete | 2026-05-07 |
