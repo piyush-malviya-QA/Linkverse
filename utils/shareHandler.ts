@@ -27,16 +27,14 @@ export const setupShareIntents = () => {
     shareMenuInstance.getInitialShare((share: any) => {
       if (!share?.data) return;
       const text = typeof share.data === 'string' ? share.data : '';
-      const urlMatch = text.match(/(https?:\/\/[^\s]+)/);
-      const url = urlMatch?.[0] ?? (text.startsWith('http') ? text : null);
+      const url = text.match(/(https?:\/\/[^\s]+)/)?.[0];
       if (url) processSharedUrl(url);
     });
 
     shareMenuInstance.addNewShareListener((share: any) => {
       if (!share?.data) return;
       const text = typeof share.data === 'string' ? share.data : '';
-      const urlMatch = text.match(/(https?:\/\/[^\s]+)/);
-      const url = urlMatch?.[0] ?? (text.startsWith('http') ? text : null);
+      const url = text.match(/(https?:\/\/[^\s]+)/)?.[0];
       if (url) processSharedUrl(url);
     });
   } catch {
