@@ -1,6 +1,6 @@
 import { useIsFocused } from '@react-navigation/native';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getLinks, updateLink } from '../../utils/db';
 import {
   Alert,
@@ -73,6 +73,7 @@ function EmptyState({ tab }: { tab: TabId }) {
 export default function Index() {
   const [activeTab, setActiveTab] = useState<TabId>('all');
   const [links, setLinks] = useState<LinkType[]>([]);
+  const swipeStartX = useRef<number | null>(null);
   const isFocused = useIsFocused();
 
   const fetchLinks = async () => {
@@ -192,6 +193,18 @@ export default function Index() {
         showsHorizontalScrollIndicator={false}
         style={styles.tabsScroll}
         contentContainerStyle={styles.tabsContainer}
+        onTouchStart={e => { swipeStartX.current = e.nativeEvent.pageX; }}
+        onTouchEnd={e => {
+          if (swipeStartX.current === null) return;
+          const dx = e.nativeEvent.pageX - swipeStartX.current;
+          swipeStartX.current = null;
+          if (Math.abs(dx) < 50) return;
+          const currentIdx = TABS.findIndex(t => t.id === activeTab);
+          const nextIdx = dx < 0
+            ? Math.min(currentIdx + 1, TABS.length - 1)
+            : Math.max(currentIdx - 1, 0);
+          setActiveTab(TABS[nextIdx].id);
+        }}
       >
         {TABS.map(tab => (
           <TouchableOpacity

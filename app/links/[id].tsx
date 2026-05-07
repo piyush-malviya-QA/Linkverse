@@ -3,7 +3,7 @@ import * as Linking from 'expo-linking';
 import { getLinkById, updateLink, deleteLink } from '../../utils/db';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, Image, ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -133,8 +133,11 @@ export default function LinkDetails() {
   }
 
   const isFaviconUrl = link.favicon?.startsWith('http');
+  const hasImage = !!link.image;
   const savedAt = getSavedAtLabel(link.createdAt);
   const isArchived = link.state === 'archived';
+  const platformLabel = link.platform || link.domain;
+  const faviconServiceUri = `https://www.google.com/s2/favicons?domain=${link.domain}&sz=32`;
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
@@ -144,30 +147,24 @@ export default function LinkDetails() {
           <Ionicons name="chevron-back" size={15} color={N.inkMuted} />
           <Text style={styles.headerBackText}>Linkverse</Text>
         </TouchableOpacity>
-        <View style={styles.headerActions}>
-          <TouchableOpacity onPress={handleTogglePin} style={styles.headerBtn}>
-            <Ionicons
-              name={link.pinned ? 'star' : 'star-outline'}
-              size={18}
-              color={link.pinned ? N.pinYellowText : N.inkMuted}
-            />
-          </TouchableOpacity>
-          <TouchableOpacity onPress={handleShare} style={styles.headerBtn}>
-            <Ionicons name="share-outline" size={18} color={N.inkMuted} />
-          </TouchableOpacity>
-        </View>
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* Cover gradient */}
-        <LinearGradient colors={[N.tagBlue, N.tagPurple]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.cover} />
+        {/* Cover */}
+        {hasImage ? (
+          <Image source={{ uri: link.image! }} style={styles.cover} resizeMode="cover" />
+        ) : (
+          <LinearGradient colors={[N.tagBlue, N.tagPurple]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.cover} />
+        )}
 
-        {/* Large emoji favicon */}
-        <View style={styles.emojiWrap}>
-          <Text style={styles.emojiLarge}>
-            {!isFaviconUrl ? (link.favicon || '🔗') : '🔗'}
-          </Text>
-        </View>
+        {/* Large emoji favicon — hidden when thumbnail image is present */}
+        {!hasImage && (
+          <View style={styles.emojiWrap}>
+            <Text style={styles.emojiLarge}>
+              {!isFaviconUrl ? (link.favicon || '🔗') : '🔗'}
+            </Text>
+          </View>
+        )}
 
         <View style={styles.body}>
           {/* Title */}
@@ -183,8 +180,11 @@ export default function LinkDetails() {
               </TouchableOpacity>
             </PropertyRow>
 
-            <PropertyRow icon="globe-outline" label="Domain">
-              <Text style={styles.propValueText}>{link.domain}</Text>
+            <PropertyRow icon="globe-outline" label={link.platform ? 'Platform' : 'Domain'}>
+              <View style={styles.platformRow}>
+                <Image source={{ uri: faviconServiceUri }} style={styles.faviconIcon} />
+                <Text style={styles.propValueText}>{platformLabel}</Text>
+              </View>
             </PropertyRow>
 
             <PropertyRow icon="time-outline" label="Saved">
@@ -232,33 +232,31 @@ export default function LinkDetails() {
             </TouchableOpacity>
           </View>
 
-          {/* Action list */}
-          <View style={styles.actionList}>
-            {[
-              { icon: 'copy-outline' as const, label: 'Copy link', onPress: handleCopy },
-              { icon: 'share-outline' as const, label: 'Share', onPress: handleShare },
-              {
-                icon: isArchived ? ('arrow-undo-outline' as const) : ('archive-outline' as const),
-                label: isArchived ? 'Move to inbox' : 'Archive',
-                onPress: handleToggleArchive,
-              },
-              { icon: 'trash-outline' as const, label: 'Delete', onPress: handleDelete, danger: true },
-            ].map((action, i, arr) => (
-              <TouchableOpacity
-                key={action.label}
-                onPress={action.onPress}
-                style={[styles.actionItem, i < arr.length - 1 && styles.actionItemBorder]}
-              >
-                <Ionicons
-                  name={action.icon}
-                  size={14}
-                  color={action.danger ? N.danger : N.inkMuted}
-                />
-                <Text style={[styles.actionLabel, action.danger && styles.actionLabelDanger]}>
-                  {action.label}
-                </Text>
-              </TouchableOpacity>
-            ))}
+          {/* Action icon row */}
+          <View style={styles.actionRow}>
+            <TouchableOpacity onPress={handleTogglePin} style={styles.actionIcon}>
+              <Ionicons
+                name={link.pinned ? 'star' : 'star-outline'}
+                size={22}
+                color={link.pinned ? N.pinYellowText : N.inkMuted}
+              />
+            </TouchableOpacity>
+            <TouchableOpacity onPress={handleCopy} style={styles.actionIcon}>
+              <Ionicons name="copy-outline" size={22} color={N.inkMuted} />
+            </TouchableOpacity>
+            <TouchableOpacity onPress={handleShare} style={styles.actionIcon}>
+              <Ionicons name="share-outline" size={22} color={N.inkMuted} />
+            </TouchableOpacity>
+            <TouchableOpacity onPress={handleToggleArchive} style={styles.actionIcon}>
+              <Ionicons
+                name={isArchived ? 'arrow-undo-outline' : 'archive-outline'}
+                size={22}
+                color={N.inkMuted}
+              />
+            </TouchableOpacity>
+            <TouchableOpacity onPress={handleDelete} style={styles.actionIcon}>
+              <Ionicons name="trash-outline" size={22} color={N.danger} />
+            </TouchableOpacity>
           </View>
         </View>
       </ScrollView>
@@ -337,6 +335,8 @@ const styles = StyleSheet.create({
   propLabel: { fontSize: 14, color: N.inkMuted },
   propValue: { flex: 1, minWidth: 0, paddingTop: 4 },
   propValueText: { fontSize: 16, color: N.ink },
+  platformRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  faviconIcon: { width: 14, height: 14, borderRadius: 2 },
   urlText: { fontSize: 16, color: N.accent, textDecorationLine: 'underline' },
 
   // Tags in property
@@ -389,23 +389,16 @@ const styles = StyleSheet.create({
   },
   calloutBtnText: { color: N.bg, fontSize: 14, fontWeight: '600' },
 
-  // Action list
-  actionList: {
-    borderWidth: 1,
-    borderColor: N.rule,
-    borderRadius: 6,
-    overflow: 'hidden',
+  // Action icon row
+  actionRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 8,
     marginBottom: 40,
   },
-  actionItem: {
-    flexDirection: 'row',
+  actionIcon: {
+    flex: 1,
     alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    backgroundColor: N.bg,
+    paddingVertical: 12,
   },
-  actionItemBorder: { borderBottomWidth: 1, borderBottomColor: N.rule },
-  actionLabel: { fontSize: 16, color: N.ink, fontWeight: '500' },
-  actionLabelDanger: { color: N.danger },
 });

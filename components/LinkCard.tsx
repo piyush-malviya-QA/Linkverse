@@ -49,14 +49,16 @@ export const LinkCard: React.FC<LinkRowProps> = ({ link, onOpen }) => {
   const savedAt = getSavedAtLabel(link.createdAt);
   const firstTag = link.tags?.[0];
 
-  const isFaviconUrl = link.favicon?.startsWith('http');
+  const thumbnailUri = link.image || (link.favicon?.startsWith('http') ? link.favicon : null);
+  const platformLabel = link.platform || link.domain;
+  const faviconServiceUri = `https://www.google.com/s2/favicons?domain=${link.domain}&sz=28`;
 
   return (
     <TouchableOpacity onPress={() => onOpen(link.id)} activeOpacity={0.75} style={styles.row}>
-        {/* Favicon tile */}
+        {/* Thumbnail / favicon tile */}
         <View style={styles.faviconTile}>
-          {isFaviconUrl ? (
-            <Image source={{ uri: link.favicon! }} style={styles.faviconImg} resizeMode="cover" />
+          {thumbnailUri ? (
+            <Image source={{ uri: thumbnailUri }} style={styles.faviconImg} resizeMode="cover" />
           ) : (
             <Text style={styles.faviconEmoji}>{link.favicon || '🔗'}</Text>
           )}
@@ -68,15 +70,18 @@ export const LinkCard: React.FC<LinkRowProps> = ({ link, onOpen }) => {
             {link.pinned && (
               <Ionicons name="star" size={11} color={N.pinYellowText} style={styles.pinIcon} />
             )}
-            <Text style={styles.title} numberOfLines={1}>
+            <Text style={styles.title} numberOfLines={2}>
               {link.title}
             </Text>
           </View>
-          <Text style={styles.meta} numberOfLines={1}>
-            {link.domain}
-            <Text style={styles.dot}> · </Text>
-            {savedAt}
-          </Text>
+          <View style={styles.metaRow}>
+            <Image source={{ uri: faviconServiceUri }} style={styles.faviconIcon} />
+            <Text style={styles.meta} numberOfLines={1}>
+              {platformLabel}
+              <Text style={styles.dot}> · </Text>
+              {savedAt}
+            </Text>
+          </View>
         </View>
 
         {/* Tag chip */}
@@ -98,10 +103,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     borderRadius: 6,
     gap: 12,
+    borderWidth: 1,
+    borderColor: N.rule,
+    marginBottom: 12,
   },
   faviconTile: {
-    width: 44,
-    height: 44,
+    width: 80,
+    height: 80,
     borderRadius: 6,
     backgroundColor: N.panel,
     alignItems: 'center',
@@ -109,9 +117,9 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   faviconImg: {
-    width: 28,
-    height: 28,
-    borderRadius: 4,
+    width: 80,
+    height: 80,
+    borderRadius: 6,
   },
   faviconEmoji: {
     fontSize: 29,
@@ -134,11 +142,23 @@ const styles = StyleSheet.create({
     color: N.ink,
     lineHeight: 20,
     flex: 1,
+    marginBottom: 6,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  faviconIcon: {
+    width: 14,
+    height: 14,
+    borderRadius: 2,
+    flexShrink: 0,
   },
   meta: {
     fontSize: 14,
     color: N.inkMuted,
-    marginTop: 3,
+    flexShrink: 1,
   },
   dot: {
     color: N.inkFaint,
