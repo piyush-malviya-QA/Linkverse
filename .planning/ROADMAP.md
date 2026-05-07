@@ -39,8 +39,8 @@ Plans:
 **Plans**: 2 plans
 
 Plans:
-- [ ] 02-01: Status-check logic + `Link.status` field (`'ok' | 'dead' | 'unknown'`) + block/warn UX
-- [ ] 02-02: Dead-link badge on `LinkCard` + background re-ping on home screen load
+- [x] 02-01: Status-check logic + `Link.status` field (`'ok' | 'dead' | 'unknown'`) + block/warn UX
+- [x] 02-02: Dead-link badge on `LinkCard` + background re-ping on home screen load
 
 ---
 
@@ -83,7 +83,7 @@ Plans:
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Redirect Resolution | 2/2 | Complete | 2026-05-07 |
-| 2. Broken Link Safeguard | 0/2 | Not started | - |
+| 2. Broken Link Safeguard | 2/2 | Complete | 2026-05-07 |
 | 3. oEmbed Layer | 0/2 | Not started | - |
 | 4. link-preview-js + Favicon | 0/1 | Not started | - |
 | 5. Platform Identification | 0/1 | Not started | - |
