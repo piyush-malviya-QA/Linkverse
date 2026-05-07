@@ -1,7 +1,8 @@
 import { Stack, router } from 'expo-router';
-import { useEffect } from 'react';
-import { StyleSheet, Platform } from 'react-native';
+import { useEffect, useState } from 'react';
+import { StyleSheet, Platform, View, Text } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import '../utils/polyfills';
 import { setupDeepLinking } from '../utils/shareHandler';
@@ -31,6 +32,14 @@ async function requestNotificationPermission(): Promise<void> {
 }
 
 export default function RootLayout() {
+  const [isEmulator, setIsEmulator] = useState(false);
+
+  useEffect(() => {
+    if (!Device.isDevice) {
+      setIsEmulator(true);
+    }
+  }, []);
+
   useEffect(() => {
     initDb().catch(() => {});
     requestNotificationPermission().catch(() => {});
@@ -65,13 +74,22 @@ export default function RootLayout() {
   }, []);
 
   return (
-    <GestureHandlerRootView style={styles.root}>
-      <Stack>
-        <Stack.Screen name="index" options={{ headerShown: false }} />
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="links/[id]" options={{ headerShown: false }} />
-      </Stack>
-    </GestureHandlerRootView>
+    <>
+      {isEmulator && (
+        <View style={{ backgroundColor: '#ff4444', padding: 8, alignItems: 'center' }}>
+          <Text style={{ color: '#fff', fontSize: 12, fontWeight: 'bold' }}>
+            Running on emulator — data may not be secure
+          </Text>
+        </View>
+      )}
+      <GestureHandlerRootView style={styles.root}>
+        <Stack>
+          <Stack.Screen name="index" options={{ headerShown: false }} />
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="links/[id]" options={{ headerShown: false }} />
+        </Stack>
+      </GestureHandlerRootView>
+    </>
   );
 }
 
