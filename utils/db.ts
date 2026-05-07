@@ -1,4 +1,5 @@
 import * as SQLite from 'expo-sqlite';
+import type { SQLiteBindValue } from 'expo-sqlite';
 import * as FileSystem from 'expo-file-system';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Link } from '../interfaces/interfaces';
@@ -181,7 +182,7 @@ export async function updateLink(id: string, changes: Partial<Link>): Promise<vo
   };
 
   const setClauses: string[] = [];
-  const values: unknown[] = [];
+  const values: SQLiteBindValue[] = [];
 
   for (const [key, col] of Object.entries(fieldMap)) {
     if (key in changes) {
@@ -192,7 +193,7 @@ export async function updateLink(id: string, changes: Partial<Link>): Promise<vo
       } else if (key === 'tags') {
         values.push(JSON.stringify(val ?? []));
       } else {
-        values.push(val ?? null);
+        values.push((val ?? null) as SQLiteBindValue);
       }
     }
   }
