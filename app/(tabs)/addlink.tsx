@@ -19,6 +19,7 @@ import { Link } from '../../interfaces/interfaces';
 import { generateLinkId } from '../../utils/idGenerator';
 import { resolveUrl } from '../../utils/urlResolver';
 import { checkLinkStatus } from '../../utils/linkChecker';
+import { fetchOEmbed } from '../../utils/oEmbed';
 import { lightTheme, darkTheme } from '../../constants/theme';
 import { LinkCard } from '../../components/LinkCard';
 
@@ -138,11 +139,21 @@ export default function AddLink() {
             }
 
             let preview = { title: 'Link', description: '', image: null as string | null };
-            try {
-                const result = await fetchHtmlPreview(effectiveUrl);
-                preview = { title: result.title, description: result.description, image: result.image };
-            } catch {
-                // fallback: use domain as title
+
+            const oEmbed = await fetchOEmbed(effectiveUrl);
+            if (oEmbed) {
+                preview = {
+                    title: oEmbed.title || 'Link',
+                    description: oEmbed.author ? `by ${oEmbed.author}` : '',
+                    image: oEmbed.thumbnail,
+                };
+            } else {
+                try {
+                    const result = await fetchHtmlPreview(effectiveUrl);
+                    preview = { title: result.title, description: result.description, image: result.image };
+                } catch {
+                    // fallback: use domain as title
+                }
             }
 
             if (!isMountedRef.current) return;
