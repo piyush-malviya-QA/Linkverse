@@ -1,6 +1,6 @@
 import * as Clipboard from 'expo-clipboard';
-import * as FileSystem from 'expo-file-system';
 import * as Linking from 'expo-linking';
+import { getLinkById, updateLink, deleteLink } from '../../utils/db';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
@@ -10,8 +10,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { Link as LinkType } from '../../interfaces/interfaces';
 import { N } from '../../constants/theme';
 import { getSavedAtLabel } from '../../components/LinkCard';
-
-const FILE_URI = FileSystem.documentDirectory + 'links.json';
 
 function PropertyRow({
   icon,
@@ -41,11 +39,8 @@ export default function LinkDetails() {
 
   const fetchLink = useCallback(async () => {
     try {
-      const fileInfo = await FileSystem.getInfoAsync(FILE_URI);
-      if (!fileInfo.exists) { setLink(null); return; }
-      const content = await FileSystem.readAsStringAsync(FILE_URI);
-      const links: LinkType[] = JSON.parse(content);
-      setLink(links.find(l => l.id === id) || null);
+      const found = await getLinkById(id as string);
+      setLink(found);
     } catch {
       Alert.alert('Error', 'Could not load link details');
     } finally {
@@ -55,18 +50,16 @@ export default function LinkDetails() {
 
   useEffect(() => { fetchLink(); }, [fetchLink]);
 
-  const persistUpdate = async (updated: LinkType) => {
-    const content = await FileSystem.readAsStringAsync(FILE_URI);
-    const links: LinkType[] = JSON.parse(content);
-    const next = links.map(l => (l.id === updated.id ? updated : l));
-    await FileSystem.writeAsStringAsync(FILE_URI, JSON.stringify(next));
-    setLink(updated);
+  const persistUpdate = async (changes: Partial<LinkType>) => {
+    if (!link) return;
+    await updateLink(link.id, changes);
+    setLink(prev => prev ? { ...prev, ...changes } : prev);
   };
 
   const handleTogglePin = async () => {
     if (!link) return;
     try {
-      await persistUpdate({ ...link, pinned: !link.pinned });
+      await persistUpdate({ pinned: !link.pinned });
     } catch {
       Alert.alert('Error', 'Failed to update');
     }
@@ -75,8 +68,8 @@ export default function LinkDetails() {
   const handleToggleArchive = async () => {
     if (!link) return;
     try {
-      const next = { ...link, state: link.state === 'archived' ? 'unread' : 'archived' } as LinkType;
-      await persistUpdate(next);
+      const nextState: LinkType['state'] = link.state === 'archived' ? 'unread' : 'archived';
+      await persistUpdate({ state: nextState });
       router.back();
     } catch {
       Alert.alert('Error', 'Failed to update');
@@ -91,12 +84,7 @@ export default function LinkDetails() {
         style: 'destructive',
         onPress: async () => {
           try {
-            const content = await FileSystem.readAsStringAsync(FILE_URI);
-            const links: LinkType[] = JSON.parse(content);
-            await FileSystem.writeAsStringAsync(
-              FILE_URI,
-              JSON.stringify(links.filter(l => l.id !== id))
-            );
+            await deleteLink(id as string);
             router.back();
           } catch {
             Alert.alert('Error', 'Failed to delete link');
@@ -281,7 +269,7 @@ export default function LinkDetails() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: N.bg },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32 },
-  mutedText: { fontSize: 15, color: N.inkMuted },
+  mutedText: { fontSize: 18, color: N.inkMuted },
 
   // Header
   header: {
@@ -295,13 +283,13 @@ const styles = StyleSheet.create({
     backgroundColor: N.bg,
   },
   headerBack: { flexDirection: 'row', alignItems: 'center', gap: 4, padding: 4, borderRadius: 4 },
-  headerBackText: { fontSize: 13, color: N.inkMuted, fontWeight: '500' },
+  headerBackText: { fontSize: 16, color: N.inkMuted, fontWeight: '500' },
   headerActions: { flexDirection: 'row', gap: 0 },
   headerBtn: { padding: 6, borderRadius: 4 },
 
   // Back button (error state)
   backBtn: { marginTop: 16, padding: 10 },
-  backBtnText: { fontSize: 14, color: N.accent },
+  backBtnText: { fontSize: 17, color: N.accent },
 
   // Scroll content
   scrollContent: { paddingBottom: 60 },
@@ -321,12 +309,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  emojiLarge: { fontSize: 52, lineHeight: 64 },
+  emojiLarge: { fontSize: 62, lineHeight: 64 },
 
   // Body
   body: { paddingHorizontal: 24 },
   title: {
-    fontSize: 30,
+    fontSize: 36,
     fontWeight: '700',
     color: N.ink,
     letterSpacing: -0.5,
@@ -346,21 +334,21 @@ const styles = StyleSheet.create({
     paddingTop: 5,
     paddingRight: 4,
   },
-  propLabel: { fontSize: 12, color: N.inkMuted },
+  propLabel: { fontSize: 14, color: N.inkMuted },
   propValue: { flex: 1, minWidth: 0, paddingTop: 4 },
-  propValueText: { fontSize: 13, color: N.ink },
-  urlText: { fontSize: 13, color: N.accent, textDecorationLine: 'underline' },
+  propValueText: { fontSize: 16, color: N.ink },
+  urlText: { fontSize: 16, color: N.accent, textDecorationLine: 'underline' },
 
   // Tags in property
   tagsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
   tagChip: { backgroundColor: N.tagBlue, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 3 },
-  tagText: { fontSize: 11, color: N.tagBlueText, fontWeight: '500' },
+  tagText: { fontSize: 13, color: N.tagBlueText, fontWeight: '500' },
 
   // Status badge
   statusBadge: { alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 3 },
   statusInbox: { backgroundColor: N.tagGreen },
   statusArchived: { backgroundColor: N.panel },
-  statusText: { fontSize: 12, fontWeight: '500' },
+  statusText: { fontSize: 14, fontWeight: '500' },
   statusInboxText: { color: N.tagGreenText },
   statusArchivedText: { color: N.inkMuted },
 
@@ -369,14 +357,14 @@ const styles = StyleSheet.create({
 
   // Section label / body
   sectionLabel: {
-    fontSize: 11,
+    fontSize: 13,
     color: N.inkFaint,
     fontWeight: '600',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginBottom: 6,
   },
-  bodyText: { fontSize: 15, lineHeight: 24, color: N.ink, marginBottom: 20 },
+  bodyText: { fontSize: 18, lineHeight: 24, color: N.ink, marginBottom: 20 },
 
   // Callout
   callout: {
@@ -388,8 +376,8 @@ const styles = StyleSheet.create({
     gap: 10,
     marginBottom: 16,
   },
-  calloutEmoji: { fontSize: 18 },
-  calloutText: { flex: 1, fontSize: 13, color: N.ink },
+  calloutEmoji: { fontSize: 22 },
+  calloutText: { flex: 1, fontSize: 16, color: N.ink },
   calloutBtn: {
     backgroundColor: N.ink,
     paddingHorizontal: 10,
@@ -399,7 +387,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
   },
-  calloutBtnText: { color: N.bg, fontSize: 12, fontWeight: '600' },
+  calloutBtnText: { color: N.bg, fontSize: 14, fontWeight: '600' },
 
   // Action list
   actionList: {
@@ -418,6 +406,6 @@ const styles = StyleSheet.create({
     backgroundColor: N.bg,
   },
   actionItemBorder: { borderBottomWidth: 1, borderBottomColor: N.rule },
-  actionLabel: { fontSize: 13, color: N.ink, fontWeight: '500' },
+  actionLabel: { fontSize: 16, color: N.ink, fontWeight: '500' },
   actionLabelDanger: { color: N.danger },
 });
