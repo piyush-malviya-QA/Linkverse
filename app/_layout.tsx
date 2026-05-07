@@ -12,6 +12,8 @@ Notifications.setNotificationHandler({
     shouldShowAlert: true,
     shouldPlaySound: false,
     shouldSetBadge: false,
+    shouldShowBanner: true,
+    shouldShowList: true,
   }),
 });
 
@@ -41,7 +43,7 @@ export default function RootLayout() {
       };
 
       if (data.type === 'success') {
-        router.push('/(tabs)/');
+        router.push('/(tabs)');
       } else if (data.type === 'duplicate' && data.linkId) {
         router.push(`/links/${data.linkId}`);
       } else if (data.type === 'failure' && data.sharedUrl) {
