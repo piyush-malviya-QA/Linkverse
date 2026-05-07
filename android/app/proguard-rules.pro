@@ -10,15 +10,12 @@
 # react-native-reanimated
 -keep class com.swmansion.reanimated.** { *; }
 -keep class com.facebook.react.turbomodule.** { *; }
+-keep class com.facebook.react.fabric.** { *; }
 
 # Expo modules
 -keep class expo.modules.** { *; }
 -keep class com.facebook.hermes.** { *; }
 -keep class com.facebook.jni.** { *; }
-
-# SQLite
--keep class org.sqlite.** { *; }
--keep class org.sqlite.database.** { *; }
 
 # Keep JavaScript interface classes
 -keepclassmembers class * {
