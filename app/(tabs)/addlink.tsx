@@ -18,6 +18,7 @@ import {
 import { Link } from '../../interfaces/interfaces';
 import { generateLinkId } from '../../utils/idGenerator';
 import { resolveUrl } from '../../utils/urlResolver';
+import { checkLinkStatus } from '../../utils/linkChecker';
 import { lightTheme, darkTheme } from '../../constants/theme';
 import { LinkCard } from '../../components/LinkCard';
 
@@ -124,6 +125,18 @@ export default function AddLink() {
             const { resolvedUrl, originalUrl } = await resolveUrl(validation.url!);
             const effectiveUrl = resolvedUrl;
 
+            const { status, isAuthGated } = await checkLinkStatus(effectiveUrl);
+
+            if (status === 'dead') {
+                setUrlError('This link appears to be dead (page not found or server error). Please check the URL.');
+                setIsAnalyzing(false);
+                return;
+            }
+
+            if (isAuthGated) {
+                showSnackbar('This page requires login — saving anyway, but preview may be limited.');
+            }
+
             let preview = { title: 'Link', description: '', image: null as string | null };
             try {
                 const result = await fetchHtmlPreview(effectiveUrl);
@@ -142,6 +155,7 @@ export default function AddLink() {
                 description: preview.description,
                 url: effectiveUrl,
                 originalUrl: originalUrl !== effectiveUrl ? originalUrl : undefined,
+                status,
                 domain,
                 image: preview.image || undefined,
                 createdAt: new Date().toISOString(),

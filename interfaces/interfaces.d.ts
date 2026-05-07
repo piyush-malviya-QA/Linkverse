@@ -2,6 +2,7 @@ export interface Link {
   id: string;
   url: string;
   originalUrl?: string;
+  status: 'ok' | 'dead' | 'unknown';
   title: string;
   description: string;
   domain: string;
