@@ -2,9 +2,11 @@
   <uses-permission android:name="android.permission.CAMERA"/>
   <uses-permission android:name="android.permission.INTERNET"/>
   <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
   <uses-permission android:name="android.permission.RECORD_AUDIO"/>
   <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
   <uses-permission android:name="android.permission.VIBRATE"/>
+  <uses-permission android:name="android.permission.WAKE_LOCK"/>
   <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"/>
   <queries>
     <intent>
@@ -29,13 +31,13 @@
         <data android:scheme="linkverse"/>
         <data android:scheme="exp+linkverse"/>
       </intent-filter>
-      <intent-filter android:exported="true">
-        <action android:name="android.intent.action.SEND"/>
-        <category android:name="android.intent.category.DEFAULT"/>
+      <intent-filter data-generated="true">
+        <action android:name="android.intent.action.android.intent.action.SEND"/>
         <data android:mimeType="text/plain"/>
+        <category android:name="android.intent.category.DEFAULT"/>
       </intent-filter>
-      <intent-filter android:autoVerify="true" android:exported="true">
-        <action android:name="android.intent.action.VIEW"/>
+      <intent-filter android:autoVerify="true" data-generated="true">
+        <action android:name="android.intent.action.android.intent.action.VIEW"/>
         <data android:scheme="linkverse"/>
         <data android:scheme="com.save.linkverse"/>
       </intent-filter>
