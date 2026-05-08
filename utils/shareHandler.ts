@@ -1,4 +1,4 @@
-import { BackHandler, Platform } from 'react-native';
+import { NativeModules, Platform } from 'react-native';
 import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
 import { autoSave } from './autoSave';
@@ -28,11 +28,8 @@ const extractUrl = (data: unknown): string | null => {
 };
 
 const processSharedUrl = (url: string): void => {
-  autoSave(url)
-    .catch(() => {})
-    .finally(() => {
-      if (Platform.OS === 'android') BackHandler.exitApp();
-    });
+  if (Platform.OS === 'android') NativeModules.MoveToBack?.moveToBack();
+  autoSave(url).catch(() => {});
 };
 
 export const setupShareIntents = () => {
