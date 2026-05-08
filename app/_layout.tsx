@@ -6,7 +6,7 @@ import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import * as BackgroundFetch from 'expo-background-fetch';
 import '../utils/polyfills';
-import { setupDeepLinking, getPendingSharedUrl } from '../utils/shareHandler';
+import { setupDeepLinking } from '../utils/shareHandler';
 import { initDb } from '../utils/db';
 import { registerBackgroundTask } from '../utils/backgroundLinkChecker';
 
@@ -63,16 +63,13 @@ export default function RootLayout() {
 
     const responseSub = Notifications.addNotificationResponseReceivedListener(response => {
       const data = response.notification.request.content.data as {
-        type: 'success' | 'duplicate' | 'failure' | 'deadLinks';
+        type: 'success' | 'duplicate' | 'failure';
         linkId?: string;
         sharedUrl?: string;
-        count?: number;
       };
 
       if (data.type === 'success') {
         router.push('/(tabs)');
-      } else if (data.type === 'deadLinks') {
-        router.push('/deadlinks');
       } else if (data.type === 'duplicate' && data.linkId) {
         router.push(`/links/${data.linkId}`);
       } else if (data.type === 'failure' && data.sharedUrl) {
@@ -83,17 +80,12 @@ export default function RootLayout() {
       }
     });
 
-    setupDeepLinking();
-
-    // Cold-start share: if a URL was captured before React mounted, navigate to quicksave
-    const pendingUrl = getPendingSharedUrl();
-    if (pendingUrl) {
-      setTimeout(() => {
-        router.push({ pathname: '/quicksave', params: { sharedUrl: pendingUrl } });
-      }, 300);
-    }
+    const timer = setTimeout(() => {
+      setupDeepLinking();
+    }, 100);
 
     return () => {
+      clearTimeout(timer);
       responseSub.remove();
     };
   }, []);
@@ -106,19 +98,18 @@ export default function RootLayout() {
           <Stack.Screen name="index" options={{ headerShown: false }} />
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="links/[id]" options={{ headerShown: false, animation: 'fade' }} />
-          <Stack.Screen name="quicksave" options={{ headerShown: false, animation: 'slide_from_bottom' }} />
         </Stack>
       </GestureHandlerRootView>
     </>
   );
   /*
   slide_from_right	Current 
-fade	Crossfade
-slide_from_bottom	
-slide_from_top	
-fade_from_bottom	
-none
-*/
+  fade	Crossfade
+  slide_from_bottom	
+  slide_from_top	
+  fade_from_bottom	
+  none
+  */
 }
 
 const styles = StyleSheet.create({
