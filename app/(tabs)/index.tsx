@@ -28,15 +28,24 @@ async function repingStaleLinks(links: LinkType[]): Promise<void> {
   });
   if (stale.length === 0) return;
 
-  await Promise.all(
-    stale.map(async link => {
-      const { status } = await checkLinkStatus(link.url);
-      const lastCheckedAt = new Date().toISOString();
-      const changes: Partial<LinkType> = { lastCheckedAt };
-      if ((link.status ?? 'unknown') !== status) changes.status = status;
-      await updateLink(link.id, changes);
-    })
-  );
+  const BATCH_SIZE = 5;
+  const DELAY_MS = 1000;
+
+  for (let i = 0; i < stale.length; i += BATCH_SIZE) {
+    const batch = stale.slice(i, i + BATCH_SIZE);
+    await Promise.all(
+      batch.map(async link => {
+        const { status } = await checkLinkStatus(link.url);
+        const lastCheckedAt = new Date().toISOString();
+        const changes: Partial<LinkType> = { lastCheckedAt };
+        if ((link.status ?? 'unknown') !== status) changes.status = status;
+        await updateLink(link.id, changes);
+      })
+    );
+    if (i + BATCH_SIZE < stale.length) {
+      await new Promise(resolve => setTimeout(resolve, DELAY_MS));
+    }
+  }
 }
 
 type TabId = 'all' | 'today' | 'pinned' | 'archive';

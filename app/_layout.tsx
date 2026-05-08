@@ -4,9 +4,11 @@ import { StyleSheet, Platform, View, Text } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
+import * as BackgroundFetch from 'expo-background-fetch';
 import '../utils/polyfills';
 import { setupDeepLinking } from '../utils/shareHandler';
 import { initDb } from '../utils/db';
+import { registerBackgroundTask } from '../utils/backgroundLinkChecker';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -31,6 +33,20 @@ async function requestNotificationPermission(): Promise<void> {
   }
 }
 
+async function requestBackgroundFetchPermission(): Promise<boolean> {
+  const status = await BackgroundFetch.getStatusAsync();
+  if (status === BackgroundFetch.BackgroundFetchStatus.Available) {
+    try {
+      await registerBackgroundTask();
+      return true;
+    } catch (error) {
+      console.error('Failed to register background task:', error);
+      return false;
+    }
+  }
+  return false;
+}
+
 export default function RootLayout() {
   const [isEmulator, setIsEmulator] = useState(false);
 
@@ -43,6 +59,7 @@ export default function RootLayout() {
   useEffect(() => {
     initDb().catch(() => {});
     requestNotificationPermission().catch(() => {});
+    requestBackgroundFetchPermission().catch(() => {});
 
     const responseSub = Notifications.addNotificationResponseReceivedListener(response => {
       const data = response.notification.request.content.data as {

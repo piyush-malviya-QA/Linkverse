@@ -71,7 +71,13 @@
           "backgroundColor": "#ffffff"
         }
       ],
-      "expo-sqlite"
+      "expo-sqlite",
+      [
+        "expo-background-fetch",
+        {
+          "minimumInterval": 86400
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
