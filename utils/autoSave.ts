@@ -20,7 +20,87 @@ async function notify(
   });
 }
 
-export async function autoSave(sharedUrl: string): Promise<void> {
+export interface LinkMetadata {
+  title: string;
+  description: string;
+  image: string | null;
+  favicon: string;
+  domain: string;
+  platform?: string;
+  platformIcon?: string;
+  oEmbedAuthor?: string;
+}
+
+export async function fetchLinkMetadata(
+  urlToResolve: string
+): Promise<{ metadata: LinkMetadata; resolvedUrl: string; originalUrl: string; status: 'ok' | 'dead' | 'unknown'; isAuthGated: boolean }> {
+  const { resolvedUrl, originalUrl } = await resolveUrl(urlToResolve);
+  const { status, isAuthGated } = await checkLinkStatus(resolvedUrl);
+
+  let title = 'Link';
+  let description = '';
+  let image: string | null = null;
+  let favicon: string | null = null;
+  let oEmbedAuthor: string | null = null;
+
+  const oEmbed = await fetchOEmbed(resolvedUrl);
+  if (oEmbed) {
+    oEmbedAuthor = oEmbed.author;
+    title = oEmbed.title || 'Link';
+    description = '';
+    image = oEmbed.thumbnail;
+  } else {
+    try {
+      const result = await Promise.race([
+        getLinkPreview(resolvedUrl, {
+          timeout: 9000,
+          headers: {
+            'User-Agent': 'Mozilla/5.0 (compatible; LinkBot/1.0)',
+            Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+          },
+          followRedirects: 'follow',
+          resolveDNSHost,
+        }),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error('timeout')), 10000)
+        ),
+      ]);
+      if ('title' in result) {
+        title = result.title || 'Link';
+        description = result.description || '';
+        image = result.images?.[0] || null;
+        favicon = result.favicons?.[0] || null;
+      }
+    } catch {
+      // Proceed with defaults
+    }
+  }
+
+  const domain = new URL(resolvedUrl).hostname.replace(/^www\./, '');
+  const platformInfo = getPlatform(resolvedUrl);
+
+  return {
+    metadata: {
+      title,
+      description,
+      image,
+      favicon: favicon || `https://icons.duckduckgo.com/ip3/${domain}.ico`,
+      domain,
+      platform: platformInfo?.name,
+      platformIcon: platformInfo?.icon,
+      oEmbedAuthor: oEmbedAuthor ?? undefined,
+    },
+    resolvedUrl,
+    originalUrl,
+    status: isAuthGated ? 'unknown' : status,
+    isAuthGated,
+  };
+}
+
+export async function autoSave(
+  sharedUrl: string,
+  options?: { tags?: string[]; collectionId?: string }
+): Promise<void> {
   notify('Saving link…', '', { type: 'saving' }).catch(() => {});
   try {
     // Duplicate check on raw shared URL
@@ -30,13 +110,10 @@ export async function autoSave(sharedUrl: string): Promise<void> {
       return;
     }
 
-    // Resolve redirects
-    let resolvedUrl: string;
-    let originalUrl: string;
+    // Fetch metadata (resolves URL, checks health, fetches preview)
+    let meta;
     try {
-      const resolved = await resolveUrl(sharedUrl);
-      resolvedUrl = resolved.resolvedUrl;
-      originalUrl = resolved.originalUrl;
+      meta = await fetchLinkMetadata(sharedUrl);
     } catch {
       await notify('Failed to save', 'Could not resolve URL', {
         type: 'failure',
@@ -45,16 +122,15 @@ export async function autoSave(sharedUrl: string): Promise<void> {
       return;
     }
 
-    // Duplicate check on resolved URL (catches shortened URLs)
-    const existingByResolved = await findByUrl(resolvedUrl);
+    // Duplicate check on resolved URL
+    const existingByResolved = await findByUrl(meta.resolvedUrl);
     if (existingByResolved) {
       await notify('Already saved', '', { type: 'duplicate', linkId: existingByResolved.id });
       return;
     }
 
     // Dead link check
-    const { status, isAuthGated } = await checkLinkStatus(resolvedUrl);
-    if (status === 'dead') {
+    if (meta.status === 'dead') {
       await notify('Failed to save', 'Link appears to be dead', {
         type: 'failure',
         sharedUrl,
@@ -62,65 +138,23 @@ export async function autoSave(sharedUrl: string): Promise<void> {
       return;
     }
 
-    // Metadata pipeline
-    let preview = { title: 'Link', description: '', image: null as string | null };
-    let favicon: string | null = null;
-
-    const oEmbed = await fetchOEmbed(resolvedUrl);
-    if (oEmbed) {
-      preview = {
-        title: oEmbed.title || 'Link',
-        description: oEmbed.author ? `by ${oEmbed.author}` : '',
-        image: oEmbed.thumbnail,
-      };
-    } else {
-      try {
-        const result = await Promise.race([
-          getLinkPreview(resolvedUrl, {
-            timeout: 9000,
-            headers: {
-              'User-Agent': 'Mozilla/5.0 (compatible; LinkBot/1.0)',
-              Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-            },
-            followRedirects: 'follow',
-            resolveDNSHost,
-          }),
-          new Promise<never>((_, reject) =>
-            setTimeout(() => reject(new Error('timeout')), 10000)
-          ),
-        ]);
-        if ('title' in result) {
-          preview = {
-            title: result.title || 'Link',
-            description: result.description || '',
-            image: result.images?.[0] || null,
-          };
-          favicon = result.favicons?.[0] || null;
-        }
-      } catch {
-        // Proceed with default preview on error
-      }
-    }
-
-    const domain = new URL(resolvedUrl).hostname.replace(/^www\./, '');
-    const platformInfo = getPlatform(resolvedUrl);
-
     const link: Link = {
       id: await generateLinkId(),
-      url: resolvedUrl,
-      originalUrl: originalUrl !== resolvedUrl ? originalUrl : undefined,
-      status: isAuthGated ? 'unknown' : status,
-      title: preview.title,
-      description: preview.description,
-      domain,
-      platform: platformInfo?.name,
-      platformIcon: platformInfo?.icon,
-      image: preview.image || undefined,
-      favicon: favicon || `https://icons.duckduckgo.com/ip3/${domain}.ico`,
+      url: meta.resolvedUrl,
+      originalUrl: meta.originalUrl !== meta.resolvedUrl ? meta.originalUrl : undefined,
+      status: meta.status,
+      title: meta.metadata.title,
+      description: meta.metadata.description,
+      domain: meta.metadata.domain,
+      platform: meta.metadata.platform,
+      platformIcon: meta.metadata.platformIcon,
+      image: meta.metadata.image || undefined,
+      favicon: meta.metadata.favicon,
       createdAt: new Date().toISOString(),
       state: 'unread',
       pinned: false,
-      tags: [],
+      tags: options?.tags ?? [],
+      collectionId: options?.collectionId,
     };
 
     await saveLink(link);

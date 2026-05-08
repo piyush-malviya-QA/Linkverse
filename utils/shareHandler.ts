@@ -1,7 +1,6 @@
 import { NativeModules, Platform } from 'react-native';
 import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
-import { autoSave } from './autoSave';
 
 let ShareMenu: any;
 try {
@@ -25,22 +24,36 @@ const extractUrl = (data: unknown): string | null => {
   return match[0].replace(/[.,)>\]'"!?]+$/, '');
 };
 
-const processSharedUrl = (url: string): void => {
-  if (Platform.OS === 'android') NativeModules.MoveToBack?.moveToBack();
-  autoSave(url).catch(() => {});
+let pendingSharedUrl: string | null = null;
+
+export const getPendingSharedUrl = (): string | null => {
+  const url = pendingSharedUrl;
+  pendingSharedUrl = null;
+  return url;
 };
 
-// Eagerly check for initial share at module load time — fires before
-// React renders, so the app goes to background with minimal flash.
+const navigateToQuickSave = (url: string): void => {
+  try {
+    router.push({ pathname: '/quicksave', params: { sharedUrl: url } });
+  } catch {
+    // Navigation not yet available — store for later
+    pendingSharedUrl = url;
+  }
+};
+
+// Eagerly check for initial share at module load time — navigates to
+// quicksave screen so user can add tags/collection before saving.
 try {
   if (ShareMenu) {
     const shareMenuInstance = ShareMenu.default || ShareMenu;
     if (shareMenuInstance && typeof shareMenuInstance.getInitialShare === 'function') {
       shareMenuInstance.getInitialShare((share: any) => {
         if (!share?.data) return;
-        if (Platform.OS === 'android') NativeModules.MoveToBack?.moveToBack();
         const url = extractUrl(share.data);
-        if (url) autoSave(url).catch(() => {});
+        if (url) {
+          // Store for navigation after React mounts
+          pendingSharedUrl = url;
+        }
       });
     }
   }
@@ -55,11 +68,11 @@ export const setupShareIntents = () => {
     const shareMenuInstance = ShareMenu.default || ShareMenu;
     if (!shareMenuInstance || typeof shareMenuInstance.addNewShareListener !== 'function') return;
 
-    // Warm-start listener only — cold start is handled at module level above
+    // Warm-start listener — navigate directly to quicksave since React is mounted
     shareMenuInstance.addNewShareListener((share: any) => {
       if (!share?.data) return;
       const url = extractUrl(share.data);
-      if (url) processSharedUrl(url);
+      if (url) navigateToQuickSave(url);
     });
   } catch {
     // Share intents unavailable in this environment

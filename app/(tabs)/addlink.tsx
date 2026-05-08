@@ -5,6 +5,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Keyboard,
+  KeyboardAvoidingView,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -24,6 +26,8 @@ import { resolveDNSHost } from '../../utils/dnsResolver';
 import { fetchOEmbed } from '../../utils/oEmbed';
 import { getPlatform } from '../../utils/getPlatform';
 import { N } from '../../constants/theme';
+import { TagInput } from '../../components/TagInput';
+import { CollectionPicker } from '../../components/CollectionPicker';
 
 const validateUrl = (input: string): { isValid: boolean; url?: string; error?: string } => {
   if (!input?.trim()) return { isValid: false, error: 'Please enter a URL' };
@@ -44,13 +48,13 @@ const validateUrl = (input: string): { isValid: boolean; url?: string; error?: s
 export default function AddLink() {
   const [url, setUrl] = useState('');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [autoSaveStatus, setAutoSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
-  const [saveError, setSaveError] = useState<string>('');
   const [linkData, setLinkData] = useState<Partial<Link> | null>(null);
   const [urlError, setUrlError] = useState('');
   const [isPendingAutoAnalysis, setIsPendingAutoAnalysis] = useState(false);
   const [snackMsg, setSnackMsg] = useState('');
   const [ignored, setIgnored] = useState(false);
+  const [tags, setTags] = useState<string[]>([]);
+  const [collectionId, setCollectionId] = useState<string | null>(null);
 
   const { sharedUrl } = useLocalSearchParams();
   const isMountedRef = useRef(true);
@@ -66,10 +70,11 @@ export default function AddLink() {
   const clearAll = useCallback(() => {
     setUrl('');
     setIsAnalyzing(false);
-    setAutoSaveStatus('idle');
     setLinkData(null);
     setUrlError('');
     setIgnored(false);
+    setTags([]);
+    setCollectionId(null);
     processedSharedUrlRef.current = null;
     if (timeoutRef.current) { clearTimeout(timeoutRef.current); timeoutRef.current = null; }
     if (sharedUrlTimeoutRef.current) { clearTimeout(sharedUrlTimeoutRef.current); sharedUrlTimeoutRef.current = null; }
@@ -86,7 +91,6 @@ export default function AddLink() {
     setUrlError('');
     setIsPendingAutoAnalysis(false);
     setIsAnalyzing(true);
-    setAutoSaveStatus('idle');
 
     try {
       console.log('[analyzeUrl] ▶ input:', validation.url);
@@ -202,12 +206,6 @@ export default function AddLink() {
       console.log('[analyzeUrl] ◀ final data:', JSON.stringify(newLinkData, null, 2));
 
       setLinkData(newLinkData);
-      setAutoSaveStatus('saving');
-
-      timeoutRef.current = setTimeout(async () => {
-        if (!isMountedRef.current) return;
-        await handleSave(newLinkData as Link, true);
-      }, 1000);
     } catch {
       if (!isMountedRef.current) return;
       setUrlError('Failed to analyze link. Please check the URL and try again.');
@@ -216,34 +214,24 @@ export default function AddLink() {
     }
   };
 
-  const handleSave = async (link: Link, isAuto = false) => {
+  const handleSave = async (link: Link) => {
     try {
       const existing = await findByUrl(link.url);
       if (existing) {
-        const msg = 'This link already exists in your collection';
-        showSnack(msg);
-        setSaveError(msg);
-        setAutoSaveStatus('error');
+        showSnack('This link already exists in your collection');
         return;
       }
 
-      await saveLink(link);
+      await saveLink({
+        ...link,
+        tags,
+        collectionId: collectionId ?? undefined,
+      });
 
-      if (isAuto) {
-        setAutoSaveStatus('saved');
-        setTimeout(() => {
-          if (isMountedRef.current) {
-            clearAll();
-            router.push('/(tabs)');
-          }
-        }, 3000);
-      } else {
-        showSnack('Link saved!');
-        clearAll();
-        router.push('/(tabs)');
-      }
+      showSnack('Link saved!');
+      clearAll();
+      router.push('/(tabs)');
     } catch {
-      setAutoSaveStatus('error');
       showSnack('Failed to save link. Please try again.');
     }
   };
@@ -267,7 +255,6 @@ export default function AddLink() {
     setUrlError('');
     setIsPendingAutoAnalysis(false);
     if (timeoutRef.current) { clearTimeout(timeoutRef.current); timeoutRef.current = null; }
-    setAutoSaveStatus('idle');
     setLinkData(null);
 
     const trimmed = text.trim();
@@ -312,16 +299,18 @@ export default function AddLink() {
           <Ionicons name="close" size={13} color={N.inkMuted} />
           <Text style={styles.cancelText}>Cancel</Text>
         </TouchableOpacity>
+        <Text style={styles.heading}>Save a link</Text>
       </View>
 
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        keyboardVerticalOffset={0}
+      >
       <ScrollView style={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View style={styles.body}>
-          {/* Emoji */}
-          <Text style={styles.emoji}>🗒️</Text>
-
-          {/* Heading */}
-          <Text style={styles.heading}>Save a link</Text>
-          <Text style={styles.subtitle}>Paste a URL below.</Text>
+           {/* Heading */}
+          
 
           {/* URL Input */}
           <View style={[styles.inputWrapper, urlError ? styles.inputWrapperError : null]}>
@@ -373,43 +362,9 @@ export default function AddLink() {
             </View>
           </TouchableOpacity>
 
-          {/* Action Buttons */}
-          <View style={styles.buttonRow}>
-            <TouchableOpacity style={styles.pasteBtn} onPress={handlePaste} disabled={isAnalyzing}>
-              <Ionicons name="clipboard-outline" size={15} color={N.inkMuted} />
-              <Text style={styles.pasteBtnText}>Paste</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.saveBtn, canSave ? styles.saveBtnActive : styles.saveBtnDisabled]}
-              disabled={!canSave}
-              onPress={() => canSave && handleSave(linkData as Link)}
-            >
-              {autoSaveStatus === 'saving' ? (
-                <ActivityIndicator size="small" color={N.inkFaint} />
-              ) : (
-                <Text style={[styles.saveBtnText, canSave ? styles.saveBtnTextActive : styles.saveBtnTextDisabled]}>
-                  Save
-                </Text>
-              )}
-            </TouchableOpacity>
-          </View>
-
           {/* Fetched preview */}
           {linkData && (
             <View style={styles.previewSection}>
-              {autoSaveStatus === 'saved' && (
-                <View style={styles.statusRow}>
-                  <Ionicons name="checkmark-circle" size={14} color={N.accent} />
-                  <Text style={[styles.statusText, { color: N.accent }]}>Saved · navigating back…</Text>
-                </View>
-              )}
-{autoSaveStatus === 'error' && (
-                <View style={styles.statusRow}>
-                  <Ionicons name="alert-circle" size={14} color={N.danger} />
-                  <Text style={[styles.statusText, { color: N.danger }]}>{saveError || 'Save failed'}</Text>
-                </View>
-              )}
-
               <View style={styles.previewCard}>
                 <Text style={styles.previewTitle} numberOfLines={2}>{linkData.title}</Text>
                 {linkData.description ? (
@@ -421,6 +376,38 @@ export default function AddLink() {
             </View>
           )}
 
+          {/* Tags */}
+          {linkData && (
+            <>
+              <View style={styles.tagSection}>
+                <Text style={styles.sectionLabel}>Tags</Text>
+                <TagInput tags={tags} onChange={setTags} placeholder="Add tag…" />
+              </View>
+
+              <View style={styles.collectionSection}>
+                <Text style={styles.sectionLabel}>Collection</Text>
+                <CollectionPicker selectedId={collectionId} onSelect={setCollectionId} />
+              </View>
+            </>
+          )}
+
+          {/* Action Buttons */}
+          <View style={styles.buttonRow}>
+            <TouchableOpacity style={styles.pasteBtn} onPress={handlePaste} disabled={isAnalyzing}>
+              <Ionicons name="clipboard-outline" size={15} color={N.inkMuted} />
+              <Text style={styles.pasteBtnText}>Paste</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.saveBtn, canSave ? styles.saveBtnActive : styles.saveBtnDisabled]}
+              disabled={!canSave}
+              onPress={() => canSave && handleSave(linkData as Link)}
+            >
+              <Text style={[styles.saveBtnText, canSave ? styles.saveBtnTextActive : styles.saveBtnTextDisabled]}>
+                Save
+              </Text>
+            </TouchableOpacity>
+          </View>
+
           {/* Loading state */}
           {isAnalyzing && !linkData && (
             <View style={styles.loadingBlock}>
@@ -430,6 +417,7 @@ export default function AddLink() {
           )}
         </View>
       </ScrollView>
+      </KeyboardAvoidingView>
 
       {/* Snackbar */}
       {snackMsg ? (
@@ -450,6 +438,9 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderBottomWidth: 1,
     borderBottomColor: '#e8e7e3',
+    flexDirection: 'row',
+    alignItems: 'center',
+    position: 'relative',
   },
   cancelBtn: {
     flexDirection: 'row',
@@ -465,12 +456,10 @@ const styles = StyleSheet.create({
 
   // Body
   scroll: { flex: 1 },
-  body: { paddingHorizontal: 24, paddingTop: 36, paddingBottom: 40 },
+  body: { paddingHorizontal: 24, paddingTop: 10, paddingBottom: 10 },
 
   // Heading block
-  emoji: { fontSize: 44, marginBottom: 18 },
-  heading: { fontSize: 28, fontWeight: '700', color: '#2d2a26', marginBottom: 8, letterSpacing: -0.5 },
-  subtitle: { fontSize: 15, color: '#767468', marginBottom: 32 },
+  heading: { fontSize: 16, fontWeight: '700', color: '#2d2a26', letterSpacing: 0.5, position: 'absolute', left: 0, right: 0, textAlign: 'center' },
 
   // Input
   inputWrapper: {
@@ -551,6 +540,18 @@ const styles = StyleSheet.create({
   previewDesc: { fontSize: 14, color: '#767468', lineHeight: 20 },
   previewDomain: { fontSize: 12, color: '#9c9a94', marginTop: 6 },
   previewSaved: { fontSize: 12, color: '#9c9a94' },
+
+  // Tag + Collection
+  tagSection: { marginTop: 20 },
+  collectionSection: { marginTop: 16 },
+  sectionLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#767468',
+    letterSpacing: 0.3,
+    textTransform: 'uppercase' as any,
+    marginBottom: 8,
+  },
 
   // Loading
   loadingBlock: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 22, marginTop: 14 },

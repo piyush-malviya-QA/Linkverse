@@ -6,7 +6,7 @@ import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import * as BackgroundFetch from 'expo-background-fetch';
 import '../utils/polyfills';
-import { setupDeepLinking } from '../utils/shareHandler';
+import { setupDeepLinking, getPendingSharedUrl } from '../utils/shareHandler';
 import { initDb } from '../utils/db';
 import { registerBackgroundTask } from '../utils/backgroundLinkChecker';
 
@@ -85,6 +85,14 @@ export default function RootLayout() {
 
     setupDeepLinking();
 
+    // Cold-start share: if a URL was captured before React mounted, navigate to quicksave
+    const pendingUrl = getPendingSharedUrl();
+    if (pendingUrl) {
+      setTimeout(() => {
+        router.push({ pathname: '/quicksave', params: { sharedUrl: pendingUrl } });
+      }, 300);
+    }
+
     return () => {
       responseSub.remove();
     };
@@ -98,6 +106,7 @@ export default function RootLayout() {
           <Stack.Screen name="index" options={{ headerShown: false }} />
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="links/[id]" options={{ headerShown: false, animation: 'fade' }} />
+          <Stack.Screen name="quicksave" options={{ headerShown: false, animation: 'slide_from_bottom' }} />
         </Stack>
       </GestureHandlerRootView>
     </>

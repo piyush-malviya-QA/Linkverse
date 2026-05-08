@@ -2,13 +2,14 @@ import * as SQLite from 'expo-sqlite';
 import type { SQLiteBindValue } from 'expo-sqlite';
 import * as FileSystem from 'expo-file-system';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Link } from '../interfaces/interfaces';
+import { Link, Collection } from '../interfaces/interfaces';
 
 const DB_NAME = 'linkverse.db';
 const MIGRATION_KEY = 'db_migrated_v1';
 const MIGRATION_KEY_V2 = 'db_migrated_v2';
 const MIGRATION_KEY_V3 = 'db_migrated_v3';
 const MIGRATION_KEY_V4 = 'db_migrated_v4';
+const MIGRATION_KEY_V5 = 'db_migrated_v5';
 const LEGACY_FILE_URI = FileSystem.documentDirectory + 'links.json';
 
 let _dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
@@ -51,6 +52,7 @@ export async function initDb(): Promise<void> {
   await runMigrationV2(db);
   await runMigrationV3(db);
   await runMigrationV4(db);
+  await runMigrationV5(db);
 }
 
 async function runMigration(db: SQLite.SQLiteDatabase): Promise<void> {
@@ -136,6 +138,33 @@ async function runMigrationV4(db: SQLite.SQLiteDatabase): Promise<void> {
   await AsyncStorage.setItem(MIGRATION_KEY_V4, 'true');
 }
 
+async function runMigrationV5(db: SQLite.SQLiteDatabase): Promise<void> {
+  const already = await AsyncStorage.getItem(MIGRATION_KEY_V5);
+  if (already === 'true') return;
+
+  try {
+    await db.execAsync(`
+      CREATE TABLE IF NOT EXISTS collections (
+        id TEXT PRIMARY KEY NOT NULL,
+        name TEXT NOT NULL,
+        color TEXT,
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL
+      );
+    `);
+  } catch {
+    // Table already exists — safe to ignore
+  }
+
+  try {
+    await db.execAsync('ALTER TABLE links ADD COLUMN collection_id TEXT;');
+  } catch {
+    // Column already exists — safe to ignore
+  }
+
+  await AsyncStorage.setItem(MIGRATION_KEY_V5, 'true');
+}
+
 function rowToLink(row: Record<string, unknown>): Link {
   return {
     id: row.id as string,
@@ -156,6 +185,7 @@ function rowToLink(row: Record<string, unknown>): Link {
     tags: JSON.parse((row.tags as string) ?? '[]'),
     author: (row.author as string) ?? undefined,
     ignored: row.ignored === 1,
+    collectionId: (row.collection_id as string) ?? undefined,
   };
 }
 
@@ -190,8 +220,8 @@ export async function saveLink(link: Link): Promise<void> {
   await db.runAsync(
     `INSERT OR IGNORE INTO links
       (id, url, original_url, status, title, description, domain,
-       platform, platform_icon, image, favicon, created_at, pinned, state, tags, author, ignored)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       platform, platform_icon, image, favicon, created_at, pinned, state, tags, author, ignored, collection_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       link.id,
       link.url,
@@ -210,6 +240,7 @@ export async function saveLink(link: Link): Promise<void> {
       JSON.stringify(link.tags ?? []),
       link.author ?? null,
       link.ignored ? 1 : 0,
+      link.collectionId ?? null,
     ]
   );
 }
@@ -233,6 +264,7 @@ export async function updateLink(id: string, changes: Partial<Link>): Promise<vo
     tags: 'tags',
     author: 'author',
     ignored: 'ignored',
+    collectionId: 'collection_id',
   };
 
   const setClauses: string[] = [];
@@ -267,4 +299,77 @@ export async function deleteLinks(ids: string[]): Promise<void> {
   const db = await getDb();
   const placeholders = ids.map(() => '?').join(', ');
   await db.runAsync(`DELETE FROM links WHERE id IN (${placeholders})`, ids);
+}
+
+export async function getCollections(): Promise<Collection[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<Record<string, unknown>>(
+    'SELECT * FROM collections ORDER BY sort_order ASC, created_at DESC'
+  );
+  return rows.map(row => ({
+    id: row.id as string,
+    name: row.name as string,
+    color: (row.color as string) ?? undefined,
+    sortOrder: row.sort_order as number,
+    createdAt: row.created_at as string,
+  }));
+}
+
+export async function createCollection(name: string, color?: string): Promise<Collection> {
+  const db = await getDb();
+  const id = `col_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const createdAt = new Date().toISOString();
+  const maxSort = await db.getFirstAsync<{ m: number }>(
+    'SELECT MAX(sort_order) as m FROM collections'
+  );
+  const sortOrder = (maxSort?.m ?? -1) + 1;
+  await db.runAsync(
+    'INSERT INTO collections (id, name, color, sort_order, created_at) VALUES (?, ?, ?, ?, ?)',
+    [id, name.trim(), color ?? null, sortOrder, createdAt]
+  );
+  return { id, name: name.trim(), color, sortOrder, createdAt };
+}
+
+export async function updateCollection(id: string, changes: Partial<Collection>): Promise<void> {
+  const db = await getDb();
+  const setClauses: string[] = [];
+  const values: SQLiteBindValue[] = [];
+  if (changes.name !== undefined) {
+    setClauses.push('name = ?');
+    values.push(changes.name.trim());
+  }
+  if (changes.color !== undefined) {
+    setClauses.push('color = ?');
+    values.push(changes.color ?? null);
+  }
+  if (setClauses.length === 0) return;
+  values.push(id);
+  await db.runAsync(`UPDATE collections SET ${setClauses.join(', ')} WHERE id = ?`, values);
+}
+
+export async function deleteCollection(id: string): Promise<void> {
+  const db = await getDb();
+  await db.runAsync('UPDATE links SET collection_id = NULL WHERE collection_id = ?', [id]);
+  await db.runAsync('DELETE FROM collections WHERE id = ?', [id]);
+}
+
+export async function getDistinctTags(): Promise<string[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<{ tags: string }>(
+    "SELECT DISTINCT tags FROM links WHERE tags IS NOT NULL AND tags != '' AND tags != '[]'"
+  );
+  const tagSet = new Set<string>();
+  for (const row of rows) {
+    try {
+      const parsed = JSON.parse(row.tags);
+      if (Array.isArray(parsed)) {
+        for (const t of parsed) {
+          if (typeof t === 'string' && t.trim()) tagSet.add(t.trim().toLowerCase());
+        }
+      }
+    } catch {
+      // Skip malformed JSON
+    }
+  }
+  return Array.from(tagSet).sort();
 }

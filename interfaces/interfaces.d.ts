@@ -17,4 +17,13 @@ export interface Link {
   tags?: string[];
   author?: string;
   ignored?: boolean;
+  collectionId?: string;
+}
+
+export interface Collection {
+  id: string;
+  name: string;
+  color?: string;
+  sortOrder?: number;
+  createdAt: string;
 }
