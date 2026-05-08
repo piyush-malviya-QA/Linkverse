@@ -32,16 +32,20 @@ const processSharedUrl = (url: string): void => {
 
 // Eagerly check for initial share at module load time — fires before
 // React renders, so the app goes to background with minimal flash.
-if (ShareMenu) {
-  const shareMenuInstance = ShareMenu.default || ShareMenu;
-  if (shareMenuInstance && typeof shareMenuInstance.getInitialShare === 'function') {
-    shareMenuInstance.getInitialShare((share: any) => {
-      if (!share?.data) return;
-      if (Platform.OS === 'android') NativeModules.MoveToBack?.moveToBack();
-      const url = extractUrl(share.data);
-      if (url) autoSave(url).catch(() => {});
-    });
+try {
+  if (ShareMenu) {
+    const shareMenuInstance = ShareMenu.default || ShareMenu;
+    if (shareMenuInstance && typeof shareMenuInstance.getInitialShare === 'function') {
+      shareMenuInstance.getInitialShare((share: any) => {
+        if (!share?.data) return;
+        if (Platform.OS === 'android') NativeModules.MoveToBack?.moveToBack();
+        const url = extractUrl(share.data);
+        if (url) autoSave(url).catch(() => {});
+      });
+    }
   }
+} catch {
+  // Module must export regardless
 }
 
 export const setupShareIntents = () => {
