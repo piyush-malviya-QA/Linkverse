@@ -11,6 +11,7 @@ export interface Link {
   image?: string;
   favicon?: string;
   createdAt: string;
+  lastCheckedAt?: string;
   pinned?: boolean;
   state?: 'unread' | 'archived';
   tags?: string[];

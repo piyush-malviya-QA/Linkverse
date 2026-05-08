@@ -23,17 +23,18 @@ const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 async function repingStaleLinks(links: LinkType[]): Promise<void> {
   const now = Date.now();
   const stale = links.filter(link => {
-    const savedAt = link.createdAt ? new Date(link.createdAt).getTime() : 0;
-    return (link.status ?? 'unknown') !== 'ok' || now - savedAt > SEVEN_DAYS_MS;
+    const lastChecked = link.lastCheckedAt ? new Date(link.lastCheckedAt).getTime() : 0;
+    return now - lastChecked > SEVEN_DAYS_MS;
   });
   if (stale.length === 0) return;
 
   await Promise.all(
     stale.map(async link => {
       const { status } = await checkLinkStatus(link.url);
-      if ((link.status ?? 'unknown') !== status) {
-        await updateLink(link.id, { status });
-      }
+      const lastCheckedAt = new Date().toISOString();
+      const changes: Partial<LinkType> = { lastCheckedAt };
+      if ((link.status ?? 'unknown') !== status) changes.status = status;
+      await updateLink(link.id, changes);
     })
   );
 }

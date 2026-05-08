@@ -6,6 +6,7 @@ import { Link } from '../interfaces/interfaces';
 
 const DB_NAME = 'linkverse.db';
 const MIGRATION_KEY = 'db_migrated_v1';
+const MIGRATION_KEY_V2 = 'db_migrated_v2';
 const LEGACY_FILE_URI = FileSystem.documentDirectory + 'links.json';
 
 let _dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
@@ -44,6 +45,7 @@ export async function initDb(): Promise<void> {
   `);
 
   await runMigration(db);
+  await runMigrationV2(db);
 }
 
 async function runMigration(db: SQLite.SQLiteDatabase): Promise<void> {
@@ -90,6 +92,19 @@ async function runMigration(db: SQLite.SQLiteDatabase): Promise<void> {
   await AsyncStorage.setItem(MIGRATION_KEY, 'true');
 }
 
+async function runMigrationV2(db: SQLite.SQLiteDatabase): Promise<void> {
+  const already = await AsyncStorage.getItem(MIGRATION_KEY_V2);
+  if (already === 'true') return;
+
+  try {
+    await db.execAsync('ALTER TABLE links ADD COLUMN last_checked_at TEXT;');
+  } catch {
+    // Column already exists — safe to ignore
+  }
+
+  await AsyncStorage.setItem(MIGRATION_KEY_V2, 'true');
+}
+
 function rowToLink(row: Record<string, unknown>): Link {
   return {
     id: row.id as string,
@@ -104,6 +119,7 @@ function rowToLink(row: Record<string, unknown>): Link {
     image: (row.image as string) ?? undefined,
     favicon: (row.favicon as string) ?? undefined,
     createdAt: row.created_at as string,
+    lastCheckedAt: (row.last_checked_at as string) ?? undefined,
     pinned: row.pinned === 1,
     state: (row.state as Link['state']) ?? 'unread',
     tags: JSON.parse((row.tags as string) ?? '[]'),
@@ -176,6 +192,7 @@ export async function updateLink(id: string, changes: Partial<Link>): Promise<vo
     platformIcon: 'platform_icon',
     image: 'image',
     favicon: 'favicon',
+    lastCheckedAt: 'last_checked_at',
     pinned: 'pinned',
     state: 'state',
     tags: 'tags',
