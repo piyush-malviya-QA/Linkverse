@@ -21,6 +21,7 @@ async function notify(
 }
 
 export async function autoSave(sharedUrl: string): Promise<void> {
+  notify('Saving link…', '', { type: 'saving' }).catch(() => {});
   try {
     // Duplicate check on raw shared URL
     const existingByShared = await findByUrl(sharedUrl);

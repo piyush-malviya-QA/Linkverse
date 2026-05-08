@@ -11,7 +11,6 @@ try {
 }
 
 const extractUrl = (data: unknown): string | null => {
-  // share.data can be a plain string, an array of {mimeType, data} objects, or an array of strings
   let text = '';
   if (typeof data === 'string') {
     text = data;
@@ -21,7 +20,6 @@ const extractUrl = (data: unknown): string | null => {
       if (typeof candidate === 'string') text += ' ' + candidate;
     }
   }
-  // Strip trailing punctuation that isn't part of the URL
   const match = text.match(/https?:\/\/[^\s]*/);
   if (!match) return null;
   return match[0].replace(/[.,)>\]'"!?]+$/, '');
@@ -32,19 +30,28 @@ const processSharedUrl = (url: string): void => {
   autoSave(url).catch(() => {});
 };
 
+// Eagerly check for initial share at module load time — fires before
+// React renders, so the app goes to background with minimal flash.
+if (ShareMenu) {
+  const shareMenuInstance = ShareMenu.default || ShareMenu;
+  if (shareMenuInstance && typeof shareMenuInstance.getInitialShare === 'function') {
+    shareMenuInstance.getInitialShare((share: any) => {
+      if (!share?.data) return;
+      if (Platform.OS === 'android') NativeModules.MoveToBack?.moveToBack();
+      const url = extractUrl(share.data);
+      if (url) autoSave(url).catch(() => {});
+    });
+  }
+}
+
 export const setupShareIntents = () => {
   try {
     if (!ShareMenu) return;
 
     const shareMenuInstance = ShareMenu.default || ShareMenu;
-    if (!shareMenuInstance || typeof shareMenuInstance.getInitialShare !== 'function') return;
+    if (!shareMenuInstance || typeof shareMenuInstance.addNewShareListener !== 'function') return;
 
-    shareMenuInstance.getInitialShare((share: any) => {
-      if (!share?.data) return;
-      const url = extractUrl(share.data);
-      if (url) processSharedUrl(url);
-    });
-
+    // Warm-start listener only — cold start is handled at module level above
     shareMenuInstance.addNewShareListener((share: any) => {
       if (!share?.data) return;
       const url = extractUrl(share.data);

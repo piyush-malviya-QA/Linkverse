@@ -83,12 +83,9 @@ export default function RootLayout() {
       }
     });
 
-    const timer = setTimeout(() => {
-      setupDeepLinking();
-    }, 100);
+    setupDeepLinking();
 
     return () => {
-      clearTimeout(timer);
       responseSub.remove();
     };
   }, []);
