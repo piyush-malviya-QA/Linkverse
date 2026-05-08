@@ -258,6 +258,10 @@ export default function LinkDetails() {
         <View style={styles.body}>
           {/* Title */}
           <View style={styles.titleContainer}>
+            <View style={styles.titleLabelRow}>
+              <Ionicons name="text-outline" size={12} color="#767468" />
+              <Text style={styles.titleLabel}>Title</Text>
+            </View>
             <Text style={styles.title}>{link.title}</Text>
           </View>
 
@@ -455,6 +459,19 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     borderWidth: 1,
     borderColor: '#e8e6e3',
+  },
+  titleLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginBottom: 6,
+  },
+  titleLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#767468',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
   title: {
     fontSize: 22,
