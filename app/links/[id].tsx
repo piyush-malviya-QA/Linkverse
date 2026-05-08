@@ -294,7 +294,7 @@ const styles = StyleSheet.create({
 
   // Cover
   cover: {
-    height: 100,
+    height: 180,
   },
 
   // Emoji
@@ -310,10 +310,10 @@ const styles = StyleSheet.create({
   emojiLarge: { fontSize: 62, lineHeight: 64 },
 
   // Body
-  body: { paddingHorizontal: 24 },
+  body: { paddingHorizontal: 14 },
   title: {
-    fontSize: 36,
-    fontWeight: '700',
+    fontSize: 26,
+    fontWeight: '600',
     color: N.ink,
     letterSpacing: -0.5,
     lineHeight: 36,
@@ -353,7 +353,7 @@ const styles = StyleSheet.create({
   statusArchivedText: { color: N.inkMuted },
 
   // Divider
-  divider: { height: 1, backgroundColor: N.rule, marginVertical: 16 },
+  divider: { height: 1, backgroundColor: N.rule, marginVertical: 10 },
 
   // Section label / body
   sectionLabel: {
@@ -364,7 +364,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
     marginBottom: 6,
   },
-  bodyText: { fontSize: 18, lineHeight: 24, color: N.ink, marginBottom: 20 },
+  bodyText: { fontSize: 16, lineHeight: 24, color: N.ink, marginBottom: 20 },
 
   // Callout
   callout: {
