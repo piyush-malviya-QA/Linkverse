@@ -168,25 +168,14 @@ export default function Index() {
 
   const ListHeader = () => (
     <View style={styles.headerSection}>
-      {/* Breadcrumb */}
-      <View style={styles.breadcrumb}>
-        <Text style={styles.breadcrumbText}>📚</Text>
-        <Text style={styles.breadcrumbText}> Workspace</Text>
-        <Ionicons name="chevron-forward" size={12} color={N.inkFaint} />
-        <Text style={[styles.breadcrumbText, { color: N.ink }]}>Linkverse</Text>
+      {/* Compact single-row header */}
+      <View style={styles.compactHeader}>
+        <Text style={styles.compactTitle}>🔖 Linkverse</Text>
+        <Text style={styles.compactMeta}>
+          {nonArchived.length} {nonArchived.length === 1 ? 'link' : 'links'}
+          {lastSaved ? ` · ${lastSaved}` : ''}
+        </Text>
       </View>
-
-      {/* Title */}
-      <View style={styles.titleRow}>
-        <Text style={styles.titleEmoji}>🔖</Text>
-        <Text style={styles.titleText}>Linkverse</Text>
-      </View>
-
-      {/* Subtitle */}
-      <Text style={styles.subtitle}>
-        {nonArchived.length} {nonArchived.length === 1 ? 'link' : 'links'}
-        {lastSaved ? ` · last saved ${lastSaved}` : ''}
-      </Text>
 
       {/* Tabs */}
       <ScrollView
@@ -256,52 +245,37 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: N.bg },
 
   // Header
-  headerSection: { backgroundColor: N.bg },
-  breadcrumb: {
+  headerSection: { backgroundColor: N.panel },
+  compactHeader: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingTop: 8,
-    paddingBottom: 2,
-    gap: 2,
+    paddingTop: 14,
+    paddingBottom: 10,
   },
-  breadcrumbText: { fontSize: 16, color: N.inkMuted, fontWeight: '500' },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 2,
-    gap: 10,
-  },
-  titleEmoji: { fontSize: 38 },
-  titleText: {
-    fontSize: 36,
+  compactTitle: {
+    fontSize: 20,
     fontWeight: '700',
     color: N.ink,
-    letterSpacing: -0.5,
+    letterSpacing: -0.3,
   },
-  subtitle: {
-    fontSize: 16,
-    color: N.inkMuted,
-    paddingHorizontal: 20,
-    paddingBottom: 4,
-    paddingTop: 2,
+  compactMeta: {
+    fontSize: 13,
+    color: N.inkFaint,
   },
 
   // Tabs
-  tabsScroll: { borderBottomWidth: 1, borderBottomColor: N.rule },
-  tabsContainer: { paddingHorizontal: 16, flexDirection: 'row', gap: 2 },
+  tabsScroll: { paddingVertical: 8 },
+  tabsContainer: { paddingHorizontal: 12, flexDirection: 'row', gap: 4 },
   tab: {
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderBottomWidth: 2,
-    borderBottomColor: 'transparent',
-    marginBottom: -1,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 6,
   },
-  tabActive: { borderBottomColor: N.ink },
-  tabLabel: { fontSize: 16, color: N.inkMuted, fontWeight: '500' },
-  tabLabelActive: { color: N.ink, fontWeight: '600' },
+  tabActive: { backgroundColor: N.hover },
+  tabLabel: { fontSize: 14, color: N.inkMuted, fontWeight: '500' },
+  tabLabelActive: { color: N.ink, fontWeight: '700' },
 
   // Groups
   groupHeader: {
@@ -343,11 +317,11 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 16,
     borderRadius: 6,
-    shadowColor: N.accent,
+    shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.35,
-    shadowRadius: 12,
-    elevation: 6,
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    elevation: 4,
   },
   fabLabel: { color: '#fff', fontSize: 17, fontWeight: '600' },
 });
