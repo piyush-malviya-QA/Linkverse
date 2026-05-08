@@ -241,10 +241,10 @@ export default function Index() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: N.bg },
+  container: { flex: 1, backgroundColor: '#f5f4f1' },
 
   // Header
-  headerSection: { backgroundColor: N.panel },
+  headerSection: { backgroundColor: '#ffffff', borderBottomWidth: 1, borderBottomColor: '#e8e7e3' },
   compactHeader: {
     flexDirection: 'row',
     alignItems: 'baseline',
@@ -254,73 +254,73 @@ const styles = StyleSheet.create({
     paddingBottom: 10,
   },
   compactTitle: {
-    fontSize: 20,
+    fontSize: 22,
     fontWeight: '700',
-    color: N.ink,
+    color: '#2d2a26',
     letterSpacing: -0.3,
   },
   compactMeta: {
     fontSize: 13,
-    color: N.inkFaint,
+    color: '#9c9a94',
   },
 
   // Tabs
-  tabsScroll: { paddingVertical: 8 },
-  tabsContainer: { paddingHorizontal: 12, flexDirection: 'row', gap: 4 },
+  tabsScroll: { paddingVertical: 10 },
+  tabsContainer: { paddingHorizontal: 12, flexDirection: 'row', gap: 6 },
   tab: {
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 8,
   },
-  tabActive: { backgroundColor: N.hover },
-  tabLabel: { fontSize: 14, color: N.inkMuted, fontWeight: '500' },
-  tabLabelActive: { color: N.ink, fontWeight: '700' },
+  tabActive: { backgroundColor: '#2563eb' },
+  tabLabel: { fontSize: 14, color: '#767468', fontWeight: '500' },
+  tabLabelActive: { color: '#ffffff', fontWeight: '600' },
 
   // Groups
   groupHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 12,
-    paddingTop: 16,
-    paddingBottom: 6,
-    gap: 4,
+    paddingTop: 20,
+    paddingBottom: 8,
+    gap: 6,
   },
   groupLabel: {
-    fontSize: 13,
-    color: N.inkMuted,
+    fontSize: 12,
+    color: '#767468',
     fontWeight: '600',
     letterSpacing: 0.5,
     textTransform: 'uppercase',
   },
-  groupCount: { fontSize: 13, color: N.inkFaint, marginLeft: 2 },
+  groupCount: { fontSize: 12, color: '#9c9a94', marginLeft: 2 },
 
   // List
-  listContent: { paddingBottom: 100, paddingHorizontal: 8 },
+  listContent: { paddingBottom: 100, paddingHorizontal: 12, paddingTop: 8 },
 
   // Empty
-  emptyWrapper: { paddingTop: 40 },
+  emptyWrapper: { paddingTop: 60 },
   emptyState: { alignItems: 'center', paddingHorizontal: 32, paddingVertical: 20 },
-  emptyEmoji: { fontSize: 38, marginBottom: 10 },
-  emptyTitle: { fontSize: 18, fontWeight: '600', color: N.ink, marginBottom: 4 },
-  emptySubtitle: { fontSize: 16, color: N.inkMuted, textAlign: 'center' },
+  emptyEmoji: { fontSize: 48, marginBottom: 12 },
+  emptyTitle: { fontSize: 18, fontWeight: '600', color: '#2d2a26', marginBottom: 6 },
+  emptySubtitle: { fontSize: 15, color: '#767468', textAlign: 'center' },
 
   // FAB
   fab: {
     position: 'absolute',
     right: 16,
     bottom: 24,
-    backgroundColor: N.accent,
+    backgroundColor: '#2563eb',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderRadius: 6,
-    shadowColor: '#000',
+    paddingVertical: 12,
+    paddingHorizontal: 18,
+    borderRadius: 10,
+    shadowColor: '#2563eb',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
+    shadowOpacity: 0.3,
     shadowRadius: 8,
     elevation: 4,
   },
-  fabLabel: { color: '#fff', fontSize: 17, fontWeight: '600' },
+  fabLabel: { color: '#fff', fontSize: 16, fontWeight: '600' },
 });

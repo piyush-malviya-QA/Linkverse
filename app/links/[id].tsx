@@ -255,8 +255,6 @@ export default function LinkDetails() {
           </View>
         )}
 
-        <View style={styles.divider} />
-
         <View style={styles.body}>
           {/* Title */}
           <Text style={styles.title}>{link.title}</Text>
@@ -340,12 +338,14 @@ export default function LinkDetails() {
                   <View style={styles.descFade} pointerEvents="none" />
                 )}
               </View>
-              <TouchableOpacity onPress={toggleDesc} style={styles.showMoreBtn} activeOpacity={0.7}>
-                <Animated.View style={{ transform: [{ rotate: chevronRotate }] }}>
-                  <Ionicons name="chevron-down" size={12} color={N.accent} />
-                </Animated.View>
-                <Text style={styles.showMoreText}>{descExpanded ? 'Show less' : 'Show more'}</Text>
-              </TouchableOpacity>
+              {link.description.split('\n').length > 5 && (
+                <TouchableOpacity onPress={toggleDesc} style={styles.showMoreBtn} activeOpacity={0.7}>
+                  <Animated.View style={{ transform: [{ rotate: chevronRotate }] }}>
+                    <Ionicons name="chevron-down" size={12} color="#2563eb" />
+                  </Animated.View>
+                  <Text style={styles.showMoreText}>{descExpanded ? 'Show less' : 'Show more'}</Text>
+                </TouchableOpacity>
+              )}
             </>
           ) : null}
 
@@ -358,8 +358,6 @@ export default function LinkDetails() {
               <Ionicons name="open-outline" size={11} color={N.bg} />
             </TouchableOpacity>
           </View>
-
-          <View style={styles.divider} />
 
           {/* Action icon row */}
           <View style={styles.actionRow}>
@@ -394,9 +392,9 @@ export default function LinkDetails() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: N.bg },
+  container: { flex: 1, backgroundColor: '#ffffff' },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32 },
-  mutedText: { fontSize: 18, color: N.inkMuted },
+  mutedText: { fontSize: 18, color: '#767468' },
 
   // Header
   header: {
@@ -404,19 +402,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: N.rule,
-    backgroundColor: N.bg,
+    borderBottomColor: '#e8e7e3',
+    backgroundColor: '#ffffff',
   },
-  headerBack: { flexDirection: 'row', alignItems: 'center', gap: 4, padding: 4, borderRadius: 4 },
-  headerBackText: { fontSize: 16, color: N.inkMuted, fontWeight: '500' },
+  headerBack: { flexDirection: 'row', alignItems: 'center', gap: 4, padding: 6, borderRadius: 6 },
+  headerBackText: { fontSize: 15, color: '#767468', fontWeight: '500' },
   headerActions: { flexDirection: 'row', gap: 0 },
   headerBtn: { padding: 6, borderRadius: 4 },
 
   // Back button (error state)
   backBtn: { marginTop: 16, padding: 10 },
-  backBtnText: { fontSize: 17, color: N.accent },
+  backBtnText: { fontSize: 17, color: '#2563eb' },
 
   // Scroll content
   scrollContent: { paddingBottom: 60 },
@@ -424,84 +422,92 @@ const styles = StyleSheet.create({
   // Cover
   cover: {
     height: 180,
+    borderRadius: 0,
   },
 
   // Emoji
   emojiWrap: {
-    width: 70,
-    height: 70,
+    width: 72,
+    height: 72,
     marginTop: -38,
-    marginLeft: 24,
-    marginBottom: 12,
+    marginLeft: 20,
+    marginBottom: 14,
     justifyContent: 'center',
     alignItems: 'center',
+    backgroundColor: '#faf9f7',
+    borderRadius: 14,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    elevation: 3,
   },
-  emojiLarge: { fontSize: 62, lineHeight: 64 },
+  emojiLarge: { fontSize: 56, lineHeight: 58 },
 
   // Body
-  body: { paddingHorizontal: 14 },
+  body: { paddingHorizontal: 16 },
   title: {
-    fontSize: 26,
-    fontWeight: '600',
-    color: N.ink,
-    letterSpacing: -0.5,
-    lineHeight: 36,
+    fontSize: 24,
+    fontWeight: '700',
+    color: '#2d2a26',
+    letterSpacing: -0.4,
+    lineHeight: 32,
     marginBottom: 16,
   },
 
   // Properties
   props: { marginBottom: 20 },
-  propRow: { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 4, minHeight: 28 },
+  propRow: { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 6, minHeight: 30 },
   propLabelCol: {
     flexDirection: 'row',
     alignItems: 'center',
-    width: 90,
+    width: 88,
     flexShrink: 0,
     gap: 6,
-    paddingTop: 5,
-    paddingRight: 4,
+    paddingTop: 4,
+    paddingRight: 8,
   },
-  propLabel: { fontSize: 14, color: N.inkMuted },
+  propLabel: { fontSize: 13, color: '#767468', fontWeight: '500' },
   propValue: { flex: 1, minWidth: 0, paddingTop: 4 },
-  propValueText: { fontSize: 16, color: N.ink },
+  propValueText: { fontSize: 15, color: '#2d2a26' },
   platformRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  faviconIcon: { width: 14, height: 14, borderRadius: 2 },
-  urlText: { fontSize: 16, color: N.accent, textDecorationLine: 'underline' },
+  faviconIcon: { width: 14, height: 14, borderRadius: 3 },
+  urlText: { fontSize: 14, color: '#2563eb', fontWeight: '500' },
 
   // Tags in property
-  tagsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
-  tagChip: { backgroundColor: N.tagBlue, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 3 },
-  tagText: { fontSize: 13, color: N.tagBlueText, fontWeight: '500' },
+  tagsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  tagChip: { backgroundColor: '#d3e5ef', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 6, borderWidth: 0.5, borderColor: 'rgba(0,0,0,0.06)' },
+  tagText: { fontSize: 12, color: '#183347', fontWeight: '600' },
 
   // Status badge
-  statusBadge: { alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 3 },
-  statusInbox: { backgroundColor: N.tagGreen },
-  statusArchived: { backgroundColor: N.panel },
-  statusText: { fontSize: 14, fontWeight: '500' },
-  statusInboxText: { color: N.tagGreenText },
-  statusArchivedText: { color: N.inkMuted },
+  statusBadge: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6 },
+  statusInbox: { backgroundColor: '#dbeddb' },
+  statusArchived: { backgroundColor: '#faf9f7' },
+  statusText: { fontSize: 13, fontWeight: '600' },
+  statusInboxText: { color: '#1c3a1c' },
+  statusArchivedText: { color: '#767468' },
 
   // Health badge
-  healthAlive: { backgroundColor: N.tagGreen },
-  healthDead: { backgroundColor: '#fde8e8' },
-  healthUnknown: { backgroundColor: N.panel },
-  healthAliveText: { color: N.tagGreenText },
-  healthDeadText: { color: '#c0392b' },
-  healthUnknownText: { color: N.inkMuted },
+  healthAlive: { backgroundColor: '#dbeddb' },
+  healthDead: { backgroundColor: '#fef2f2' },
+  healthUnknown: { backgroundColor: '#f5f4f1' },
+  healthAliveText: { color: '#1c3a1c' },
+  healthDeadText: { color: '#dc2626' },
+  healthUnknownText: { color: '#767468' },
 
   // Divider
-  divider: { height: 1, backgroundColor: N.rule, marginVertical: 10 },
+  divider: { height: 1, backgroundColor: '#e8e7e3', marginVertical: 12 },
 
   // Section label / body
   sectionLabel: {
-    fontSize: 13,
-    color: N.inkFaint,
+    fontSize: 12,
+    color: '#9c9a94',
     fontWeight: '600',
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginBottom: 6,
+    letterSpacing: 0.6,
+    marginBottom: 8,
   },
-  bodyText: { fontSize: 16, lineHeight: 24, color: N.ink },
+  bodyText: { fontSize: 15, lineHeight: 23, color: '#2d2a26' },
 
   // Formatted description
   descBlock: { marginBottom: 4 },
@@ -515,62 +521,68 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   listRow: { flexDirection: 'row', alignItems: 'flex-start' },
-  bullet: { fontSize: 16, lineHeight: 24, color: N.inkMuted, marginRight: 6, minWidth: 14 },
+  bullet: { fontSize: 15, lineHeight: 23, color: '#767468', marginRight: 8, minWidth: 14 },
   listContent: { flex: 1 },
-  paragraphGap: { height: 6 },
-  bold: { fontWeight: '700', color: N.ink },
-  italic: { fontStyle: 'italic', color: N.ink },
-  inlineLink: { color: N.accent, textDecorationLine: 'underline' },
+  paragraphGap: { height: 8 },
+  bold: { fontWeight: '700', color: '#2d2a26' },
+  italic: { fontStyle: 'italic', color: '#2d2a26' },
+  inlineLink: { color: '#2563eb', fontWeight: '500' },
 
   showMoreBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 6,
     alignSelf: 'center',
-    marginTop: 8,
+    marginTop: 10,
     marginBottom: 16,
-    paddingVertical: 6,
-    paddingHorizontal: 14,
-    backgroundColor: N.accentSoft,
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    backgroundColor: '#dbeafe',
     borderRadius: 20,
-    borderWidth: 1,
-    borderColor: '#c5dcf5',
   },
-  showMoreText: { fontSize: 13, color: N.accent, fontWeight: '600', letterSpacing: 0.1 },
+  showMoreText: { fontSize: 13, color: '#2563eb', fontWeight: '600' },
 
   // Callout
   callout: {
-    backgroundColor: N.panel,
-    borderRadius: 6,
-    padding: 12,
+    backgroundColor: '#faf9f7',
+    borderRadius: 10,
+    padding: 14,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 12,
     marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#e8e7e3',
   },
-  calloutEmoji: { fontSize: 22 },
-  calloutText: { flex: 1, fontSize: 16, color: N.ink },
+  calloutEmoji: { fontSize: 20 },
+  calloutText: { flex: 1, fontSize: 14, color: '#2d2a26' },
   calloutBtn: {
-    backgroundColor: N.ink,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 4,
+    backgroundColor: '#2563eb',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 8,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
   },
-  calloutBtnText: { color: N.bg, fontSize: 14, fontWeight: '600' },
+  calloutBtnText: { color: '#ffffff', fontSize: 14, fontWeight: '600' },
 
   // Action icon row
   actionRow: {
     flexDirection: 'row',
     justifyContent: 'center',
-    gap: 8,
+    gap: 4,
     marginBottom: 40,
+    backgroundColor: '#faf9f7',
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    marginHorizontal: 4,
   },
   actionIcon: {
     flex: 1,
     alignItems: 'center',
-    paddingVertical: 12,
+    paddingVertical: 10,
+    borderRadius: 8,
   },
 });

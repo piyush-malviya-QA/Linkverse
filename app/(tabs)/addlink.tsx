@@ -45,6 +45,7 @@ export default function AddLink() {
   const [url, setUrl] = useState('');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [autoSaveStatus, setAutoSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const [saveError, setSaveError] = useState<string>('');
   const [linkData, setLinkData] = useState<Partial<Link> | null>(null);
   const [urlError, setUrlError] = useState('');
   const [isPendingAutoAnalysis, setIsPendingAutoAnalysis] = useState(false);
@@ -90,6 +91,28 @@ export default function AddLink() {
 
       const { resolvedUrl, originalUrl } = await resolveUrl(validation.url!);
       console.log('[resolveUrl] resolved:', resolvedUrl, originalUrl !== resolvedUrl ? `(was: ${originalUrl})` : '');
+
+      const existingByOriginal = await findByUrl(validation.url!);
+      if (existingByOriginal) {
+        setUrlError('This link already exists in your collection');
+        setIsAnalyzing(false);
+        setTimeout(() => {
+          clearAll();
+          router.push('/(tabs)');
+        }, 1500);
+        return;
+      }
+
+      const existingByResolved = await findByUrl(resolvedUrl);
+      if (existingByResolved) {
+        setUrlError('This link already exists in your collection');
+        setIsAnalyzing(false);
+        setTimeout(() => {
+          clearAll();
+          router.push('/(tabs)');
+        }, 1500);
+        return;
+      }
 
       const { status, isAuthGated } = await checkLinkStatus(resolvedUrl);
       console.log('[checkLinkStatus] status:', status, '| authGated:', isAuthGated);
@@ -191,7 +214,9 @@ export default function AddLink() {
     try {
       const existing = await findByUrl(link.url);
       if (existing) {
-        showSnack('This link already exists in your collection');
+        const msg = 'This link already exists in your collection';
+        showSnack(msg);
+        setSaveError(msg);
         setAutoSaveStatus('error');
         return;
       }
@@ -352,10 +377,10 @@ export default function AddLink() {
                   <Text style={[styles.statusText, { color: N.accent }]}>Saved · navigating back…</Text>
                 </View>
               )}
-              {autoSaveStatus === 'error' && (
+{autoSaveStatus === 'error' && (
                 <View style={styles.statusRow}>
                   <Ionicons name="alert-circle" size={14} color={N.danger} />
-                  <Text style={[styles.statusText, { color: N.danger }]}>Save failed</Text>
+                  <Text style={[styles.statusText, { color: N.danger }]}>{saveError || 'Save failed'}</Text>
                 </View>
               )}
 
@@ -391,98 +416,107 @@ export default function AddLink() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: N.bg },
+  container: { flex: 1, backgroundColor: '#ffffff' },
 
   // Header
   header: {
     paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#e8e7e3',
   },
   cancelBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
     alignSelf: 'flex-start',
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    backgroundColor: '#faf9f7',
+    borderRadius: 6,
   },
-  cancelText: { fontSize: 14, color: N.inkMuted },
+  cancelText: { fontSize: 14, color: '#767468', fontWeight: '500' },
 
   // Body
   scroll: { flex: 1 },
-  body: { paddingHorizontal: 24, paddingTop: 32, paddingBottom: 40 },
+  body: { paddingHorizontal: 24, paddingTop: 36, paddingBottom: 40 },
 
   // Heading block
-  emoji: { fontSize: 40, marginBottom: 16 },
-  heading: { fontSize: 28, fontWeight: '700', color: N.ink, marginBottom: 6 },
-  subtitle: { fontSize: 15, color: N.inkMuted, marginBottom: 28 },
+  emoji: { fontSize: 44, marginBottom: 18 },
+  heading: { fontSize: 28, fontWeight: '700', color: '#2d2a26', marginBottom: 8, letterSpacing: -0.5 },
+  subtitle: { fontSize: 15, color: '#767468', marginBottom: 32 },
 
   // Input
   inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: N.ruleStrong,
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-    backgroundColor: N.bg,
-    gap: 8,
+    borderColor: '#e8e7e3',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    backgroundColor: '#faf9f7',
+    gap: 10,
     marginBottom: 6,
   },
-  inputWrapperError: { borderColor: N.danger },
+  inputWrapperError: { borderColor: '#dc2626' },
   inputIcon: { flexShrink: 0 },
   urlInput: {
     flex: 1,
-    fontSize: 15,
-    color: N.ink,
+    fontSize: 16,
+    color: '#2d2a26',
     padding: 0,
   },
-  errorText: { fontSize: 13, color: N.danger, marginBottom: 12 },
+  errorText: { fontSize: 13, color: '#dc2626', marginBottom: 12 },
 
   // Buttons
-  buttonRow: { flexDirection: 'row', gap: 10, marginTop: 16 },
+  buttonRow: { flexDirection: 'row', gap: 12, marginTop: 18 },
   pasteBtn: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    backgroundColor: N.panel,
-    borderRadius: 8,
-    paddingVertical: 13,
+    gap: 8,
+    backgroundColor: '#f5f4f1',
+    borderRadius: 10,
+    paddingVertical: 14,
+    borderWidth: 1,
+    borderColor: '#e8e7e3',
   },
-  pasteBtnText: { fontSize: 15, color: N.inkMuted, fontWeight: '500' },
+  pasteBtnText: { fontSize: 15, color: '#767468', fontWeight: '600' },
   saveBtn: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 8,
-    paddingVertical: 13,
+    borderRadius: 10,
+    paddingVertical: 14,
   },
-  saveBtnActive: { backgroundColor: N.ink },
-  saveBtnDisabled: { backgroundColor: N.panel },
+  saveBtnActive: { backgroundColor: '#2563eb' },
+  saveBtnDisabled: { backgroundColor: '#e8e7e3' },
   saveBtnText: { fontSize: 15, fontWeight: '600' },
-  saveBtnTextActive: { color: '#fff' },
-  saveBtnTextDisabled: { color: N.inkFaint },
+  saveBtnTextActive: { color: '#ffffff' },
+  saveBtnTextDisabled: { color: '#9c9a94' },
 
   // Preview card
   previewSection: { marginTop: 28 },
-  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 10 },
-  statusText: { fontSize: 13, color: N.inkMuted },
+  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 12 },
+  statusText: { fontSize: 13, color: '#767468' },
   previewCard: {
     borderWidth: 1,
-    borderColor: N.rule,
-    borderRadius: 8,
-    padding: 14,
-    gap: 4,
+    borderColor: '#e8e7e3',
+    borderRadius: 12,
+    padding: 16,
+    gap: 6,
+    backgroundColor: '#faf9f7',
   },
-  previewTitle: { fontSize: 15, fontWeight: '600', color: N.ink },
-  previewDesc: { fontSize: 13, color: N.inkMuted, lineHeight: 18 },
-  previewDomain: { fontSize: 12, color: N.inkFaint, marginTop: 4 },
-  previewSaved: { fontSize: 12, color: N.inkFaint },
+  previewTitle: { fontSize: 16, fontWeight: '600', color: '#2d2a26', lineHeight: 22 },
+  previewDesc: { fontSize: 14, color: '#767468', lineHeight: 20 },
+  previewDomain: { fontSize: 12, color: '#9c9a94', marginTop: 6 },
+  previewSaved: { fontSize: 12, color: '#9c9a94' },
 
   // Loading
-  loadingBlock: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 20, marginTop: 12 },
-  loadingText: { fontSize: 14, color: N.inkMuted },
+  loadingBlock: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 22, marginTop: 14 },
+  loadingText: { fontSize: 14, color: '#767468' },
 
   // Snackbar
   snack: {
@@ -490,10 +524,15 @@ const styles = StyleSheet.create({
     bottom: 24,
     left: 16,
     right: 16,
-    backgroundColor: N.ink,
-    borderRadius: 8,
-    padding: 12,
+    backgroundColor: '#2d2a26',
+    borderRadius: 10,
+    padding: 14,
     alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    elevation: 4,
   },
-  snackText: { color: '#fff', fontSize: 14, fontWeight: '500' },
+  snackText: { color: '#ffffff', fontSize: 14, fontWeight: '500' },
 });
