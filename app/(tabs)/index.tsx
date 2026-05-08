@@ -1,11 +1,10 @@
 import { useIsFocused } from '@react-navigation/native';
 import { router } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { getLinks, updateLink } from '../../utils/db';
 import {
   Alert,
   FlatList,
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -59,11 +58,10 @@ async function repingStaleLinks(links: LinkType[]): Promise<number> {
   return newDeadCount;
 }
 
-type TabId = 'all' | 'today' | 'pinned' | 'archive';
+type TabId = 'all' | 'pinned' | 'archive';
 
 const TABS: { id: TabId; label: string }[] = [
   { id: 'all', label: 'All' },
-  { id: 'today', label: 'Today' },
   { id: 'pinned', label: 'Pinned' },
   { id: 'archive', label: 'Archive' },
 ];
@@ -78,7 +76,6 @@ const DAY_GROUPS = [
 function EmptyState({ tab }: { tab: TabId }) {
   const messages: Record<TabId, string> = {
     all: 'Tap + to save your first link.',
-    today: 'No links saved today.',
     pinned: 'Pin a link to keep it close.',
     archive: 'Archived links will appear here.',
   };
@@ -94,7 +91,6 @@ function EmptyState({ tab }: { tab: TabId }) {
 export default function Index() {
   const [activeTab, setActiveTab] = useState<TabId>('all');
   const [links, setLinks] = useState<LinkType[]>([]);
-  const swipeStartX = useRef<number | null>(null);
   const isFocused = useIsFocused();
 
   const fetchLinks = async () => {
@@ -143,8 +139,6 @@ export default function Index() {
 
   const getVisible = (): LinkType[] => {
     switch (activeTab) {
-      case 'today':
-        return links.filter(l => l.state !== 'archived' && getSavedDay(l.createdAt) === 'today');
       case 'pinned':
         return links.filter(l => l.pinned);
       case 'archive':
@@ -212,24 +206,7 @@ export default function Index() {
       </View>
 
       {/* Tabs */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.tabsScroll}
-        contentContainerStyle={styles.tabsContainer}
-        onTouchStart={e => { swipeStartX.current = e.nativeEvent.pageX; }}
-        onTouchEnd={e => {
-          if (swipeStartX.current === null) return;
-          const dx = e.nativeEvent.pageX - swipeStartX.current;
-          swipeStartX.current = null;
-          if (Math.abs(dx) < 50) return;
-          const currentIdx = TABS.findIndex(t => t.id === activeTab);
-          const nextIdx = dx < 0
-            ? Math.min(currentIdx + 1, TABS.length - 1)
-            : Math.max(currentIdx - 1, 0);
-          setActiveTab(TABS[nextIdx].id);
-        }}
-      >
+      <View style={styles.tabsContainer}>
         {TABS.map(tab => {
           const count =
             tab.id === 'all' ? nonArchived.length :
@@ -247,7 +224,7 @@ export default function Index() {
             </TouchableOpacity>
           );
         })}
-      </ScrollView>
+      </View>
     </View>
   );
 
@@ -327,9 +304,10 @@ const styles = StyleSheet.create({
   },
 
   // Tabs
-  tabsScroll: { paddingVertical: 10 },
-  tabsContainer: { paddingHorizontal: 12, flexDirection: 'row', gap: 6 },
+  tabsContainer: { paddingHorizontal: 12, paddingVertical: 10, flexDirection: 'row', gap: 6 },
   tab: {
+    flex: 1,
+    alignItems: 'center',
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 8,
