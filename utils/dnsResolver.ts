@@ -16,15 +16,18 @@ export async function resolveDNSHost(url: string): Promise<string> {
       { headers: { Accept: 'application/dns-json' }, signal: controller.signal }
     );
 
-    if (!res.ok) throw new Error('DNS lookup failed');
+    if (!res.ok) return hostname;
 
     const data = await res.json() as { Answer?: { data: string }[] };
     const ip = data.Answer?.find(r => r.data)?.data;
 
-    if (!ip) throw new Error('Could not resolve host');
+    if (!ip) return hostname;
     if (isPrivateIP(ip)) throw new Error('URL resolves to a private address');
 
     return ip;
+  } catch (e) {
+    if ((e as Error).message === 'URL resolves to a private address') throw e;
+    return hostname;
   } finally {
     clearTimeout(timer);
   }

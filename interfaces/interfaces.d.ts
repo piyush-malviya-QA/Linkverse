@@ -15,4 +15,5 @@ export interface Link {
   pinned?: boolean;
   state?: 'unread' | 'archived';
   tags?: string[];
+  author?: string;
 }

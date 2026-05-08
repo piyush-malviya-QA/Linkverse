@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { LinkCard, getSavedDay, getSavedAtLabel } from '../../components/LinkCard';
+import { LinkCard, getSavedDay } from '../../components/LinkCard';
 import { Link as LinkType } from '../../interfaces/interfaces';
 import { checkLinkStatus } from '../../utils/linkChecker';
 import { N } from '../../constants/theme';
@@ -144,9 +144,6 @@ export default function Index() {
   }
 
   const nonArchived = links.filter(l => l.state !== 'archived');
-  const lastSaved = links[0]
-    ? getSavedAtLabel(links[0].createdAt).toLowerCase()
-    : '';
 
   const renderItem = ({ item }: { item: ListItem }) => {
     if (item.type === 'header') {
@@ -171,10 +168,6 @@ export default function Index() {
       {/* Compact single-row header */}
       <View style={styles.compactHeader}>
         <Text style={styles.compactTitle}>🔖 Linkverse</Text>
-        <Text style={styles.compactMeta}>
-          {nonArchived.length} {nonArchived.length === 1 ? 'link' : 'links'}
-          {lastSaved ? ` · ${lastSaved}` : ''}
-        </Text>
       </View>
 
       {/* Tabs */}
@@ -196,17 +189,23 @@ export default function Index() {
           setActiveTab(TABS[nextIdx].id);
         }}
       >
-        {TABS.map(tab => (
-          <TouchableOpacity
-            key={tab.id}
-            onPress={() => setActiveTab(tab.id)}
-            style={[styles.tab, activeTab === tab.id && styles.tabActive]}
-          >
-            <Text style={[styles.tabLabel, activeTab === tab.id && styles.tabLabelActive]}>
-              {tab.label}
-            </Text>
-          </TouchableOpacity>
-        ))}
+        {TABS.map(tab => {
+          const count =
+            tab.id === 'all' ? nonArchived.length :
+            tab.id === 'archive' ? links.filter(l => l.state === 'archived').length :
+            null;
+          return (
+            <TouchableOpacity
+              key={tab.id}
+              onPress={() => setActiveTab(tab.id)}
+              style={[styles.tab, activeTab === tab.id && styles.tabActive]}
+            >
+              <Text style={[styles.tabLabel, activeTab === tab.id && styles.tabLabelActive]}>
+                {tab.label}{count !== null ? ` (${count})` : ''}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
       </ScrollView>
     </View>
   );

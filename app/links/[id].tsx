@@ -2,8 +2,8 @@ import * as Clipboard from 'expo-clipboard';
 import * as Linking from 'expo-linking';
 import { getLinkById, updateLink, deleteLink } from '../../utils/db';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
-import { Alert, Image, ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert, Animated, Image, ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -31,11 +31,100 @@ function PropertyRow({
   );
 }
 
+// ─── Inline rich-text renderer ──────────────────────────────────────────────
+// Supports: **bold**, _italic_, and bare URLs (auto-linked)
+function InlineText({ text }: { text: string }) {
+  // Split on bold, italic, and URLs
+  const parts = text.split(/(\*\*[^*]+\*\*|_[^_]+_|https?:\/\/[^\s)]+)/g);
+  return (
+    <Text style={styles.bodyText}>
+      {parts.map((part, i) => {
+        if (part.startsWith('**') && part.endsWith('**')) {
+          return <Text key={i} style={styles.bold}>{part.slice(2, -2)}</Text>;
+        }
+        if (part.startsWith('_') && part.endsWith('_')) {
+          return <Text key={i} style={styles.italic}>{part.slice(1, -1)}</Text>;
+        }
+        if (/^https?:\/\//.test(part)) {
+          return (
+            <Text key={i} style={styles.inlineLink} onPress={() => Linking.openURL(part)}>
+              {part}
+            </Text>
+          );
+        }
+        return <Text key={i}>{part}</Text>;
+      })}
+    </Text>
+  );
+}
+
+function FormattedDescription({ text }: { text: string }) {
+  // Collapse runs of blank lines to a single blank
+  const lines = text.split('\n').reduce<string[]>((acc, line) => {
+    if (line.trim() === '' && acc.length > 0 && acc[acc.length - 1].trim() === '') return acc;
+    acc.push(line);
+    return acc;
+  }, []);
+
+  return (
+    <View style={styles.descBlock}>
+      {lines.map((line, i) => {
+        const bulletMatch = line.match(/^(\s*)([-•*])\s+(.*)/);
+        const numberedMatch = line.match(/^(\s*)(\d+)\.\s+(.*)/);
+
+        if (bulletMatch) {
+          const indent = Math.floor(bulletMatch[1].length / 2);
+          return (
+            <View key={i} style={[styles.listRow, { marginLeft: indent * 12 }]}>
+              <Text style={styles.bullet}>•</Text>
+              <View style={styles.listContent}><InlineText text={bulletMatch[3]} /></View>
+            </View>
+          );
+        }
+
+        if (numberedMatch) {
+          const indent = Math.floor(numberedMatch[1].length / 2);
+          return (
+            <View key={i} style={[styles.listRow, { marginLeft: indent * 12 }]}>
+              <Text style={styles.bullet}>{numberedMatch[2]}.</Text>
+              <View style={styles.listContent}><InlineText text={numberedMatch[3]} /></View>
+            </View>
+          );
+        }
+
+        if (line.trim() === '') {
+          return <View key={i} style={styles.paragraphGap} />;
+        }
+        return <InlineText key={i} text={line} />;
+      })}
+    </View>
+  );
+}
+// ────────────────────────────────────────────────────────────────────────────
+
 export default function LinkDetails() {
   const { id } = useLocalSearchParams();
   const router = useRouter();
   const [link, setLink] = useState<LinkType | null>(null);
   const [loading, setLoading] = useState(true);
+  const [descExpanded, setDescExpanded] = useState(false);
+  const chevronAnim = useRef(new Animated.Value(0)).current;
+
+  const toggleDesc = () => {
+    const toValue = descExpanded ? 0 : 1;
+    setDescExpanded(v => !v);
+    Animated.spring(chevronAnim, {
+      toValue,
+      useNativeDriver: true,
+      tension: 120,
+      friction: 8,
+    }).start();
+  };
+
+  const chevronRotate = chevronAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0deg', '180deg'],
+  });
 
   const fetchLink = useCallback(async () => {
     try {
@@ -166,6 +255,8 @@ export default function LinkDetails() {
           </View>
         )}
 
+        <View style={styles.divider} />
+
         <View style={styles.body}>
           {/* Title */}
           <Text style={styles.title}>{link.title}</Text>
@@ -187,6 +278,12 @@ export default function LinkDetails() {
               </View>
             </PropertyRow>
 
+            {link.author ? (
+              <PropertyRow icon="person-outline" label="Author">
+                <Text style={styles.propValueText}>{link.author}</Text>
+              </PropertyRow>
+            ) : null}
+
             <PropertyRow icon="time-outline" label="Saved">
               <Text style={styles.propValueText}>{savedAt}</Text>
             </PropertyRow>
@@ -203,22 +300,52 @@ export default function LinkDetails() {
               </PropertyRow>
             )}
 
-            <PropertyRow icon="archive-outline" label="Status">
-              <View style={[styles.statusBadge, isArchived ? styles.statusArchived : styles.statusInbox]}>
-                <Text style={[styles.statusText, isArchived ? styles.statusArchivedText : styles.statusInboxText]}>
-                  {isArchived ? 'Archived' : 'Inbox'}
+            <PropertyRow icon="pulse-outline" label="Health">
+              <View style={[
+                styles.statusBadge,
+                link.status === 'ok' ? styles.healthAlive :
+                link.status === 'dead' ? styles.healthDead : styles.healthUnknown,
+              ]}>
+                <Text style={[
+                  styles.statusText,
+                  link.status === 'ok' ? styles.healthAliveText :
+                  link.status === 'dead' ? styles.healthDeadText : styles.healthUnknownText,
+                ]}>
+                  {link.status === 'ok' ? 'Alive' : link.status === 'dead' ? 'Dead' : 'Unknown'}
                 </Text>
               </View>
             </PropertyRow>
-          </View>
 
-          <View style={styles.divider} />
+            {link.lastCheckedAt ? (
+              <PropertyRow icon="checkmark-circle-outline" label="Checked">
+                <Text style={styles.propValueText}>
+                  {new Date(link.lastCheckedAt).toLocaleString(undefined, {
+                    month: 'short', day: 'numeric', year: 'numeric',
+                    hour: '2-digit', minute: '2-digit',
+                  })}
+                </Text>
+              </PropertyRow>
+            ) : null}
+          </View>
 
           {/* Description */}
           {link.description ? (
             <>
               <Text style={styles.sectionLabel}>Description</Text>
-              <Text style={styles.bodyText}>{link.description}</Text>
+              <View>
+                <View style={descExpanded ? undefined : styles.descCollapsed} pointerEvents={descExpanded ? 'auto' : 'none'}>
+                  <FormattedDescription text={link.description} />
+                </View>
+                {!descExpanded && (
+                  <View style={styles.descFade} pointerEvents="none" />
+                )}
+              </View>
+              <TouchableOpacity onPress={toggleDesc} style={styles.showMoreBtn} activeOpacity={0.7}>
+                <Animated.View style={{ transform: [{ rotate: chevronRotate }] }}>
+                  <Ionicons name="chevron-down" size={12} color={N.accent} />
+                </Animated.View>
+                <Text style={styles.showMoreText}>{descExpanded ? 'Show less' : 'Show more'}</Text>
+              </TouchableOpacity>
             </>
           ) : null}
 
@@ -231,6 +358,8 @@ export default function LinkDetails() {
               <Ionicons name="open-outline" size={11} color={N.bg} />
             </TouchableOpacity>
           </View>
+
+          <View style={styles.divider} />
 
           {/* Action icon row */}
           <View style={styles.actionRow}>
@@ -352,6 +481,14 @@ const styles = StyleSheet.create({
   statusInboxText: { color: N.tagGreenText },
   statusArchivedText: { color: N.inkMuted },
 
+  // Health badge
+  healthAlive: { backgroundColor: N.tagGreen },
+  healthDead: { backgroundColor: '#fde8e8' },
+  healthUnknown: { backgroundColor: N.panel },
+  healthAliveText: { color: N.tagGreenText },
+  healthDeadText: { color: '#c0392b' },
+  healthUnknownText: { color: N.inkMuted },
+
   // Divider
   divider: { height: 1, backgroundColor: N.rule, marginVertical: 10 },
 
@@ -364,7 +501,42 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
     marginBottom: 6,
   },
-  bodyText: { fontSize: 16, lineHeight: 24, color: N.ink, marginBottom: 20 },
+  bodyText: { fontSize: 16, lineHeight: 24, color: N.ink },
+
+  // Formatted description
+  descBlock: { marginBottom: 4 },
+  descCollapsed: { maxHeight: 120, overflow: 'hidden' },
+  descFade: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: 40,
+    backgroundColor: 'transparent',
+  },
+  listRow: { flexDirection: 'row', alignItems: 'flex-start' },
+  bullet: { fontSize: 16, lineHeight: 24, color: N.inkMuted, marginRight: 6, minWidth: 14 },
+  listContent: { flex: 1 },
+  paragraphGap: { height: 6 },
+  bold: { fontWeight: '700', color: N.ink },
+  italic: { fontStyle: 'italic', color: N.ink },
+  inlineLink: { color: N.accent, textDecorationLine: 'underline' },
+
+  showMoreBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    alignSelf: 'center',
+    marginTop: 8,
+    marginBottom: 16,
+    paddingVertical: 6,
+    paddingHorizontal: 14,
+    backgroundColor: N.accentSoft,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#c5dcf5',
+  },
+  showMoreText: { fontSize: 13, color: N.accent, fontWeight: '600', letterSpacing: 0.1 },
 
   // Callout
   callout: {

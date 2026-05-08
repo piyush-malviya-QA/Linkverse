@@ -86,8 +86,13 @@ export default function AddLink() {
     setAutoSaveStatus('idle');
 
     try {
+      console.log('[analyzeUrl] ▶ input:', validation.url);
+
       const { resolvedUrl, originalUrl } = await resolveUrl(validation.url!);
+      console.log('[resolveUrl] resolved:', resolvedUrl, originalUrl !== resolvedUrl ? `(was: ${originalUrl})` : '');
+
       const { status, isAuthGated } = await checkLinkStatus(resolvedUrl);
+      console.log('[checkLinkStatus] status:', status, '| authGated:', isAuthGated);
 
       if (status === 'dead') {
         setUrlError('This link appears to be dead. Please check the URL.');
@@ -100,14 +105,18 @@ export default function AddLink() {
       let preview = { title: 'Link', description: '', image: null as string | null };
       let favicon: string | null = null;
 
+      let oEmbedAuthor: string | null = null;
       const oEmbed = await fetchOEmbed(resolvedUrl);
       if (oEmbed) {
+        console.log('[oEmbed] ✓ provider:', oEmbed.provider, '| title:', oEmbed.title, '| author:', oEmbed.author, '| thumbnail:', oEmbed.thumbnail);
+        oEmbedAuthor = oEmbed.author;
         preview = {
           title: oEmbed.title || 'Link',
-          description: oEmbed.author ? `by ${oEmbed.author}` : '',
+          description: '',
           image: oEmbed.thumbnail,
         };
       } else {
+        console.log('[oEmbed] ✗ no provider matched — falling back to link-preview-js');
         try {
           const previewTimeout = new Promise<never>((_, reject) =>
             setTimeout(() => reject(new Error('preview timeout')), 10000)
@@ -125,25 +134,32 @@ export default function AddLink() {
             previewTimeout,
           ]);
           if ('title' in result) {
+            console.log('[link-preview-js] ✓ title:', result.title, '| description:', result.description, '| images:', result.images, '| favicons:', result.favicons);
+            const isSubstackNote = /substack\.com\/@[^/]+\/note\//.test(resolvedUrl);
+            const firstDescLine = result.description?.split('\n').find(l => l.trim()) || '';
             preview = {
-              title: result.title || 'Link',
+              title: isSubstackNote && firstDescLine ? firstDescLine : (result.title || 'Link'),
               description: result.description || '',
               image: result.images?.[0] || null,
             };
             favicon = result.favicons?.[0] || null;
           }
-        } catch { /* fallback to basic preview */ }
+        } catch (e) {
+          console.warn('[link-preview-js] ✗ failed:', e);
+        }
       }
 
       if (!isMountedRef.current) return;
 
       const domain = new URL(resolvedUrl).hostname.replace(/^www\./, '');
       const platformInfo = getPlatform(resolvedUrl);
+      console.log('[platform] domain:', domain, '| platform:', platformInfo?.name ?? 'none');
 
       const newLinkData: Partial<Link> = {
         id: await generateLinkId(),
         title: preview.title,
         description: preview.description,
+        author: oEmbedAuthor ?? undefined,
         url: resolvedUrl,
         originalUrl: originalUrl !== resolvedUrl ? originalUrl : undefined,
         status,
@@ -154,6 +170,7 @@ export default function AddLink() {
         favicon: favicon || `https://icons.duckduckgo.com/ip3/${domain}.ico`,
         createdAt: new Date().toISOString(),
       };
+      console.log('[analyzeUrl] ◀ final data:', JSON.stringify(newLinkData, null, 2));
 
       setLinkData(newLinkData);
       setAutoSaveStatus('saving');

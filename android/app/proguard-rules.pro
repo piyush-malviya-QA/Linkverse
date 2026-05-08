@@ -10,20 +10,5 @@
 # react-native-reanimated
 -keep class com.swmansion.reanimated.** { *; }
 -keep class com.facebook.react.turbomodule.** { *; }
--keep class com.facebook.react.fabric.** { *; }
-
-# Expo modules
--keep class expo.modules.** { *; }
--keep class com.facebook.hermes.** { *; }
--keep class com.facebook.jni.** { *; }
-
-# Keep JavaScript interface classes
--keepclassmembers class * {
-    @android.webkit.JavascriptInterface <methods>;
-}
-
-# Prevent stripping R8 metadata needed by React Native
--keepattributes SourceFile,LineNumberTable
--renamesourcefileattribute SourceFile
 
 # Add any project specific keep options here:

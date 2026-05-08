@@ -7,6 +7,7 @@ import { Link } from '../interfaces/interfaces';
 const DB_NAME = 'linkverse.db';
 const MIGRATION_KEY = 'db_migrated_v1';
 const MIGRATION_KEY_V2 = 'db_migrated_v2';
+const MIGRATION_KEY_V3 = 'db_migrated_v3';
 const LEGACY_FILE_URI = FileSystem.documentDirectory + 'links.json';
 
 let _dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
@@ -40,12 +41,14 @@ export async function initDb(): Promise<void> {
       created_at TEXT NOT NULL,
       pinned INTEGER NOT NULL DEFAULT 0,
       state TEXT NOT NULL DEFAULT 'unread',
-      tags TEXT NOT NULL DEFAULT '[]'
+      tags TEXT NOT NULL DEFAULT '[]',
+      author TEXT
     );
   `);
 
   await runMigration(db);
   await runMigrationV2(db);
+  await runMigrationV3(db);
 }
 
 async function runMigration(db: SQLite.SQLiteDatabase): Promise<void> {
@@ -105,6 +108,19 @@ async function runMigrationV2(db: SQLite.SQLiteDatabase): Promise<void> {
   await AsyncStorage.setItem(MIGRATION_KEY_V2, 'true');
 }
 
+async function runMigrationV3(db: SQLite.SQLiteDatabase): Promise<void> {
+  const already = await AsyncStorage.getItem(MIGRATION_KEY_V3);
+  if (already === 'true') return;
+
+  try {
+    await db.execAsync('ALTER TABLE links ADD COLUMN author TEXT;');
+  } catch {
+    // Column already exists — safe to ignore
+  }
+
+  await AsyncStorage.setItem(MIGRATION_KEY_V3, 'true');
+}
+
 function rowToLink(row: Record<string, unknown>): Link {
   return {
     id: row.id as string,
@@ -123,6 +139,7 @@ function rowToLink(row: Record<string, unknown>): Link {
     pinned: row.pinned === 1,
     state: (row.state as Link['state']) ?? 'unread',
     tags: JSON.parse((row.tags as string) ?? '[]'),
+    author: (row.author as string) ?? undefined,
   };
 }
 
@@ -157,8 +174,8 @@ export async function saveLink(link: Link): Promise<void> {
   await db.runAsync(
     `INSERT OR IGNORE INTO links
       (id, url, original_url, status, title, description, domain,
-       platform, platform_icon, image, favicon, created_at, pinned, state, tags)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       platform, platform_icon, image, favicon, created_at, pinned, state, tags, author)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       link.id,
       link.url,
@@ -175,6 +192,7 @@ export async function saveLink(link: Link): Promise<void> {
       link.pinned ? 1 : 0,
       link.state ?? 'unread',
       JSON.stringify(link.tags ?? []),
+      link.author ?? null,
     ]
   );
 }
@@ -196,6 +214,7 @@ export async function updateLink(id: string, changes: Partial<Link>): Promise<vo
     pinned: 'pinned',
     state: 'state',
     tags: 'tags',
+    author: 'author',
   };
 
   const setClauses: string[] = [];
