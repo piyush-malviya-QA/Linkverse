@@ -423,7 +423,7 @@ const styles = StyleSheet.create({
   cover: {
     height: 180,
     borderRadius: 0,
-    paddingBottom: 1,
+    marginBottom: 10,
   },
 
   // Emoji
@@ -453,11 +453,11 @@ const styles = StyleSheet.create({
     color: '#2d2a26',
     letterSpacing: -0.3,
     lineHeight: 30,
-    marginBottom: 8,
+    marginBottom: 0,
   },
 
   // Properties
-  props: { marginBottom: 20 },
+  props: { marginBottom: 10 },
   propRow: { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 6, minHeight: 30 },
   propLabelCol: {
     flexDirection: 'row',
@@ -552,6 +552,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     marginBottom: 16,
+    marginTop: 16,
     borderWidth: 1,
     borderColor: '#e8e7e3',
   },
@@ -573,7 +574,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'center',
     gap: 4,
-    marginBottom: 40,
+    marginBottom: 10,
     backgroundColor: '#faf9f7',
     paddingVertical: 8,
     paddingHorizontal: 16,
