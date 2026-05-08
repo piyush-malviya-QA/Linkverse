@@ -47,7 +47,6 @@ export function getSavedAtLabel(createdAt: string): string {
 
 export const LinkCard: React.FC<LinkRowProps> = ({ link, onOpen }) => {
   const savedAt = getSavedAtLabel(link.createdAt);
-  const firstTag = link.tags?.[0];
 
   const thumbnailUri = link.image || (link.favicon?.startsWith('http') ? link.favicon : null);
   const platformLabel = link.platform || link.domain;
@@ -74,6 +73,15 @@ export const LinkCard: React.FC<LinkRowProps> = ({ link, onOpen }) => {
               {link.title}
             </Text>
           </View>
+          {link.tags && link.tags.length > 0 && (
+            <View style={styles.tagRow}>
+              {link.tags.map(tag => (
+                <View key={tag} style={[styles.tagChip, { backgroundColor: tagColor(tag).bg }]}>
+                  <Text style={[styles.tagText, { color: tagColor(tag).fg }]}>{tag}</Text>
+                </View>
+              ))}
+            </View>
+          )}
           <View style={styles.metaRow}>
             <Image source={{ uri: faviconServiceUri }} style={styles.faviconIcon} />
             <Text style={styles.meta} numberOfLines={1}>
@@ -83,13 +91,6 @@ export const LinkCard: React.FC<LinkRowProps> = ({ link, onOpen }) => {
             </Text>
           </View>
         </View>
-
-        {/* Tag chip */}
-        {firstTag && (
-          <View style={[styles.tagChip, { backgroundColor: tagColor(firstTag).bg }]}>
-            <Text style={[styles.tagText, { color: tagColor(firstTag).fg }]}>{firstTag}</Text>
-          </View>
-        )}
       </TouchableOpacity>
   );
 };
@@ -168,6 +169,12 @@ const styles = StyleSheet.create({
   },
   dot: {
     color: '#9c9a94',
+  },
+  tagRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginBottom: 5,
   },
   tagChip: {
     paddingHorizontal: 8,

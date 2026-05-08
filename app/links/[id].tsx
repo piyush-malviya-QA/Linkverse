@@ -1,13 +1,13 @@
 import * as Clipboard from 'expo-clipboard';
 import * as Linking from 'expo-linking';
-import { getLinkById, updateLink, deleteLink } from '../../utils/db';
+import { getLinkById, updateLink, deleteLink, getCollectionById } from '../../utils/db';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Animated, Image, ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { Link as LinkType } from '../../interfaces/interfaces';
+import { Link as LinkType, Collection } from '../../interfaces/interfaces';
 import { N } from '../../constants/theme';
 import { getSavedAtLabel } from '../../components/LinkCard';
 
@@ -106,6 +106,7 @@ export default function LinkDetails() {
   const { id } = useLocalSearchParams();
   const router = useRouter();
   const [link, setLink] = useState<LinkType | null>(null);
+  const [collection, setCollection] = useState<Collection | null>(null);
   const [loading, setLoading] = useState(true);
   const [descExpanded, setDescExpanded] = useState(false);
   const chevronAnim = useRef(new Animated.Value(0)).current;
@@ -130,6 +131,12 @@ export default function LinkDetails() {
     try {
       const found = await getLinkById(id as string);
       setLink(found);
+      if (found?.collectionId) {
+        const col = await getCollectionById(found.collectionId);
+        setCollection(col);
+      } else {
+        setCollection(null);
+      }
     } catch {
       Alert.alert('Error', 'Could not load link details');
     } finally {
@@ -303,6 +310,14 @@ export default function LinkDetails() {
                       <Text style={styles.tagText}>{tag}</Text>
                     </View>
                   ))}
+                </View>
+              </PropertyRow>
+            )}
+
+            {collection && (
+              <PropertyRow icon="folder-outline" label="Collection">
+                <View style={[styles.collectionPill, { backgroundColor: collection.color || '#e8e7e3' }]}>
+                  <Text style={styles.collectionPillText}>{collection.name}</Text>
                 </View>
               </PropertyRow>
             )}
@@ -514,6 +529,10 @@ const styles = StyleSheet.create({
   tagsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   tagChip: { backgroundColor: '#d3e5ef', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 6, borderWidth: 0.5, borderColor: 'rgba(0,0,0,0.06)' },
   tagText: { fontSize: 12, color: '#183347', fontWeight: '600' },
+
+  // Collection
+  collectionPill: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 6, borderWidth: 0.5, borderColor: 'rgba(0,0,0,0.08)' },
+  collectionPillText: { fontSize: 12, color: '#ffffff', fontWeight: '600' },
 
   // Status badge
   statusBadge: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6 },

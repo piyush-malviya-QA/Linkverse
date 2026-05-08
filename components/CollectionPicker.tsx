@@ -5,11 +5,11 @@ import {
   KeyboardAvoidingView,
   Modal,
   Platform,
+  Pressable,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
-  TouchableWithoutFeedback,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -17,7 +17,7 @@ import { N } from '../constants/theme';
 import { Collection } from '../interfaces/interfaces';
 import { getCollections, createCollection } from '../utils/db';
 
-const COLORS = ['#2563eb', '#059669', '#7c3aed', '#ea580c', '#db2777', '#ca8a04'];
+const COLLECTION_ICONS = ['📚', '🧪', '🎨', '📥', '📁', '🗂️', '🔖', '💡', '🎯', '📦'];
 
 interface CollectionPickerProps {
   selectedId: string | null;
@@ -44,18 +44,19 @@ export function CollectionPicker({ selectedId, onSelect }: CollectionPickerProps
   };
 
   useEffect(() => {
+    fetchCollections();
+  }, []);
+
+  useEffect(() => {
     if (visible) fetchCollections();
   }, [visible]);
-
-  const selected = collections.find(c => c.id === selectedId);
 
   const handleCreate = async () => {
     const name = newName.trim();
     if (!name) return;
     setCreating(true);
     try {
-      const color = COLORS[collections.length % COLORS.length];
-      const col = await createCollection(name, color);
+      const col = await createCollection(name);
       setCollections(prev => [...prev, col]);
       onSelect(col.id);
       setNewName('');
@@ -68,6 +69,16 @@ export function CollectionPicker({ selectedId, onSelect }: CollectionPickerProps
     }
   };
 
+  const close = () => {
+    setVisible(false);
+    setShowNewInput(false);
+    Keyboard.dismiss();
+  };
+
+  const getIcon = (index: number) => COLLECTION_ICONS[index % COLLECTION_ICONS.length];
+
+  const selected = collections.find(c => c.id === selectedId);
+
   return (
     <>
       <TouchableOpacity
@@ -75,92 +86,161 @@ export function CollectionPicker({ selectedId, onSelect }: CollectionPickerProps
         onPress={() => setVisible(true)}
         activeOpacity={0.7}
       >
-        <Ionicons name={selectedId ? 'folder' : 'folder-open-outline'} size={18} color={selected ? (selected.color || N.accent) : N.inkFaint} />
-        <Text style={[styles.triggerText, !selectedId && styles.triggerPlaceholder]}>
-          {selected ? selected.name : 'No collection'}
-        </Text>
-        <Ionicons name="chevron-down" size={16} color={N.inkFaint} />
+        {selected ? (
+          <>
+            <Text style={styles.triggerIcon}>
+              {getIcon(collections.indexOf(selected))}
+            </Text>
+            <Text style={styles.triggerText}>{selected.name}</Text>
+          </>
+        ) : (
+          <>
+            <Ionicons name="add" size={14} color={N.inkMuted} />
+            <Text style={[styles.triggerText, styles.triggerPlaceholder]}>
+              Add to collection
+            </Text>
+          </>
+        )}
+        <Ionicons name="chevron-forward" size={12} color={N.inkFaint} />
       </TouchableOpacity>
 
       <Modal
         visible={visible}
         animationType="slide"
         transparent
-        onRequestClose={() => setVisible(false)}
+        onRequestClose={close}
       >
-        <TouchableWithoutFeedback onPress={() => { setVisible(false); Keyboard.dismiss(); }}>
-          <View style={styles.backdrop} />
-        </TouchableWithoutFeedback>
+        <View style={styles.overlay}>
+          <Pressable style={styles.backdrop} onPress={close} />
 
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.sheetWrapper}
-        >
-          <View style={styles.sheet}>
-            <View style={styles.handle} />
+          <KeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            style={styles.sheetContainer}
+          >
+            <View style={styles.sheet}>
+              {/* Handle */}
+              <View style={styles.handle} />
 
-            <View style={styles.sheetHeader}>
-              <Text style={styles.sheetTitle}>Collection</Text>
-              <TouchableOpacity onPress={() => setVisible(false)}>
-                <Ionicons name="close" size={22} color={N.inkMuted} />
-              </TouchableOpacity>
-            </View>
-
-            {loading ? (
-              <View style={styles.loading}>
-                <ActivityIndicator size="small" color={N.accent} />
-              </View>
-            ) : (
-              <>
-                <TouchableOpacity
-                  style={[styles.option, !selectedId && styles.optionSelected]}
-                  onPress={() => { onSelect(null); setVisible(false); }}
-                >
-                  <Ionicons name="folder-open-outline" size={18} color={N.inkFaint} />
-                  <Text style={styles.optionText}>None</Text>
-                  {!selectedId && <Ionicons name="checkmark" size={18} color={N.accent} style={styles.check} />}
-                </TouchableOpacity>
-
-                {collections.map(col => (
+              {/* Header */}
+              <View style={styles.sheetHeader}>
+                <Text style={styles.sheetTitle}>Choose collection</Text>
+                {!showNewInput && (
                   <TouchableOpacity
-                    key={col.id}
-                    style={[styles.option, selectedId === col.id && styles.optionSelected]}
-                    onPress={() => { onSelect(col.id); setVisible(false); }}
+                    onPress={() => setShowNewInput(true)}
+                    style={styles.newBtn}
+                    activeOpacity={0.6}
                   >
-                    <View style={[styles.dot, { backgroundColor: col.color || N.accent }]} />
-                    <Text style={styles.optionText}>{col.name}</Text>
-                    {selectedId === col.id && <Ionicons name="checkmark" size={18} color={N.accent} style={styles.check} />}
-                  </TouchableOpacity>
-                ))}
-
-                {showNewInput ? (
-                  <View style={styles.newRow}>
-                    <TextInput
-                      value={newName}
-                      onChangeText={setNewName}
-                      onSubmitEditing={handleCreate}
-                      placeholder="Collection name"
-                      placeholderTextColor={N.inkFaint}
-                      autoFocus
-                      style={styles.newInput}
-                      editable={!creating}
-                    />
-                    <TouchableOpacity onPress={handleCreate} disabled={creating || !newName.trim()}>
-                      <Text style={[styles.newBtn, (creating || !newName.trim()) && styles.newBtnDisabled]}>
-                        {creating ? '…' : 'Create'}
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-                ) : (
-                  <TouchableOpacity style={styles.newOption} onPress={() => setShowNewInput(true)}>
-                    <Ionicons name="add" size={18} color={N.accent} />
-                    <Text style={styles.newOptionText}>New collection</Text>
+                    <Ionicons name="add" size={13} color={N.accent} />
+                    <Text style={styles.newBtnText}>New</Text>
                   </TouchableOpacity>
                 )}
-              </>
-            )}
-          </View>
-        </KeyboardAvoidingView>
+              </View>
+
+              {/* Inline creation form */}
+              {showNewInput && (
+                <View style={styles.newRow}>
+                  <TextInput
+                    value={newName}
+                    onChangeText={setNewName}
+                    onSubmitEditing={handleCreate}
+                    placeholder="Collection name"
+                    placeholderTextColor={N.inkFaint}
+                    autoFocus
+                    style={styles.newInput}
+                    editable={!creating}
+                  />
+                  <TouchableOpacity
+                    onPress={handleCreate}
+                    disabled={creating || !newName.trim()}
+                    style={[
+                      styles.createBtn,
+                      (!newName.trim() || creating) && styles.createBtnDisabled,
+                    ]}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={styles.createBtnText}>
+                      {creating ? '…' : 'Create'}
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => {
+                      setShowNewInput(false);
+                      setNewName('');
+                    }}
+                    style={styles.cancelNewBtn}
+                    hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+                  >
+                    <Ionicons name="close" size={14} color={N.inkMuted} />
+                  </TouchableOpacity>
+                </View>
+              )}
+
+              {/* Options list */}
+              {loading ? (
+                <View style={styles.loading}>
+                  <ActivityIndicator size="small" color={N.accent} />
+                </View>
+              ) : (
+                <View style={styles.listContainer}>
+                  {/* No collection option */}
+                  <Pressable
+                    style={[
+                      styles.option,
+                      selectedId === null && styles.optionSelected,
+                    ]}
+                    onPress={() => {
+                      onSelect(null);
+                      close();
+                    }}
+                  >
+                    <View style={styles.noIconBox}>
+                      <Ionicons name="close" size={12} color={N.inkMuted} />
+                    </View>
+                    <Text style={styles.optionText}>No collection</Text>
+                    {selectedId === null && (
+                      <Ionicons
+                        name="checkmark"
+                        size={14}
+                        color={N.accent}
+                      />
+                    )}
+                  </Pressable>
+
+                  {/* Collection items */}
+                  {collections.map((col, idx) => (
+                    <Pressable
+                      key={col.id}
+                      style={[
+                        styles.option,
+                        selectedId === col.id && styles.optionSelected,
+                      ]}
+                      onPress={() => {
+                        onSelect(col.id);
+                        close();
+                      }}
+                    >
+                      <Text style={styles.collectionIcon}>
+                        {getIcon(idx)}
+                      </Text>
+                      <Text
+                        style={[styles.optionText, styles.optionName]}
+                      >
+                        {col.name}
+                      </Text>
+                      {selectedId === col.id && (
+                        <Ionicons
+                          name="checkmark"
+                          size={14}
+                          color={N.accent}
+                        />
+                      )}
+                    </Pressable>
+                  ))}
+                </View>
+              )}
+            </View>
+          </KeyboardAvoidingView>
+        </View>
       </Modal>
     </>
   );
@@ -168,44 +248,57 @@ export function CollectionPicker({ selectedId, onSelect }: CollectionPickerProps
 
 const styles = StyleSheet.create({
   trigger: {
+    width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     borderWidth: 1,
     borderColor: N.rule,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 14,
+    borderRadius: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
     backgroundColor: N.panel,
+  },
+  triggerIcon: {
+    fontSize: 16,
+    lineHeight: 20,
   },
   triggerText: {
     flex: 1,
-    fontSize: 15,
+    fontSize: 14,
     color: N.ink,
     fontWeight: '500',
   },
   triggerPlaceholder: {
-    color: N.inkFaint,
+    color: N.inkMuted,
     fontWeight: '400',
   },
 
-  backdrop: {
+  // Modal overlay
+  overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.3)',
+    justifyContent: 'flex-end',
   },
-  sheetWrapper: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
+  backdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(15,15,15,0.4)',
+  },
+  sheetContainer: {
+    width: '100%',
+    backgroundColor: N.bg,
+    borderTopLeftRadius: 12,
+    borderTopRightRadius: 12,
   },
   sheet: {
-    backgroundColor: '#ffffff',
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
+    backgroundColor: N.bg,
+    borderTopLeftRadius: 12,
+    borderTopRightRadius: 12,
+    paddingHorizontal: 16,
     paddingBottom: Platform.OS === 'ios' ? 36 : 20,
-    maxHeight: '70%' as any,
+    maxHeight: '75%',
   },
+
+  // Handle
   handle: {
     width: 36,
     height: 4,
@@ -213,92 +306,116 @@ const styles = StyleSheet.create({
     borderRadius: 2,
     alignSelf: 'center',
     marginTop: 10,
-    marginBottom: 10,
+    marginBottom: 14,
   },
 
+  // Header
   sheetHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: N.rule,
+    marginBottom: 12,
   },
   sheetTitle: {
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: '600',
     color: N.ink,
   },
+  newBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingVertical: 4,
+  },
+  newBtnText: {
+    fontSize: 13,
+    color: N.accent,
+    fontWeight: '500',
+  },
 
+  // New collection inline form
+  newRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 8,
+    backgroundColor: N.panel,
+    borderRadius: 6,
+    marginBottom: 10,
+  },
+  newInput: {
+    flex: 1,
+    fontSize: 13,
+    color: N.ink,
+    borderWidth: 1,
+    borderColor: N.ruleStrong,
+    borderRadius: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    backgroundColor: N.bg,
+  },
+  createBtn: {
+    backgroundColor: N.accent,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 4,
+  },
+  createBtnDisabled: {
+    backgroundColor: N.ruleStrong,
+  },
+  createBtnText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#fff',
+  },
+  cancelNewBtn: {
+    paddingHorizontal: 4,
+    paddingVertical: 2,
+  },
+
+  // Loading
   loading: {
     paddingVertical: 40,
     alignItems: 'center',
   },
 
+  // List
+  listContainer: {
+    paddingBottom: 8,
+  },
   option: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    paddingVertical: 14,
-    paddingHorizontal: 20,
-    borderBottomWidth: 1,
-    borderBottomColor: N.rule,
+    paddingVertical: 10,
+    paddingHorizontal: 10,
+    borderRadius: 4,
+    marginBottom: 2,
   },
   optionSelected: {
-    backgroundColor: N.accentSoft,
+    backgroundColor: N.hover,
   },
   optionText: {
     flex: 1,
-    fontSize: 15,
+    fontSize: 14,
     color: N.ink,
   },
-  dot: {
-    width: 14,
-    height: 14,
-    borderRadius: 4,
-  },
-  check: {
-    flexShrink: 0,
-  },
-
-  newOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 14,
-    paddingHorizontal: 20,
-  },
-  newOptionText: {
-    fontSize: 15,
-    color: N.accent,
+  optionName: {
     fontWeight: '500',
   },
-
-  newRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-  },
-  newInput: {
-    flex: 1,
-    fontSize: 15,
-    color: N.ink,
-    borderWidth: 1,
-    borderColor: N.rule,
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+  noIconBox: {
+    width: 24,
+    height: 24,
+    borderRadius: 4,
     backgroundColor: N.panel,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  newBtn: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: N.accent,
-  },
-  newBtnDisabled: {
-    color: N.inkFaint,
+  collectionIcon: {
+    fontSize: 18,
+    lineHeight: 24,
+    width: 24,
+    textAlign: 'center',
   },
 });

@@ -10,6 +10,7 @@ const MIGRATION_KEY_V2 = 'db_migrated_v2';
 const MIGRATION_KEY_V3 = 'db_migrated_v3';
 const MIGRATION_KEY_V4 = 'db_migrated_v4';
 const MIGRATION_KEY_V5 = 'db_migrated_v5';
+const MIGRATION_KEY_V6 = 'db_migrated_v6';
 const LEGACY_FILE_URI = FileSystem.documentDirectory + 'links.json';
 
 let _dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
@@ -53,6 +54,7 @@ export async function initDb(): Promise<void> {
   await runMigrationV3(db);
   await runMigrationV4(db);
   await runMigrationV5(db);
+  await runMigrationV6(db);
 }
 
 async function runMigration(db: SQLite.SQLiteDatabase): Promise<void> {
@@ -163,6 +165,34 @@ async function runMigrationV5(db: SQLite.SQLiteDatabase): Promise<void> {
   }
 
   await AsyncStorage.setItem(MIGRATION_KEY_V5, 'true');
+}
+
+async function runMigrationV6(db: SQLite.SQLiteDatabase): Promise<void> {
+  const already = await AsyncStorage.getItem(MIGRATION_KEY_V6);
+  if (already === 'true') return;
+
+  try {
+    const count = await db.getFirstAsync<{ c: number }>('SELECT COUNT(*) as c FROM collections');
+    if ((count?.c ?? 0) === 0) {
+      const defaults = [
+        { id: 'col_default_reading', name: 'Reading queue', icon: '📚', color: '#2563eb', sort: 0 },
+        { id: 'col_default_research', name: 'Research vault', icon: '🧪', color: '#059669', sort: 1 },
+        { id: 'col_default_design', name: 'Design files', icon: '🎨', color: '#7c3aed', sort: 2 },
+        { id: 'col_default_inbox', name: 'Inbox', icon: '📥', color: '#ea580c', sort: 3 },
+      ];
+      const now = new Date().toISOString();
+      for (const d of defaults) {
+        await db.runAsync(
+          'INSERT OR IGNORE INTO collections (id, name, color, sort_order, created_at) VALUES (?, ?, ?, ?, ?)',
+          [d.id, d.name, d.color, d.sort, now]
+        );
+      }
+    }
+  } catch {
+    // Seeding failure is non-fatal
+  }
+
+  await AsyncStorage.setItem(MIGRATION_KEY_V6, 'true');
 }
 
 function rowToLink(row: Record<string, unknown>): Link {
@@ -299,6 +329,22 @@ export async function deleteLinks(ids: string[]): Promise<void> {
   const db = await getDb();
   const placeholders = ids.map(() => '?').join(', ');
   await db.runAsync(`DELETE FROM links WHERE id IN (${placeholders})`, ids);
+}
+
+export async function getCollectionById(id: string): Promise<Collection | null> {
+  const db = await getDb();
+  const row = await db.getFirstAsync<Record<string, unknown>>(
+    'SELECT * FROM collections WHERE id = ?',
+    [id]
+  );
+  if (!row) return null;
+  return {
+    id: row.id as string,
+    name: row.name as string,
+    color: (row.color as string) ?? undefined,
+    sortOrder: row.sort_order as number,
+    createdAt: row.created_at as string,
+  };
 }
 
 export async function getCollections(): Promise<Collection[]> {

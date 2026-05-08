@@ -1,4 +1,4 @@
-import { saveLink, findByUrl } from '../../utils/db';
+import { saveLink, findByUrl, getDistinctTags } from '../../utils/db';
 import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -55,12 +55,17 @@ export default function AddLink() {
   const [ignored, setIgnored] = useState(false);
   const [tags, setTags] = useState<string[]>([]);
   const [collectionId, setCollectionId] = useState<string | null>(null);
+  const [allTags, setAllTags] = useState<string[]>([]);
 
   const { sharedUrl } = useLocalSearchParams();
   const isMountedRef = useRef(true);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sharedUrlTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const processedSharedUrlRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    getDistinctTags().then(setAllTags).catch(() => {});
+  }, []);
 
   const showSnack = (msg: string) => {
     setSnackMsg(msg);
@@ -376,20 +381,23 @@ export default function AddLink() {
             </View>
           )}
 
-          {/* Tags */}
-          {linkData && (
-            <>
-              <View style={styles.tagSection}>
-                <Text style={styles.sectionLabel}>Tags</Text>
-                <TagInput tags={tags} onChange={setTags} placeholder="Add tag…" />
-              </View>
+          {/* Collection */}
+          <View style={styles.collectionSection}>
+            <View style={styles.sectionLabelRow}>
+              <Ionicons name="file-tray-full-outline" size={11} color={N.inkFaint} />
+              <Text style={styles.sectionLabel}>Collection</Text>
+            </View>
+            <CollectionPicker selectedId={collectionId} onSelect={setCollectionId} />
+          </View>
 
-              <View style={styles.collectionSection}>
-                <Text style={styles.sectionLabel}>Collection</Text>
-                <CollectionPicker selectedId={collectionId} onSelect={setCollectionId} />
-              </View>
-            </>
-          )}
+          {/* Tags */}
+          <View style={styles.tagSection}>
+            <View style={styles.sectionLabelRow}>
+              <Ionicons name="filter-outline" size={11} color={N.inkFaint} />
+              <Text style={styles.sectionLabel}>Tags</Text>
+            </View>
+            <TagInput tags={tags} onChange={setTags} allTags={allTags} placeholder="Type a tag, hit Enter…" />
+          </View>
 
           {/* Action Buttons */}
           <View style={styles.buttonRow}>
@@ -542,15 +550,20 @@ const styles = StyleSheet.create({
   previewSaved: { fontSize: 12, color: '#9c9a94' },
 
   // Tag + Collection
-  tagSection: { marginTop: 20 },
-  collectionSection: { marginTop: 16 },
+  tagSection: { marginTop: 18 },
+  collectionSection: { marginTop: 18 },
+  sectionLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 6,
+  },
   sectionLabel: {
-    fontSize: 13,
+    fontSize: 11,
     fontWeight: '600',
-    color: '#767468',
-    letterSpacing: 0.3,
+    color: N.inkFaint,
+    letterSpacing: 0.4,
     textTransform: 'uppercase' as any,
-    marginBottom: 8,
   },
 
   // Loading

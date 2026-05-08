@@ -1,11 +1,15 @@
-import React, { useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
+  LayoutAnimation,
+  Platform,
+  Pressable,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { N } from '../constants/theme';
 
 const CHIP_COLORS = [
@@ -25,15 +29,26 @@ function tagColor(tag: string): { bg: string; fg: string } {
 interface TagInputProps {
   tags: string[];
   onChange: (tags: string[]) => void;
+  allTags?: string[];
   placeholder?: string;
 }
 
-export function TagInput({ tags, onChange, placeholder }: TagInputProps) {
+export function TagInput({ tags, onChange, allTags = [], placeholder }: TagInputProps) {
   const [input, setInput] = useState('');
+  const [focused, setFocused] = useState(false);
   const inputRef = useRef<TextInput>(null);
 
+  const tagSuggestions = useMemo(() => {
+    const q = input.trim().toLowerCase();
+    return allTags
+      .filter(t => !tags.includes(t) && (q === '' || t.includes(q)))
+      .slice(0, 6);
+  }, [input, allTags, tags]);
+
+  const showSuggestions = focused && (tagSuggestions.length > 0 || input.trim().length > 0);
+
   const addTag = (text: string) => {
-    const trimmed = text.trim().toLowerCase().replace(/,/g, '');
+    const trimmed = text.trim().toLowerCase().replace(/[^a-z0-9-]/g, '');
     if (!trimmed) return;
     if (tags.includes(trimmed)) {
       setInput('');
@@ -62,9 +77,15 @@ export function TagInput({ tags, onChange, placeholder }: TagInputProps) {
     }
   };
 
+  const handleBlur = () => {
+    setTimeout(() => {
+      setFocused(false);
+    }, 150);
+  };
+
   return (
-    <View style={styles.container}>
-      <View style={styles.chipRow}>
+    <View style={styles.wrapper}>
+      <View style={[styles.container, focused && styles.containerFocused]}>
         {tags.map((tag, index) => {
           const colors = tagColor(tag);
           return (
@@ -79,61 +100,155 @@ export function TagInput({ tags, onChange, placeholder }: TagInputProps) {
             </TouchableOpacity>
           );
         })}
+        <TextInput
+          ref={inputRef}
+          value={input}
+          onChangeText={setInput}
+          onSubmitEditing={handleSubmit}
+          onKeyPress={handleKeyPress}
+          onFocus={() => setFocused(true)}
+          onBlur={handleBlur}
+          placeholder={tags.length ? '' : (placeholder ?? 'Type a tag, hit Enter…')}
+          placeholderTextColor={N.inkFaint}
+          autoCapitalize="none"
+          autoCorrect={false}
+          style={styles.textInput}
+          returnKeyType="done"
+        />
       </View>
-      <TextInput
-        ref={inputRef}
-        value={input}
-        onChangeText={setInput}
-        onSubmitEditing={handleSubmit}
-        onKeyPress={handleKeyPress}
-        placeholder={placeholder ?? 'Add tag…'}
-        placeholderTextColor={N.inkFaint}
-        autoCapitalize="none"
-        autoCorrect={false}
-        style={styles.textInput}
-        returnKeyType="done"
-      />
+
+      {showSuggestions && (
+        <View style={styles.suggestionsBox}>
+          <Text style={styles.suggestionsHeader}>
+            {input.trim() ? 'Matching tags' : 'Recent tags'}
+          </Text>
+          <View style={styles.suggestionsRow}>
+            {tagSuggestions.map(t => {
+              const colors = tagColor(t);
+              return (
+                <TouchableOpacity
+                  key={t}
+                  onPress={() => addTag(t)}
+                  activeOpacity={0.6}
+                >
+                  <View style={[styles.chip, styles.chipMd, { backgroundColor: colors.bg }]}>
+                    <Text style={[styles.chipText, { color: colors.fg }]}>{t}</Text>
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+            {input.trim() && !allTags.includes(input.trim().toLowerCase()) && (
+              <TouchableOpacity
+                onPress={() => addTag(input)}
+                activeOpacity={0.6}
+              >
+                <View style={styles.createTagBtn}>
+                  <Ionicons name="add" size={10} color={N.inkMuted} />
+                  <Text style={styles.createTagText}>
+                    Create "{input.trim().toLowerCase()}"
+                  </Text>
+                </View>
+              </TouchableOpacity>
+            )}
+          </View>
+        </View>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    borderWidth: 1,
-    borderColor: N.rule,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    backgroundColor: N.panel,
-    gap: 8,
+  wrapper: {
+    position: 'relative',
+    zIndex: 10,
   },
-  chipRow: {
+  container: {
+    borderWidth: 1.5,
+    borderColor: N.ruleStrong,
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    backgroundColor: N.bg,
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 6,
-    minHeight: 0,
+    alignItems: 'center',
+    gap: 4,
+    minHeight: 40,
+  },
+  containerFocused: {
+    borderColor: N.accent,
   },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 3,
     gap: 4,
   },
+  chipMd: {
+    paddingVertical: 3,
+    paddingHorizontal: 8,
+  },
   chipText: {
-    fontSize: 13,
+    fontSize: 11,
     fontWeight: '500',
+    lineHeight: 14,
   },
   chipX: {
     fontSize: 14,
     fontWeight: '600',
     marginLeft: 2,
+    lineHeight: 14,
   },
   textInput: {
-    fontSize: 15,
+    flex: 1,
+    minWidth: 100,
+    fontSize: 13,
     color: N.ink,
     paddingVertical: 4,
     paddingHorizontal: 2,
+  },
+  suggestionsBox: {
+    marginTop: 6,
+    padding: 6,
+    backgroundColor: N.bg,
+    borderWidth: 1,
+    borderColor: N.rule,
+    borderRadius: 6,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 4,
+  },
+  suggestionsHeader: {
+    fontSize: 10,
+    color: N.inkFaint,
+    fontWeight: '500',
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+    paddingHorizontal: 4,
+    paddingBottom: 6,
+  },
+  suggestionsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 4,
+  },
+  createTagBtn: {
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: N.ruleStrong,
+    borderRadius: 3,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  createTagText: {
+    fontSize: 12,
+    color: N.inkMuted,
   },
 });

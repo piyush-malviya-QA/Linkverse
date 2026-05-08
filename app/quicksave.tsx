@@ -24,7 +24,7 @@ import { checkLinkStatus } from '../utils/linkChecker';
 import { resolveDNSHost } from '../utils/dnsResolver';
 import { fetchOEmbed } from '../utils/oEmbed';
 import { getPlatform } from '../utils/getPlatform';
-import { findByUrl, saveLink } from '../utils/db';
+import { findByUrl, saveLink, getDistinctTags } from '../utils/db';
 import { TagInput } from '../components/TagInput';
 import { CollectionPicker } from '../components/CollectionPicker';
 import { N } from '../constants/theme';
@@ -38,10 +38,15 @@ export default function QuickSave() {
   const [preview, setPreview] = useState<Partial<Link> | null>(null);
   const [tags, setTags] = useState<string[]>([]);
   const [collectionId, setCollectionId] = useState<string | null>(null);
+  const [allTags, setAllTags] = useState<string[]>([]);
   const [error, setError] = useState('');
   const [snackMsg, setSnackMsg] = useState('');
 
   const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    getDistinctTags().then(setAllTags).catch(() => {});
+  }, []);
 
   const showSnack = (msg: string) => {
     setSnackMsg(msg);
@@ -249,7 +254,7 @@ export default function QuickSave() {
 
               {/* Tags */}
               <Text style={styles.sectionLabel}>Tags</Text>
-              <TagInput tags={tags} onChange={setTags} placeholder="Add tag…" />
+              <TagInput tags={tags} onChange={setTags} allTags={allTags} placeholder="Add tag…" />
 
               {/* Collection */}
               <Text style={styles.sectionLabel}>Collection</Text>
