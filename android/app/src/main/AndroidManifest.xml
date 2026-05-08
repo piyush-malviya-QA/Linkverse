@@ -29,13 +29,13 @@
         <data android:scheme="linkverse"/>
         <data android:scheme="exp+linkverse"/>
       </intent-filter>
-      <intent-filter data-generated="true">
-        <action android:name="android.intent.action.android.intent.action.SEND"/>
-        <data android:mimeType="text/plain"/>
+      <intent-filter android:exported="true">
+        <action android:name="android.intent.action.SEND"/>
         <category android:name="android.intent.category.DEFAULT"/>
+        <data android:mimeType="text/plain"/>
       </intent-filter>
-      <intent-filter android:autoVerify="true" data-generated="true">
-        <action android:name="android.intent.action.android.intent.action.VIEW"/>
+      <intent-filter android:autoVerify="true" android:exported="true">
+        <action android:name="android.intent.action.VIEW"/>
         <data android:scheme="linkverse"/>
         <data android:scheme="com.save.linkverse"/>
       </intent-filter>
