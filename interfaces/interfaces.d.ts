@@ -16,4 +16,5 @@ export interface Link {
   state?: 'unread' | 'archived';
   tags?: string[];
   author?: string;
+  ignored?: boolean;
 }

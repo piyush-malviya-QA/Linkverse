@@ -1,24 +1,32 @@
 import * as TaskManager from 'expo-task-manager';
 import * as BackgroundFetch from 'expo-background-fetch';
+import * as Notifications from 'expo-notifications';
 import { getLinks, updateLink } from './db';
 import { checkLinkStatus } from './linkChecker';
 import { Link } from '../interfaces/interfaces';
 
 const TASK_NAME = 'LINKVERSE_STALE_LINK_CHECK';
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+const DEADLINE_OFFSET_MS = 25_000;
 
-async function repingStaleLinks(links: Link[]): Promise<void> {
+async function repingStaleLinks(links: Link[]): Promise<number> {
   const now = Date.now();
   const stale = links.filter(link => {
+    if (link.ignored) return false;
     const lastChecked = link.lastCheckedAt ? new Date(link.lastCheckedAt).getTime() : 0;
     return now - lastChecked > SEVEN_DAYS_MS;
   });
-  if (stale.length === 0) return;
+  if (stale.length === 0) return 0;
 
   const BATCH_SIZE = 5;
   const DELAY_MS = 1000;
+  const deadline = now + DEADLINE_OFFSET_MS;
+
+  let newDeadCount = 0;
 
   for (let i = 0; i < stale.length; i += BATCH_SIZE) {
+    if (Date.now() > deadline) break;
+
     const batch = stale.slice(i, i + BATCH_SIZE);
     await Promise.all(
       batch.map(async link => {
@@ -27,6 +35,7 @@ async function repingStaleLinks(links: Link[]): Promise<void> {
           const lastCheckedAt = new Date().toISOString();
           const changes: Partial<Link> = { lastCheckedAt };
           if ((link.status ?? 'unknown') !== status) changes.status = status;
+          if (status === 'dead' && link.status !== 'dead') newDeadCount++;
           await updateLink(link.id, changes);
         } catch (error) {
           console.error('Failed to check link:', link.id, error);
@@ -37,12 +46,26 @@ async function repingStaleLinks(links: Link[]): Promise<void> {
       await new Promise(resolve => setTimeout(resolve, DELAY_MS));
     }
   }
+
+  return newDeadCount;
 }
 
 async function backgroundTask(): Promise<BackgroundFetch.BackgroundFetchResult> {
   try {
     const links = await getLinks();
-    await repingStaleLinks(links);
+    const deadCount = await repingStaleLinks(links);
+
+    if (deadCount > 0) {
+      await Notifications.scheduleNotificationAsync({
+        content: {
+          title: 'Links went dead',
+          body: `${deadCount} link${deadCount > 1 ? 's' : ''} you saved ${deadCount > 1 ? 'are' : 'is'} no longer reachable.`,
+          data: { type: 'deadLinks', count: deadCount },
+        },
+        trigger: null,
+      });
+    }
+
     return BackgroundFetch.BackgroundFetchResult.NewData;
   } catch (error) {
     console.error('Background fetch error:', error);

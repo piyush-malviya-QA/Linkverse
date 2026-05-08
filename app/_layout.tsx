@@ -63,13 +63,16 @@ export default function RootLayout() {
 
     const responseSub = Notifications.addNotificationResponseReceivedListener(response => {
       const data = response.notification.request.content.data as {
-        type: 'success' | 'duplicate' | 'failure';
+        type: 'success' | 'duplicate' | 'failure' | 'deadLinks';
         linkId?: string;
         sharedUrl?: string;
+        count?: number;
       };
 
       if (data.type === 'success') {
         router.push('/(tabs)');
+      } else if (data.type === 'deadLinks') {
+        router.push('/deadlinks');
       } else if (data.type === 'duplicate' && data.linkId) {
         router.push(`/links/${data.linkId}`);
       } else if (data.type === 'failure' && data.sharedUrl) {
@@ -92,22 +95,24 @@ export default function RootLayout() {
 
   return (
     <>
-      {isEmulator && (
-        <View style={{ backgroundColor: '#ff4444', padding: 8, alignItems: 'center' }}>
-          <Text style={{ color: '#fff', fontSize: 12, fontWeight: 'bold' }}>
-            Running on emulator — data may not be secure
-          </Text>
-        </View>
-      )}
+     
       <GestureHandlerRootView style={styles.root}>
-        <Stack>
+        <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen name="index" options={{ headerShown: false }} />
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="links/[id]" options={{ headerShown: false }} />
+          <Stack.Screen name="links/[id]" options={{ headerShown: false, animation: 'fade' }} />
         </Stack>
       </GestureHandlerRootView>
     </>
   );
+  /*
+  slide_from_right	Current 
+fade	Crossfade
+slide_from_bottom	
+slide_from_top	
+fade_from_bottom	
+none
+*/
 }
 
 const styles = StyleSheet.create({

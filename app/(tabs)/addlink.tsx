@@ -50,6 +50,7 @@ export default function AddLink() {
   const [urlError, setUrlError] = useState('');
   const [isPendingAutoAnalysis, setIsPendingAutoAnalysis] = useState(false);
   const [snackMsg, setSnackMsg] = useState('');
+  const [ignored, setIgnored] = useState(false);
 
   const { sharedUrl } = useLocalSearchParams();
   const isMountedRef = useRef(true);
@@ -68,6 +69,7 @@ export default function AddLink() {
     setAutoSaveStatus('idle');
     setLinkData(null);
     setUrlError('');
+    setIgnored(false);
     processedSharedUrlRef.current = null;
     if (timeoutRef.current) { clearTimeout(timeoutRef.current); timeoutRef.current = null; }
     if (sharedUrlTimeoutRef.current) { clearTimeout(sharedUrlTimeoutRef.current); sharedUrlTimeoutRef.current = null; }
@@ -118,9 +120,12 @@ export default function AddLink() {
       console.log('[checkLinkStatus] status:', status, '| authGated:', isAuthGated);
 
       if (status === 'dead') {
-        setUrlError('This link appears to be dead. Please check the URL.');
-        setIsAnalyzing(false);
-        return;
+        if (!ignored) {
+          setUrlError('This link appears to be dead. Please check the URL.');
+          setIsAnalyzing(false);
+          return;
+        }
+        showSnack('Link is dead — saving with ignore flag. Dead link checks will be skipped.');
       }
 
       if (isAuthGated) showSnack('Page requires login — saving anyway, preview may be limited.');
@@ -192,6 +197,7 @@ export default function AddLink() {
         image: preview.image || undefined,
         favicon: favicon || `https://icons.duckduckgo.com/ip3/${domain}.ico`,
         createdAt: new Date().toISOString(),
+        ignored,
       };
       console.log('[analyzeUrl] ◀ final data:', JSON.stringify(newLinkData, null, 2));
 
@@ -347,6 +353,26 @@ export default function AddLink() {
             <Text style={styles.errorText}>{urlError}</Text>
           ) : null}
 
+          {/* Ignore checkbox */}
+          <TouchableOpacity
+            style={styles.ignoreRow}
+            onPress={() => setIgnored(v => !v)}
+            activeOpacity={0.7}
+          >
+            <Ionicons
+              name={ignored ? 'checkbox' : 'square-outline'}
+              size={20}
+              color={ignored ? '#2563eb' : '#9c9a94'}
+            />
+            <View style={styles.ignoreTextCol}>
+              <Text style={styles.ignoreLabel}>Ignore this link</Text>
+              <Text style={styles.ignoreHint}>
+                For internal/private URLs (dashboards, localhost) that will always
+                appear dead to an external checker. Dead link checks will be skipped.
+              </Text>
+            </View>
+          </TouchableOpacity>
+
           {/* Action Buttons */}
           <View style={styles.buttonRow}>
             <TouchableOpacity style={styles.pasteBtn} onPress={handlePaste} disabled={isAnalyzing}>
@@ -468,6 +494,18 @@ const styles = StyleSheet.create({
     padding: 0,
   },
   errorText: { fontSize: 13, color: '#dc2626', marginBottom: 12 },
+
+  // Ignore checkbox
+  ignoreRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    paddingVertical: 12,
+    paddingHorizontal: 4,
+  },
+  ignoreTextCol: { flex: 1 },
+  ignoreLabel: { fontSize: 14, fontWeight: '600', color: '#2d2a26', marginBottom: 2 },
+  ignoreHint: { fontSize: 12, color: '#9c9a94', lineHeight: 17 },
 
   // Buttons
   buttonRow: { flexDirection: 'row', gap: 12, marginTop: 18 },

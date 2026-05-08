@@ -165,6 +165,15 @@ export default function LinkDetails() {
     }
   };
 
+  const handleToggleIgnore = async () => {
+    if (!link) return;
+    try {
+      await persistUpdate({ ignored: !link.ignored });
+    } catch {
+      Alert.alert('Error', 'Failed to update');
+    }
+  };
+
   const handleDelete = async () => {
     Alert.alert('Delete Link', 'Are you sure you want to delete this link?', [
       { text: 'Cancel', style: 'cancel' },
@@ -299,20 +308,39 @@ export default function LinkDetails() {
             )}
 
             <PropertyRow icon="pulse-outline" label="Health">
-              <View style={[
-                styles.statusBadge,
-                link.status === 'ok' ? styles.healthAlive :
-                link.status === 'dead' ? styles.healthDead : styles.healthUnknown,
-              ]}>
-                <Text style={[
-                  styles.statusText,
-                  link.status === 'ok' ? styles.healthAliveText :
-                  link.status === 'dead' ? styles.healthDeadText : styles.healthUnknownText,
+              <View style={styles.healthRow}>
+                <View style={[
+                  styles.statusBadge,
+                  link.status === 'ok' ? styles.healthAlive :
+                  link.status === 'dead' ? styles.healthDead : styles.healthUnknown,
                 ]}>
-                  {link.status === 'ok' ? 'Alive' : link.status === 'dead' ? 'Dead' : 'Unknown'}
-                </Text>
+                  <Text style={[
+                    styles.statusText,
+                    link.status === 'ok' ? styles.healthAliveText :
+                    link.status === 'dead' ? styles.healthDeadText : styles.healthUnknownText,
+                  ]}>
+                    {link.status === 'ok' ? 'Alive' : link.status === 'dead' ? 'Dead' : 'Unknown'}
+                  </Text>
+                </View>
+                {link.ignored && (
+                  <View style={styles.ignoredBadge}>
+                    <Text style={styles.ignoredText}>Ignored</Text>
+                  </View>
+                )}
               </View>
             </PropertyRow>
+
+            {link.status === 'dead' && (
+              <PropertyRow icon="file-tray-outline" label="Wayback">
+                <TouchableOpacity
+                  onPress={() => Linking.openURL(`https://web.archive.org/web/*/${link.url}`)}
+                  style={styles.waybackBtn}
+                >
+                  <Ionicons name="archive-outline" size={14} color="#2563eb" />
+                  <Text style={styles.waybackBtnText}>View archived version</Text>
+                </TouchableOpacity>
+              </PropertyRow>
+            )}
 
             {link.lastCheckedAt ? (
               <PropertyRow icon="checkmark-circle-outline" label="Checked">
@@ -379,6 +407,13 @@ export default function LinkDetails() {
                 name={isArchived ? 'arrow-undo-outline' : 'archive-outline'}
                 size={22}
                 color={N.inkMuted}
+              />
+            </TouchableOpacity>
+            <TouchableOpacity onPress={handleToggleIgnore} style={styles.actionIcon}>
+              <Ionicons
+                name={link.ignored ? 'eye-off' : 'eye-outline'}
+                size={22}
+                color={link.ignored ? '#f59e0b' : N.inkMuted}
               />
             </TouchableOpacity>
             <TouchableOpacity onPress={handleDelete} style={styles.actionIcon}>
@@ -495,6 +530,27 @@ const styles = StyleSheet.create({
   healthAliveText: { color: '#1c3a1c' },
   healthDeadText: { color: '#dc2626' },
   healthUnknownText: { color: '#767468' },
+  healthRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  ignoredBadge: {
+    backgroundColor: '#fef3c7',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  ignoredText: { fontSize: 13, color: '#92400e', fontWeight: '600' },
+
+  // Wayback
+  waybackBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#dbeafe',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 8,
+    alignSelf: 'flex-start',
+  },
+  waybackBtnText: { fontSize: 13, color: '#2563eb', fontWeight: '600' },
 
   // Divider
   divider: { height: 1, backgroundColor: '#e8e7e3', marginVertical: 12 },

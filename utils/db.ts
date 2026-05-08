@@ -8,6 +8,7 @@ const DB_NAME = 'linkverse.db';
 const MIGRATION_KEY = 'db_migrated_v1';
 const MIGRATION_KEY_V2 = 'db_migrated_v2';
 const MIGRATION_KEY_V3 = 'db_migrated_v3';
+const MIGRATION_KEY_V4 = 'db_migrated_v4';
 const LEGACY_FILE_URI = FileSystem.documentDirectory + 'links.json';
 
 let _dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
@@ -49,6 +50,7 @@ export async function initDb(): Promise<void> {
   await runMigration(db);
   await runMigrationV2(db);
   await runMigrationV3(db);
+  await runMigrationV4(db);
 }
 
 async function runMigration(db: SQLite.SQLiteDatabase): Promise<void> {
@@ -121,6 +123,19 @@ async function runMigrationV3(db: SQLite.SQLiteDatabase): Promise<void> {
   await AsyncStorage.setItem(MIGRATION_KEY_V3, 'true');
 }
 
+async function runMigrationV4(db: SQLite.SQLiteDatabase): Promise<void> {
+  const already = await AsyncStorage.getItem(MIGRATION_KEY_V4);
+  if (already === 'true') return;
+
+  try {
+    await db.execAsync('ALTER TABLE links ADD COLUMN ignored INTEGER NOT NULL DEFAULT 0;');
+  } catch {
+    // Column already exists — safe to ignore
+  }
+
+  await AsyncStorage.setItem(MIGRATION_KEY_V4, 'true');
+}
+
 function rowToLink(row: Record<string, unknown>): Link {
   return {
     id: row.id as string,
@@ -140,6 +155,7 @@ function rowToLink(row: Record<string, unknown>): Link {
     state: (row.state as Link['state']) ?? 'unread',
     tags: JSON.parse((row.tags as string) ?? '[]'),
     author: (row.author as string) ?? undefined,
+    ignored: row.ignored === 1,
   };
 }
 
@@ -174,8 +190,8 @@ export async function saveLink(link: Link): Promise<void> {
   await db.runAsync(
     `INSERT OR IGNORE INTO links
       (id, url, original_url, status, title, description, domain,
-       platform, platform_icon, image, favicon, created_at, pinned, state, tags, author)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       platform, platform_icon, image, favicon, created_at, pinned, state, tags, author, ignored)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       link.id,
       link.url,
@@ -193,6 +209,7 @@ export async function saveLink(link: Link): Promise<void> {
       link.state ?? 'unread',
       JSON.stringify(link.tags ?? []),
       link.author ?? null,
+      link.ignored ? 1 : 0,
     ]
   );
 }
@@ -215,6 +232,7 @@ export async function updateLink(id: string, changes: Partial<Link>): Promise<vo
     state: 'state',
     tags: 'tags',
     author: 'author',
+    ignored: 'ignored',
   };
 
   const setClauses: string[] = [];
@@ -224,7 +242,7 @@ export async function updateLink(id: string, changes: Partial<Link>): Promise<vo
     if (key in changes) {
       setClauses.push(`${col} = ?`);
       const val = changes[key as keyof Link];
-      if (key === 'pinned') {
+      if (key === 'pinned' || key === 'ignored') {
         values.push(val ? 1 : 0);
       } else if (key === 'tags') {
         values.push(JSON.stringify(val ?? []));
@@ -242,4 +260,11 @@ export async function updateLink(id: string, changes: Partial<Link>): Promise<vo
 export async function deleteLink(id: string): Promise<void> {
   const db = await getDb();
   await db.runAsync('DELETE FROM links WHERE id = ?', [id]);
+}
+
+export async function deleteLinks(ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
+  const db = await getDb();
+  const placeholders = ids.map(() => '?').join(', ');
+  await db.runAsync(`DELETE FROM links WHERE id IN (${placeholders})`, ids);
 }

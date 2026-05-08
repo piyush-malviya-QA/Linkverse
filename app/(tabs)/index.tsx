@@ -13,25 +13,33 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import * as Notifications from 'expo-notifications';
 import { LinkCard, getSavedDay } from '../../components/LinkCard';
 import { Link as LinkType } from '../../interfaces/interfaces';
 import { checkLinkStatus } from '../../utils/linkChecker';
 import { N } from '../../constants/theme';
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+const DEADLINE_OFFSET_MS = 25_000;
 
-async function repingStaleLinks(links: LinkType[]): Promise<void> {
+async function repingStaleLinks(links: LinkType[]): Promise<number> {
   const now = Date.now();
   const stale = links.filter(link => {
+    if (link.ignored) return false;
     const lastChecked = link.lastCheckedAt ? new Date(link.lastCheckedAt).getTime() : 0;
     return now - lastChecked > SEVEN_DAYS_MS;
   });
-  if (stale.length === 0) return;
+  if (stale.length === 0) return 0;
 
   const BATCH_SIZE = 5;
   const DELAY_MS = 1000;
+  const deadline = now + DEADLINE_OFFSET_MS;
+
+  let newDeadCount = 0;
 
   for (let i = 0; i < stale.length; i += BATCH_SIZE) {
+    if (Date.now() > deadline) break;
+
     const batch = stale.slice(i, i + BATCH_SIZE);
     await Promise.all(
       batch.map(async link => {
@@ -39,6 +47,7 @@ async function repingStaleLinks(links: LinkType[]): Promise<void> {
         const lastCheckedAt = new Date().toISOString();
         const changes: Partial<LinkType> = { lastCheckedAt };
         if ((link.status ?? 'unknown') !== status) changes.status = status;
+        if (status === 'dead' && link.status !== 'dead') newDeadCount++;
         await updateLink(link.id, changes);
       })
     );
@@ -46,6 +55,8 @@ async function repingStaleLinks(links: LinkType[]): Promise<void> {
       await new Promise(resolve => setTimeout(resolve, DELAY_MS));
     }
   }
+
+  return newDeadCount;
 }
 
 type TabId = 'all' | 'today' | 'pinned' | 'archive';
@@ -111,7 +122,19 @@ export default function Index() {
     if (isFocused) {
       fetchLinks();
       getLinks()
-        .then(loaded => repingStaleLinks(loaded))
+        .then(async loaded => {
+          const deadCount = await repingStaleLinks(loaded);
+          if (deadCount > 0) {
+            await Notifications.scheduleNotificationAsync({
+              content: {
+                title: 'Links went dead',
+                body: `${deadCount} link${deadCount > 1 ? 's' : ''} you saved ${deadCount > 1 ? 'are' : 'is'} no longer reachable.`,
+                data: { type: 'deadLinks', count: deadCount },
+              },
+              trigger: null,
+            });
+          }
+        })
         .then(() => fetchLinks())
         .catch(() => {});
     }
@@ -153,6 +176,7 @@ export default function Index() {
   }
 
   const nonArchived = links.filter(l => l.state !== 'archived');
+  const deadCount = links.filter(l => l.status === 'dead' && !l.ignored).length;
 
   const renderItem = ({ item }: { item: ListItem }) => {
     if (item.type === 'header') {
@@ -177,6 +201,14 @@ export default function Index() {
       {/* Compact single-row header */}
       <View style={styles.compactHeader}>
         <Text style={styles.compactTitle}>🔖 Linkverse</Text>
+        <TouchableOpacity onPress={() => router.push('/deadlinks')} style={styles.deadPill}>
+          <Text style={styles.deadPillText}>Dead links</Text>
+          {deadCount > 0 && (
+            <View style={styles.deadPillBadge}>
+              <Text style={styles.deadPillBadgeText}>{deadCount}</Text>
+            </View>
+          )}
+        </TouchableOpacity>
       </View>
 
       {/* Tabs */}
@@ -268,6 +300,27 @@ const styles = StyleSheet.create({
     color: '#2d2a26',
     letterSpacing: -0.3,
   },
+  deadPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#fecaca',
+  },
+  deadPillText: { fontSize: 12, color: '#dc2626', fontWeight: '600' },
+  deadPillBadge: {
+    backgroundColor: '#dc2626',
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+  },
+  deadPillBadgeText: { fontSize: 10, color: '#fff', fontWeight: '700' },
   compactMeta: {
     fontSize: 13,
     color: '#9c9a94',
