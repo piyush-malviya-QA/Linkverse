@@ -423,6 +423,7 @@ const styles = StyleSheet.create({
   cover: {
     height: 180,
     borderRadius: 0,
+    paddingBottom: 1,
   },
 
   // Emoji
@@ -452,6 +453,7 @@ const styles = StyleSheet.create({
     color: '#2d2a26',
     letterSpacing: -0.3,
     lineHeight: 30,
+    marginBottom: 8,
   },
 
   // Properties
