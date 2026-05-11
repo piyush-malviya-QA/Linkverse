@@ -9,6 +9,21 @@ import '../utils/polyfills';
 import { setupDeepLinking } from '../utils/shareHandler';
 import { initDb } from '../utils/db';
 import { registerBackgroundTask } from '../utils/backgroundLinkChecker';
+import * as Sentry from '@sentry/react-native';
+
+Sentry.init({
+  dsn: 'https://77dbcef0fa22d591c2af367ffc8a2492@o4510679574970368.ingest.us.sentry.io/4511369343270912',
+
+  // Adds more context data to events (IP address, cookies, user, etc.)
+  // For more information, visit: https://docs.sentry.io/platforms/react-native/data-management/data-collected/
+  sendDefaultPii: true,
+
+  // Enable Logs
+  enableLogs: true,
+
+  // uncomment the line below to enable Spotlight (https://spotlightjs.com)
+  // spotlight: __DEV__,
+});
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -47,7 +62,7 @@ async function requestBackgroundFetchPermission(): Promise<boolean> {
   return false;
 }
 
-export default function RootLayout() {
+export default Sentry.wrap(function RootLayout() {
   const [isEmulator, setIsEmulator] = useState(false);
 
   useEffect(() => {
@@ -112,7 +127,7 @@ export default function RootLayout() {
   fade_from_bottom	
   none
   */
-}
+});
 
 const styles = StyleSheet.create({
   root: { flex: 1 },

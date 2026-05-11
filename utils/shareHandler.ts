@@ -1,12 +1,12 @@
-import { NativeModules, Platform } from 'react-native';
+import { AppState, AppStateStatus } from 'react-native';
 import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
 
-let ShareMenu: any;
+let ReceiveSharingIntent: any = null;
 try {
-  ShareMenu = require('react-native-share-menu'); // eslint-disable-line
+  ReceiveSharingIntent = require('react-native-receive-sharing-intent').default;
 } catch {
-  ShareMenu = null;
+  ReceiveSharingIntent = null;
 }
 
 const extractUrl = (data: unknown): string | null => {
@@ -36,47 +36,46 @@ const navigateToQuickSave = (url: string): void => {
   try {
     router.push({ pathname: '/quicksave', params: { sharedUrl: url } });
   } catch {
-    // Navigation not yet available — store for later
     pendingSharedUrl = url;
   }
 };
 
-// Eagerly check for initial share at module load time — navigates to
-// quicksave screen so user can add tags/collection before saving.
-try {
-  if (ShareMenu) {
-    const shareMenuInstance = ShareMenu.default || ShareMenu;
-    if (shareMenuInstance && typeof shareMenuInstance.getInitialShare === 'function') {
-      shareMenuInstance.getInitialShare((share: any) => {
-        if (!share?.data) return;
-        const url = extractUrl(share.data);
+const checkReceivedShares = (navigate: boolean): void => {
+  if (!ReceiveSharingIntent) return;
+  try {
+    ReceiveSharingIntent.getReceivedFiles(
+      (files: any[]) => {
+        if (!files?.length) return;
+        const file = files[0];
+        const raw = file?.weblink || file?.text || file?.subject || '';
+        const url = extractUrl(raw);
         if (url) {
-          // Store for navigation after React mounts
-          pendingSharedUrl = url;
+          if (navigate) {
+            navigateToQuickSave(url);
+          } else {
+            pendingSharedUrl = url;
+          }
         }
-      });
-    }
+        ReceiveSharingIntent.clearReceivedFiles();
+      },
+      () => {},
+      'text',
+    );
+  } catch {
+    // unavailable in Expo Go / web
   }
-} catch {
-  // Module must export regardless
-}
+};
+
+// Cold-start: check before React mounts, store for later navigation
+checkReceivedShares(false);
 
 export const setupShareIntents = () => {
-  try {
-    if (!ShareMenu) return;
-
-    const shareMenuInstance = ShareMenu.default || ShareMenu;
-    if (!shareMenuInstance || typeof shareMenuInstance.addNewShareListener !== 'function') return;
-
-    // Warm-start listener — navigate directly to quicksave since React is mounted
-    shareMenuInstance.addNewShareListener((share: any) => {
-      if (!share?.data) return;
-      const url = extractUrl(share.data);
-      if (url) navigateToQuickSave(url);
-    });
-  } catch {
-    // Share intents unavailable in this environment
-  }
+  // Warm-start: when app returns to foreground re-check for a new intent
+  AppState.addEventListener('change', (nextState: AppStateStatus) => {
+    if (nextState === 'active') {
+      checkReceivedShares(true);
+    }
+  });
 };
 
 export const setupDeepLinking = () => {
@@ -92,7 +91,7 @@ export const setupDeepLinking = () => {
               router.push({ pathname: '/(tabs)/addlink', params: { sharedUrl } });
             }, 100);
           } catch {
-            // Navigation failed
+            // navigation not yet ready
           }
         }, 200);
       }

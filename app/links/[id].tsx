@@ -1,9 +1,11 @@
 import * as Clipboard from 'expo-clipboard';
+import * as FileSystem from 'expo-file-system';
 import * as Linking from 'expo-linking';
+import * as Sharing from 'expo-sharing';
 import { getLinkById, updateLink, deleteLink, getCollectionById } from '../../utils/db';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Animated, Image, ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, Animated, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -206,7 +208,11 @@ export default function LinkDetails() {
   const handleShare = async () => {
     if (!link) return;
     try {
-      await Share.share({ message: `${link.title}\n${link.url}`, title: link.title });
+      const isAvailable = await Sharing.isAvailableAsync();
+      if (!isAvailable) return;
+      const fileUri = `${FileSystem.cacheDirectory}share.txt`;
+      await FileSystem.writeAsStringAsync(fileUri, `${link.title}\n${link.url}`);
+      await Sharing.shareAsync(fileUri, { mimeType: 'text/plain', dialogTitle: link.title });
     } catch { /* silent */ }
   };
 

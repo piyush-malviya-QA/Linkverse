@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm info *)",
+      "Bash(python3 -c \"import sys,json; vs=json.load\\(sys.stdin\\); print\\('\\\\n'.join\\([v for v in vs if v.startswith\\('53'\\) or v.startswith\\('54'\\) or v.startswith\\('55'\\)]\\)[-20:]\\)\")",
+      "Bash(npm install *)"
+    ]
+  }
+}

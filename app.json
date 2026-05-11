@@ -7,7 +7,6 @@
     "icon": "./assets/images/logo.png",
     "scheme": "linkverse",
     "userInterfaceStyle": "automatic",
-    "newArchEnabled": false,
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.save.linkverse",
@@ -29,12 +28,13 @@
         "foregroundImage": "./assets/icons/logo.png",
         "backgroundColor": "#ffffff"
       },
-      "edgeToEdgeEnabled": true,
       "package": "com.save.linkverse",
       "intentFilters": [
         {
           "action": "android.intent.action.SEND",
-          "category": ["DEFAULT"],
+          "category": [
+            "DEFAULT"
+          ],
           "data": [
             {
               "mimeType": "text/plain"
@@ -77,7 +77,16 @@
         {
           "minimumInterval": 86400
         }
-      ]
+      ],
+      [
+        "@sentry/react-native/expo",
+        {
+          "url": "https://sentry.io/",
+          "project": "linkverse",
+          "organization": "self-44j"
+        }
+      ],
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": true

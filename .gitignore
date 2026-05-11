@@ -42,3 +42,7 @@ app-example
 .planning/
 docs/
 IMPLEMENTATION_PLAN.md
+
+.env.local
+
+.env.local
