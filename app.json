@@ -72,12 +72,7 @@
         }
       ],
       "expo-sqlite",
-      [
-        "expo-background-fetch",
-        {
-          "minimumInterval": 86400
-        }
-      ],
+      "expo-background-task",
       [
         "@sentry/react-native/expo",
         {

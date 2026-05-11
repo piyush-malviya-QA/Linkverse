@@ -1,5 +1,5 @@
 import * as TaskManager from 'expo-task-manager';
-import * as BackgroundFetch from 'expo-background-fetch';
+import * as BackgroundTask from 'expo-background-task';
 import * as Notifications from 'expo-notifications';
 import { getLinks, updateLink } from './db';
 import { checkLinkStatus } from './linkChecker';
@@ -50,7 +50,7 @@ async function repingStaleLinks(links: Link[]): Promise<number> {
   return newDeadCount;
 }
 
-async function backgroundTask(): Promise<BackgroundFetch.BackgroundFetchResult> {
+async function backgroundTask(): Promise<BackgroundTask.BackgroundTaskResult> {
   try {
     const links = await getLinks();
     const deadCount = await repingStaleLinks(links);
@@ -66,23 +66,21 @@ async function backgroundTask(): Promise<BackgroundFetch.BackgroundFetchResult> 
       });
     }
 
-    return BackgroundFetch.BackgroundFetchResult.NewData;
+    return BackgroundTask.BackgroundTaskResult.Success;
   } catch (error) {
-    console.error('Background fetch error:', error);
-    return BackgroundFetch.BackgroundFetchResult.Failed;
+    console.error('Background task error:', error);
+    return BackgroundTask.BackgroundTaskResult.Failed;
   }
 }
 
 export async function registerBackgroundTask(): Promise<void> {
   TaskManager.defineTask(TASK_NAME, backgroundTask);
 
-  await BackgroundFetch.registerTaskAsync(TASK_NAME, {
-    minimumInterval: 60 * 60 * 24,
-    stopOnTerminate: false,
-    startOnBoot: true,
+  await BackgroundTask.registerTaskAsync(TASK_NAME, {
+    minimumInterval: 1440,
   });
 }
 
 export async function unregisterBackgroundTask(): Promise<void> {
-  await BackgroundFetch.unregisterTaskAsync(TASK_NAME);
+  await BackgroundTask.unregisterTaskAsync(TASK_NAME);
 }

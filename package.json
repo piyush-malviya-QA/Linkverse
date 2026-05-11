@@ -18,7 +18,7 @@
     "@sentry/react-native": "~7.11.0",
     "core-js": "^3.44.0",
     "expo": "~55.0.23",
-    "expo-background-fetch": "~55.0.15",
+    "expo-background-task": "~55.0.17",
     "expo-blur": "~55.0.14",
     "expo-clipboard": "~55.0.13",
     "expo-constants": "~55.0.16",

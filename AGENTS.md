@@ -40,7 +40,7 @@ React Native bookmark manager built with Expo SDK 55. File-based routing via `ex
 
 ## Background tasks
 
-- `expo-background-fetch` task is registered at app startup (see `app/_layout.tsx`). Interval minimum is 86400s (1 day) per `app.json` plugin config.
+- `expo-background-task` (replaces deprecated `expo-background-fetch`) is registered at app startup (see `app/_layout.tsx`). Minimum interval is 1440 minutes (1 day) via `registerTaskAsync`. It uses WorkManager (Android) and BGTaskScheduler (iOS) for reliable background execution.
 - `expo-notifications` handler is set up in the root layout; channels are created on Android.
 
 ## Build & deploy

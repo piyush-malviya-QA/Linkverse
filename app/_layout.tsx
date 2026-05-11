@@ -4,7 +4,7 @@ import { StyleSheet, Platform, View, Text } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
-import * as BackgroundFetch from 'expo-background-fetch';
+import * as BackgroundTask from 'expo-background-task';
 import '../utils/polyfills';
 import { setupDeepLinking, setupShareIntents } from '../utils/shareHandler';
 import { initDb } from '../utils/db';
@@ -45,9 +45,9 @@ async function requestNotificationPermission(): Promise<void> {
   await Notifications.requestPermissionsAsync();
 }
 
-async function requestBackgroundFetchPermission(): Promise<boolean> {
-  const status = await BackgroundFetch.getStatusAsync();
-  if (status === BackgroundFetch.BackgroundFetchStatus.Available) {
+async function requestBackgroundTaskPermission(): Promise<boolean> {
+  const status = await BackgroundTask.getStatusAsync();
+  if (status === BackgroundTask.BackgroundTaskStatus.Available) {
     try {
       await registerBackgroundTask();
       return true;
@@ -71,7 +71,7 @@ export default Sentry.wrap(function RootLayout() {
   useEffect(() => {
     initDb().catch(() => {});
     requestNotificationPermission().catch(() => {});
-    requestBackgroundFetchPermission().catch(() => {});
+    requestBackgroundTaskPermission().catch(() => {});
 
     const responseSub = Notifications.addNotificationResponseReceivedListener(response => {
       const data = response.notification.request.content.data as {
