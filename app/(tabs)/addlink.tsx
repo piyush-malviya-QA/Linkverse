@@ -297,13 +297,6 @@ export default function AddLink() {
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity
-          onPress={() => { clearAll(); router.push('/(tabs)'); }}
-          style={styles.cancelBtn}
-        >
-          <Ionicons name="close" size={13} color={N.inkMuted} />
-          <Text style={styles.cancelText}>Cancel</Text>
-        </TouchableOpacity>
           <Text style={styles.heading} pointerEvents="none">Save a link</Text>
       </View>
 
@@ -401,10 +394,6 @@ export default function AddLink() {
 
           {/* Action Buttons */}
           <View style={styles.buttonRow}>
-            <TouchableOpacity style={styles.pasteBtn} onPress={handlePaste} disabled={isAnalyzing}>
-              <Ionicons name="clipboard-outline" size={15} color={N.inkMuted} />
-              <Text style={styles.pasteBtnText}>Paste</Text>
-            </TouchableOpacity>
             <TouchableOpacity
               style={[styles.saveBtn, canSave ? styles.saveBtnActive : styles.saveBtnDisabled]}
               disabled={!canSave}
@@ -413,7 +402,18 @@ export default function AddLink() {
               <Text style={[styles.saveBtnText, canSave ? styles.saveBtnTextActive : styles.saveBtnTextDisabled]}>
                 Save
               </Text>
-              
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.actionBtn} onPress={handlePaste} disabled={isAnalyzing}>
+              <Text style={styles.actionBtnText}>Paste</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.actionBtn}
+              onPress={() => {
+                if (url || tags.length > 0 || collectionId || linkData) clearAll();
+                router.replace('/(tabs)');
+              }}
+            >
+              <Text style={styles.actionBtnText}>Cancel</Text>
             </TouchableOpacity>
           </View>
 
@@ -449,19 +449,8 @@ const styles = StyleSheet.create({
     borderBottomColor: '#e8e7e3',
     flexDirection: 'row',
     alignItems: 'center',
-    position: 'relative',
+    justifyContent: 'center',
   },
-  cancelBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    alignSelf: 'flex-start',
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    backgroundColor: '#faf9f7',
-    borderRadius: 6,
-  },
-  cancelText: { fontSize: 14, color: '#767468', fontWeight: '500' },
 
   // Body
   scroll: { flex: 1 },
@@ -506,30 +495,24 @@ const styles = StyleSheet.create({
   ignoreHint: { fontSize: 12, color: '#9c9a94', lineHeight: 17 },
 
   // Buttons
-  buttonRow: { flexDirection: 'row', gap: 12, marginTop: 18 },
-  pasteBtn: {
-    flex: 1,
-    flexDirection: 'row',
+  buttonRow: { flexDirection: 'row', gap: 8, marginTop: 18, justifyContent: 'flex-end' },
+  actionBtn: {
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    backgroundColor: '#f5f4f1',
-    borderRadius: 10,
-    paddingVertical: 14,
-    borderWidth: 1,
-    borderColor: '#e8e7e3',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
   },
-  pasteBtnText: { fontSize: 15, color: '#767468', fontWeight: '600' },
+  actionBtnText: { fontSize: 13, color: '#2563eb', fontWeight: '600' },
   saveBtn: {
-    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 10,
-    paddingVertical: 14,
+    borderRadius: 6,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
   },
   saveBtnActive: { backgroundColor: '#2563eb' },
   saveBtnDisabled: { backgroundColor: '#e8e7e3' },
-  saveBtnText: { fontSize: 15, fontWeight: '600' },
+  saveBtnText: { fontSize: 13, fontWeight: '600' },
   saveBtnTextActive: { color: '#ffffff' },
   saveBtnTextDisabled: { color: '#9c9a94' },
 

@@ -27,6 +27,7 @@ import { findByUrl, saveLink, getDistinctTags } from '../utils/db';
 import { TagInput } from '../components/TagInput';
 import { CollectionPicker } from '../components/CollectionPicker';
 import { N } from '../constants/theme';
+import { minimizeApp } from '../utils/minimizeApp';
 
 type Phase = 'idle' | 'analyzing' | 'ready' | 'saving';
 
@@ -177,8 +178,9 @@ export default function QuickSave() {
       } as Link);
       showSnack('Link saved!');
       setTimeout(() => {
-        router.replace('/(tabs)');
-      }, 400);
+        router.back();
+        minimizeApp();
+      }, 200);
     } catch {
       setPhase('ready');
       showSnack('Failed to save');

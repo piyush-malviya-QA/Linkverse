@@ -30,8 +30,8 @@ class MainActivity : ReactActivity() {
    */
   override fun getMainComponentName(): String = "main"
 
-  // Required by react-native-receive-sharing-intent for warm-start share intents
-  override fun onNewIntent(intent: Intent?) {
+  // Required by react-native-receive-sharing-intent for warm-start share intents.
+  override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     setIntent(intent)
   }

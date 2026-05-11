@@ -8,6 +8,8 @@ try {
   ReceiveSharingIntent = null;
 }
 
+let shareIntentsInitialized = false;
+
 const extractUrl = (data: unknown): string | null => {
   let text = '';
   if (typeof data === 'string') {
@@ -37,13 +39,10 @@ const navigateToQuickSave = (url: string): void => {
 };
 
 export const setupShareIntents = () => {
-  if (!ReceiveSharingIntent) return;
+  if (!ReceiveSharingIntent || shareIntentsInitialized) return;
+  shareIntentsInitialized = true;
+
   try {
-    // getReceivedFiles handles both cold-start (fires immediately) and warm-start
-    // (via its internal AppState listener). The native layer calls setIntent(null)
-    // after each read, so duplicate processing is not possible.
-    // Do NOT call clearReceivedFiles() — that sets isClear=true on the singleton
-    // and permanently disables warm-start processing.
     ReceiveSharingIntent.getReceivedFiles(
       (files: any[]) => {
         if (!files?.length) return;
@@ -85,6 +84,4 @@ export const setupDeepLinking = () => {
   Linking.getInitialURL()
     .then(url => { if (url) handleDeepLink(url); })
     .catch(() => {});
-
-  setupShareIntents();
 };
