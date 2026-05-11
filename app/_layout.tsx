@@ -42,10 +42,7 @@ async function requestNotificationPermission(): Promise<void> {
       importance: Notifications.AndroidImportance.DEFAULT,
     });
   }
-  const { status } = await Notifications.requestPermissionsAsync();
-  if (status !== 'granted') {
-    // Permission denied — notifications will not fire, save still works silently
-  }
+  await Notifications.requestPermissionsAsync();
 }
 
 async function requestBackgroundFetchPermission(): Promise<boolean> {

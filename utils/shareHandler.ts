@@ -1,4 +1,3 @@
-import { AppState, AppStateStatus } from 'react-native';
 import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
 
@@ -24,39 +23,29 @@ const extractUrl = (data: unknown): string | null => {
   return match[0].replace(/[.,)>\]'"!?]+$/, '');
 };
 
-let pendingSharedUrl: string | null = null;
-
-export const getPendingSharedUrl = (): string | null => {
-  const url = pendingSharedUrl;
-  pendingSharedUrl = null;
-  return url;
-};
-
 const navigateToQuickSave = (url: string): void => {
   try {
     router.push({ pathname: '/quicksave', params: { sharedUrl: url } });
   } catch {
-    pendingSharedUrl = url;
+    // Navigation not ready
   }
 };
 
-const checkReceivedShares = (navigate: boolean): void => {
+export const setupShareIntents = () => {
   if (!ReceiveSharingIntent) return;
   try {
+    // getReceivedFiles handles both cold-start (fires immediately) and warm-start
+    // (via its internal AppState listener). The native layer calls setIntent(null)
+    // after each read, so duplicate processing is not possible.
+    // Do NOT call clearReceivedFiles() — that sets isClear=true on the singleton
+    // and permanently disables warm-start processing.
     ReceiveSharingIntent.getReceivedFiles(
       (files: any[]) => {
         if (!files?.length) return;
         const file = files[0];
         const raw = file?.weblink || file?.text || file?.subject || '';
         const url = extractUrl(raw);
-        if (url) {
-          if (navigate) {
-            navigateToQuickSave(url);
-          } else {
-            pendingSharedUrl = url;
-          }
-        }
-        ReceiveSharingIntent.clearReceivedFiles();
+        if (url) navigateToQuickSave(url);
       },
       () => {},
       'text',
@@ -64,18 +53,6 @@ const checkReceivedShares = (navigate: boolean): void => {
   } catch {
     // unavailable in Expo Go / web
   }
-};
-
-// Cold-start: check before React mounts, store for later navigation
-checkReceivedShares(false);
-
-export const setupShareIntents = () => {
-  // Warm-start: when app returns to foreground re-check for a new intent
-  AppState.addEventListener('change', (nextState: AppStateStatus) => {
-    if (nextState === 'active') {
-      checkReceivedShares(true);
-    }
-  });
 };
 
 export const setupDeepLinking = () => {
