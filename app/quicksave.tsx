@@ -59,27 +59,36 @@ export default function QuickSave() {
 
     try {
       const formatted = urlInput.trim().startsWith('http') ? urlInput.trim() : `https://${urlInput.trim()}`;
+      console.log('[quicksave analyze] ▶ input:', formatted);
+
       if (!validator.isURL(formatted, { protocols: ['http', 'https'], require_protocol: true })) {
+        console.log('[quicksave analyze] validation failed');
         setError('Invalid URL');
         setPhase('idle');
         return;
       }
 
-      const { resolvedUrl, originalUrl } = await resolveUrl(formatted);
+      const { resolvedUrl, originalUrl, isShortened } = await resolveUrl(formatted);
+      console.log('[quicksave analyze] resolveUrl → resolvedUrl:', resolvedUrl, '| originalUrl:', originalUrl, '| isShortened:', isShortened);
+
       const existing = await findByUrl(formatted);
+      console.log('[quicksave analyze] findByUrl(original) →', existing ? JSON.stringify(existing) : 'null');
       if (existing) {
         setError('Already saved');
         setPhase('idle');
         return;
       }
+
       const existingResolved = await findByUrl(resolvedUrl);
+      console.log('[quicksave analyze] findByUrl(resolved) →', existingResolved ? JSON.stringify(existingResolved) : 'null');
       if (existingResolved) {
         setError('Already saved');
         setPhase('idle');
         return;
       }
 
-      const { status, isAuthGated } = await checkLinkStatus(resolvedUrl);
+      const { status, httpStatus, isAuthGated } = await checkLinkStatus(resolvedUrl);
+      console.log('[quicksave analyze] checkLinkStatus → status:', status, '| httpStatus:', httpStatus, '| isAuthGated:', isAuthGated);
       if (status === 'dead') {
         setError('Link appears to be dead');
         setPhase('idle');
@@ -94,14 +103,16 @@ export default function QuickSave() {
 
       const oEmbed = await fetchOEmbed(resolvedUrl);
       if (oEmbed) {
+        console.log('[quicksave analyze] oEmbed → provider:', oEmbed.provider, '| title:', oEmbed.title, '| author:', oEmbed.author, '| thumbnail:', oEmbed.thumbnail);
         oEmbedAuthor = oEmbed.author;
         pTitle = oEmbed.title || 'Link';
         pImage = oEmbed.thumbnail;
       } else {
+        console.log('[quicksave analyze] oEmbed → no provider matched, falling back to link-preview-js');
         try {
           const result = await Promise.race([
             getLinkPreview(resolvedUrl, {
-              timeout: 5000,
+              timeout: 15000,
               headers: {
                 'User-Agent': 'Mozilla/5.0 (compatible; LinkBot/1.0)',
                 Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
@@ -110,17 +121,20 @@ export default function QuickSave() {
               resolveDNSHost,
             }),
             new Promise<never>((_, reject) =>
-              setTimeout(() => reject(new Error('timeout')), 7000)
+              setTimeout(() => reject(new Error('timeout')), 15000)
             ),
           ]);
           if ('title' in result) {
+            console.log('[quicksave analyze] link-preview-js → title:', result.title, '| description:', result.description, '| images:', result.images, '| favicons:', result.favicons);
             pTitle = result.title || 'Link';
             pDesc = result.description || '';
             pImage = result.images?.[0] || null;
             favicon = result.favicons?.[0] || null;
+          } else {
+            console.log('[quicksave analyze] link-preview-js → no title in result:', JSON.stringify(result));
           }
-        } catch {
-          // Defaults
+        } catch (e) {
+          console.warn('[quicksave analyze] link-preview-js failed:', e);
         }
       }
 
@@ -128,8 +142,9 @@ export default function QuickSave() {
 
       const domain = new URL(resolvedUrl).hostname.replace(/^www\./, '');
       const platformInfo = getPlatform(resolvedUrl);
+      console.log('[quicksave analyze] platform → domain:', domain, '| platform:', platformInfo?.name ?? 'none');
 
-      setPreview({
+      const previewData: Partial<Link> = {
         id: await generateLinkId(),
         title: pTitle,
         description: pDesc,
@@ -143,9 +158,13 @@ export default function QuickSave() {
         image: pImage || undefined,
         favicon: favicon || `https://icons.duckduckgo.com/ip3/${domain}.ico`,
         createdAt: new Date().toISOString(),
-      });
+      };
+      console.log('[quicksave analyze] ◀ final data:', JSON.stringify(previewData, null, 2));
+
+      setPreview(previewData);
       setPhase('ready');
-    } catch {
+    } catch (e) {
+      console.error('[quicksave analyze] ✗ error:', e);
       if (isMountedRef.current) {
         setError('Failed to analyze');
         setPhase('idle');

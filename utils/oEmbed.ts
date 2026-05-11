@@ -101,16 +101,23 @@ function findProvider(url: string): Provider | null {
 }
 
 export async function fetchOEmbed(url: string): Promise<OEmbedResult | null> {
-    if (cache.has(url)) return cache.get(url)!;
+    if (cache.has(url)) {
+        const cached = cache.get(url)!;
+        console.log('[fetchOEmbed] returned (cached):', JSON.stringify(cached));
+        return cached;
+    }
 
     const provider = findProvider(url);
-    if (!provider) return null;
+    if (!provider) {
+        console.log('[fetchOEmbed] returned: null (no provider matched for', url, ')');
+        return null;
+    }
 
     const endpointUrl = provider.endpoint(url);
 
     try {
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 5000);
+        const timer = setTimeout(() => controller.abort(), 15000);
         let response: Response;
         try {
             response = await fetch(endpointUrl, { signal: controller.signal });
@@ -130,8 +137,10 @@ export async function fetchOEmbed(url: string): Promise<OEmbedResult | null> {
         };
 
         cache.set(url, result);
+        console.log('[fetchOEmbed] returned:', JSON.stringify(result));
         return result;
-    } catch {
+    } catch (e) {
+        console.log('[fetchOEmbed] returned: null (error:', e, ')');
         return null;
     }
 }

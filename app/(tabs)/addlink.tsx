@@ -100,10 +100,11 @@ export default function AddLink() {
     try {
       console.log('[analyzeUrl] ▶ input:', validation.url);
 
-      const { resolvedUrl, originalUrl } = await resolveUrl(validation.url!);
-      console.log('[resolveUrl] resolved:', resolvedUrl, originalUrl !== resolvedUrl ? `(was: ${originalUrl})` : '');
+      const { resolvedUrl, originalUrl, isShortened } = await resolveUrl(validation.url!);
+      console.log('[analyzeUrl] resolveUrl → resolvedUrl:', resolvedUrl, '| originalUrl:', originalUrl, '| isShortened:', isShortened);
 
       const existingByOriginal = await findByUrl(validation.url!);
+      console.log('[analyzeUrl] findByUrl(original) →', existingByOriginal ? JSON.stringify(existingByOriginal) : 'null');
       if (existingByOriginal) {
         setUrlError('This link already exists in your collection');
         setIsAnalyzing(false);
@@ -115,6 +116,7 @@ export default function AddLink() {
       }
 
       const existingByResolved = await findByUrl(resolvedUrl);
+      console.log('[analyzeUrl] findByUrl(resolved) →', existingByResolved ? JSON.stringify(existingByResolved) : 'null');
       if (existingByResolved) {
         setUrlError('This link already exists in your collection');
         setIsAnalyzing(false);
@@ -156,11 +158,11 @@ export default function AddLink() {
         console.log('[oEmbed] ✗ no provider matched — falling back to link-preview-js');
         try {
           const previewTimeout = new Promise<never>((_, reject) =>
-            setTimeout(() => reject(new Error('preview timeout')), 10000)
+            setTimeout(() => reject(new Error('preview timeout')), 15000)
           );
           const result = await Promise.race([
             getLinkPreview(resolvedUrl, {
-              timeout: 5000,
+              timeout: 15000,
               headers: {
                 'User-Agent': 'Mozilla/5.0 (compatible; LinkBot/1.0)',
                 Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
@@ -180,6 +182,8 @@ export default function AddLink() {
               image: result.images?.[0] || null,
             };
             favicon = result.favicons?.[0] || null;
+          } else {
+            console.log('[link-preview-js] result has no title:', JSON.stringify(result));
           }
         } catch (e) {
           console.warn('[link-preview-js] ✗ failed:', e);
@@ -211,7 +215,8 @@ export default function AddLink() {
       console.log('[analyzeUrl] ◀ final data:', JSON.stringify(newLinkData, null, 2));
 
       setLinkData(newLinkData);
-    } catch {
+    } catch (e) {
+      console.error('[analyzeUrl] ✗ error:', e);
       if (!isMountedRef.current) return;
       setUrlError('Failed to analyze link. Please check the URL and try again.');
     } finally {

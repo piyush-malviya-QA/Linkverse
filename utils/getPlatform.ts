@@ -33,8 +33,11 @@ export function getPlatform(url: string): { name: string; icon: string } | null 
         const match = PLATFORMS.find(p =>
             p.domains.some(d => hostname === d || hostname.endsWith('.' + d))
         );
-        return match ? { name: match.name, icon: match.icon } : null;
+        const result = match ? { name: match.name, icon: match.icon } : null;
+        console.log('[getPlatform] returned:', JSON.stringify(result), 'for hostname:', hostname);
+        return result;
     } catch {
+        console.log('[getPlatform] returned: null (invalid URL)');
         return null;
     }
 }
