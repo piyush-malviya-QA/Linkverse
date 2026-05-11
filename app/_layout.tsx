@@ -98,6 +98,8 @@ export default function RootLayout() {
           <Stack.Screen name="index" options={{ headerShown: false }} />
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="links/[id]" options={{ headerShown: false, animation: 'fade' }} />
+          <Stack.Screen name="quicksave" options={{ headerShown: false }} />
+          <Stack.Screen name="deadlinks" options={{ headerShown: false }} />
         </Stack>
       </GestureHandlerRootView>
     </>

@@ -2,9 +2,9 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  BackHandler,
   Keyboard,
   KeyboardAvoidingView,
-  NativeModules,
   Platform,
   ScrollView,
   StyleSheet,
@@ -179,7 +179,7 @@ export default function QuickSave() {
       showSnack('Link saved!');
       setTimeout(() => {
         if (Platform.OS === 'android') {
-          NativeModules.MoveToBack?.moveToBack();
+          BackHandler.exitApp();
         } else if (router.canGoBack()) {
           router.back();
         } else {

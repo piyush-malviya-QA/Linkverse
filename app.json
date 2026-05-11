@@ -7,7 +7,7 @@
     "icon": "./assets/images/logo.png",
     "scheme": "linkverse",
     "userInterfaceStyle": "automatic",
-    "newArchEnabled": true,
+    "newArchEnabled": false,
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.save.linkverse",
