@@ -304,7 +304,7 @@ export default function AddLink() {
           <Ionicons name="close" size={13} color={N.inkMuted} />
           <Text style={styles.cancelText}>Cancel</Text>
         </TouchableOpacity>
-        <Text style={styles.heading}>Save a link</Text>
+          <Text style={styles.heading} pointerEvents="none">Save a link</Text>
       </View>
 
       <KeyboardAvoidingView

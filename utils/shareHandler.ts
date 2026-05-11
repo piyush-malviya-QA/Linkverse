@@ -24,11 +24,16 @@ const extractUrl = (data: unknown): string | null => {
 };
 
 const navigateToQuickSave = (url: string): void => {
-  try {
-    router.push({ pathname: '/quicksave', params: { sharedUrl: url } });
-  } catch {
-    // Navigation not ready
-  }
+  const attempt = (retries: number) => {
+    try {
+      router.push({ pathname: '/quicksave', params: { sharedUrl: url } });
+    } catch {
+      if (retries > 0) {
+        setTimeout(() => attempt(retries - 1), 200);
+      }
+    }
+  };
+  attempt(5);
 };
 
 export const setupShareIntents = () => {

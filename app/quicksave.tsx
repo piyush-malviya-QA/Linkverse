@@ -2,7 +2,6 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  BackHandler,
   Keyboard,
   KeyboardAvoidingView,
   Platform,
@@ -178,13 +177,7 @@ export default function QuickSave() {
       } as Link);
       showSnack('Link saved!');
       setTimeout(() => {
-        if (Platform.OS === 'android') {
-          BackHandler.exitApp();
-        } else if (router.canGoBack()) {
-          router.back();
-        } else {
-          router.replace('/(tabs)');
-        }
+        router.replace('/(tabs)');
       }, 400);
     } catch {
       setPhase('ready');

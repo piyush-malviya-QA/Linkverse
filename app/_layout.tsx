@@ -6,7 +6,7 @@ import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import * as BackgroundFetch from 'expo-background-fetch';
 import '../utils/polyfills';
-import { setupDeepLinking } from '../utils/shareHandler';
+import { setupDeepLinking, setupShareIntents } from '../utils/shareHandler';
 import { initDb } from '../utils/db';
 import { registerBackgroundTask } from '../utils/backgroundLinkChecker';
 import * as Sentry from '@sentry/react-native';
@@ -91,6 +91,8 @@ export default Sentry.wrap(function RootLayout() {
         });
       }
     });
+
+    setupShareIntents();
 
     const timer = setTimeout(() => {
       setupDeepLinking();
