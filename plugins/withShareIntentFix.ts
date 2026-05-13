@@ -9,9 +9,8 @@ const withShareIntentFix = (config: ExpoConfig) =>
     for (const activity of application.activity ?? []) {
       for (const filter of activity['intent-filter'] ?? []) {
         for (const action of filter.action ?? []) {
-          const name = action.$?.['android:name'];
-          if (typeof name === 'string') {
-            action.$['android:name'] = name.replace(
+          if (action.$ && typeof action.$['android:name'] === 'string') {
+            action.$['android:name'] = action.$['android:name'].replace(
               /^(android\.intent\.action\.){2,}/,
               'android.intent.action.',
             );
