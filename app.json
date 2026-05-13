@@ -20,7 +20,6 @@
             ]
           }
         ],
-        "NSExtensionJavaScriptPreprocessingFile": "ShareExtension.js"
       }
     },
     "android": {
@@ -81,7 +80,19 @@
           "organization": "self-44j"
         }
       ],
-      "expo-sharing"
+      [
+        "expo-sharing",
+        {
+          "ios": {
+            "enabled": true,
+            "activationRule": {
+              "supportsText": true,
+              "supportsWebUrlWithMaxCount": 1
+            }
+          }
+        }
+      ],
+      "./plugins/withShareIntentFix"
     ],
     "experiments": {
       "typedRoutes": true
