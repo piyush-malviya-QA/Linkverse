@@ -183,7 +183,7 @@ export default function QuickSave() {
 
   useEffect(() => {
     if (sharedUrl && typeof sharedUrl === 'string') {
-      analyze(sharedUrl);
+      analyze(sharedUrl).catch((e) => console.warn('[analyze] unhandled:', e));
     }
     return () => { isMountedRef.current = false; };
   }, [sharedUrl, analyze]);
@@ -284,10 +284,10 @@ export default function QuickSave() {
 
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         keyboardVerticalOffset={0}
       >
-      <ScrollView ref={scrollRef} style={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <ScrollView ref={scrollRef} style={styles.scroll} contentContainerStyle={{ paddingBottom: 120 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View style={styles.body}>
           {phase === 'analyzing' ? (
             <View style={styles.loadingBlock}>
@@ -412,7 +412,7 @@ export default function QuickSave() {
 
               {/* Tags */}
               <Text style={styles.sectionLabel}>Tags</Text>
-              <TagInput tags={tags} onChange={setTags} allTags={allTags} placeholder="Add tag…" onFocus={() => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100)} />
+              <TagInput tags={tags} onChange={setTags} allTags={allTags} placeholder="Add tag…" onFocus={() => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 350)} />
 
               {/* Collection */}
               <Text style={styles.sectionLabel}>Collection</Text>

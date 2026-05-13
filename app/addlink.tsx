@@ -67,6 +67,7 @@ export default function AddLink() {
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sharedUrlTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const processedSharedUrlRef = useRef<string | null>(null);
+  const isMountedRef = useRef(true);
 
   useEffect(() => {
     getDistinctTags().then(setAllTags).catch(() => {});
@@ -93,6 +94,7 @@ export default function AddLink() {
   };
 
   const analyzeUrl = async (urlToAnalyze: string) => {
+    if (isAnalyzing) return;
     const validation = validateUrl(urlToAnalyze);
     if (!validation.isValid) {
       setUrlError(validation.error || 'Invalid URL');
@@ -106,6 +108,7 @@ export default function AddLink() {
       console.log('[analyzeUrl] ▶ input:', validation.url);
 
       const { resolvedUrl, originalUrl, isShortened } = await resolveUrl(validation.url!);
+      if (!isMountedRef.current) return;
       console.log('[analyzeUrl] resolveUrl → resolvedUrl:', resolvedUrl, '| originalUrl:', originalUrl, '| isShortened:', isShortened);
 
       const [existingByOriginal, existingByResolved] = await Promise.all([
@@ -123,6 +126,7 @@ export default function AddLink() {
       }
 
       const { status, isAuthGated } = await checkLinkStatus(resolvedUrl);
+      if (!isMountedRef.current) return;
       console.log('[checkLinkStatus] status:', status, '| authGated:', isAuthGated);
 
       if (status === 'dead') {
@@ -207,6 +211,7 @@ export default function AddLink() {
       };
       console.log('[analyzeUrl]  final data:', JSON.stringify(newLinkData, null, 2));
 
+      if (!isMountedRef.current) return;
       setLinkData(newLinkData);
     } catch (e) {
       console.error('[analyzeUrl] ✗ error:', e);
@@ -314,9 +319,12 @@ export default function AddLink() {
     if (sharedUrl && typeof sharedUrl === 'string' && sharedUrl !== processedSharedUrlRef.current) {
       processedSharedUrlRef.current = sharedUrl;
       setUrl(sharedUrl);
-      sharedUrlTimeoutRef.current = setTimeout(() => analyzeUrl(sharedUrl), 500);
+      sharedUrlTimeoutRef.current = setTimeout(() => {
+        analyzeUrl(sharedUrl).catch((e) => console.warn('[analyzeUrl] unhandled in sharedUrl timeout:', e));
+      }, 500);
     }
     return () => {
+      isMountedRef.current = false;
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
       if (sharedUrlTimeoutRef.current) clearTimeout(sharedUrlTimeoutRef.current);
     };
@@ -344,7 +352,7 @@ export default function AddLink() {
       <ScrollView
         ref={scrollRef}
         style={styles.scroll}
-        contentContainerStyle={{ paddingBottom: 10 }}
+        contentContainerStyle={{ paddingBottom: 120 }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
@@ -515,7 +523,7 @@ export default function AddLink() {
               onChange={setTags}
               allTags={allTags}
               placeholder="Type a tag, hit Enter…"
-              onFocus={() => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100)}
+              onFocus={() => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 350)}
             />
           </View>
 
