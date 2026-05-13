@@ -18,6 +18,13 @@ export interface Link {
   author?: string;
   ignored?: boolean;
   collectionId?: string;
+  resurfaceEnabled?: boolean;
+  resurfaceIntervalIdx?: number;
+  lastSurfacedAt?: string;
+  nextResurfaceAt?: string;
+  reminderChoice?: 'tomorrow' | '1week' | '1month';
+  readAt?: string;
+  skipResurface?: boolean;
 }
 
 export interface Collection {

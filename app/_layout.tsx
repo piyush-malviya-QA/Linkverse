@@ -1,6 +1,6 @@
 import { Stack, router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { StyleSheet, Platform, View, Text } from 'react-native';
+import { StyleSheet, Platform, View, Text, TouchableOpacity } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
@@ -61,6 +61,7 @@ async function requestBackgroundTaskPermission(): Promise<boolean> {
 
 export default Sentry.wrap(function RootLayout() {
   const [isEmulator, setIsEmulator] = useState(false);
+  const [dbInitError, setDbInitError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!Device.isDevice) {
@@ -69,15 +70,19 @@ export default Sentry.wrap(function RootLayout() {
   }, []);
 
   useEffect(() => {
-    initDb().catch(() => {});
+    initDb().catch(err => {
+      console.error('[RootLayout] DB init failed:', err);
+      setDbInitError(err instanceof Error ? err.message : 'Database initialization failed');
+    });
     requestNotificationPermission().catch(() => {});
     requestBackgroundTaskPermission().catch(() => {});
 
     const responseSub = Notifications.addNotificationResponseReceivedListener(response => {
       const data = response.notification.request.content.data as {
-        type: 'success' | 'duplicate' | 'failure';
+        type: 'success' | 'duplicate' | 'failure' | 'resurface';
         linkId?: string;
         sharedUrl?: string;
+        count?: number;
       };
 
       if (data.type === 'success') {
@@ -89,24 +94,46 @@ export default Sentry.wrap(function RootLayout() {
           pathname: '/(tabs)/addlink',
           params: { sharedUrl: data.sharedUrl },
         });
+      } else if (data.type === 'resurface') {
+        router.push('/resurface' as any);
       }
     });
-
-    setupShareIntents();
 
     const timer = setTimeout(() => {
       setupDeepLinking();
     }, 100);
 
+    const shareTimer = setTimeout(() => {
+      setupShareIntents();
+    }, 500);
+
     return () => {
       clearTimeout(timer);
+      clearTimeout(shareTimer);
       responseSub.remove();
     };
   }, []);
 
   return (
     <>
-     
+      {dbInitError && (
+        <View style={styles.errorOverlay}>
+          <Text style={styles.errorTitle}>Database Error</Text>
+          <Text style={styles.errorMessage}>{dbInitError}</Text>
+          <TouchableOpacity
+            style={styles.retryButton}
+            onPress={() => {
+              setDbInitError(null);
+              initDb().catch(err => {
+                console.error('[RootLayout] DB retry failed:', err);
+                setDbInitError(err instanceof Error ? err.message : 'Database initialization failed');
+              });
+            }}
+          >
+            <Text style={styles.retryButtonText}>Retry</Text>
+          </TouchableOpacity>
+        </View>
+      )}
       <GestureHandlerRootView style={styles.root}>
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen name="index" options={{ headerShown: false }} />
@@ -114,6 +141,7 @@ export default Sentry.wrap(function RootLayout() {
           <Stack.Screen name="links/[id]" options={{ headerShown: false, animation: 'fade' }} />
           <Stack.Screen name="quicksave" options={{ headerShown: false }} />
           <Stack.Screen name="deadlinks" options={{ headerShown: false }} />
+          <Stack.Screen name="resurface" options={{ headerShown: false, animation: 'fade' }} />
         </Stack>
       </GestureHandlerRootView>
     </>
@@ -130,4 +158,39 @@ export default Sentry.wrap(function RootLayout() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  errorOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: '#ffffff',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+    zIndex: 9999,
+  },
+  errorTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#dc2626',
+    marginBottom: 8,
+  },
+  errorMessage: {
+    fontSize: 14,
+    color: '#767468',
+    textAlign: 'center',
+    marginBottom: 24,
+  },
+  retryButton: {
+    backgroundColor: '#2563eb',
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 8,
+  },
+  retryButtonText: {
+    color: '#ffffff',
+    fontSize: 16,
+    fontWeight: '600',
+  },
 });

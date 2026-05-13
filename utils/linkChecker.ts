@@ -60,7 +60,12 @@ export async function checkLinkStatus(url: string): Promise<{
             console.log('[checkLinkStatus] returned (GET fallback):', JSON.stringify(result));
             return result;
         } catch (e) {
-            console.error('[checkLinkStatus] GET also failed:', e);
+            const isAbortError = e instanceof Error && e.name === 'AbortError';
+            if (isAbortError) {
+                console.warn('[checkLinkStatus] GET request timed out');
+            } else {
+                console.error('[checkLinkStatus] GET also failed:', e);
+            }
             const result = { status: 'unknown' as const, httpStatus: 0, isAuthGated: false };
             console.log('[checkLinkStatus] returned:', JSON.stringify(result));
             return result;

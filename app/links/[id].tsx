@@ -12,6 +12,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { Link as LinkType, Collection } from '../../interfaces/interfaces';
 import { N } from '../../constants/theme';
 import { getSavedAtLabel } from '../../components/LinkCard';
+import { Tooltip } from '../../components/Tooltip';
+import { handleMarkRead, handleSkipResurface } from '../../utils/resurfaceEngine';
 
 function PropertyRow({
   icon,
@@ -178,6 +180,28 @@ export default function LinkDetails() {
     if (!link) return;
     try {
       await persistUpdate({ ignored: !link.ignored });
+    } catch {
+      Alert.alert('Error', 'Failed to update');
+    }
+  };
+
+  const handleMarkAsRead = async () => {
+    if (!link) return;
+    try {
+      const changes = handleMarkRead(link);
+      await updateLink(link.id, changes);
+      setLink(prev => prev ? { ...prev, ...changes } : prev);
+    } catch {
+      Alert.alert('Error', 'Failed to update');
+    }
+  };
+
+  const handleSkipResurfaceAction = async () => {
+    if (!link) return;
+    try {
+      const changes = handleSkipResurface(link);
+      await updateLink(link.id, changes);
+      setLink(prev => prev ? { ...prev, ...changes } : prev);
     } catch {
       Alert.alert('Error', 'Failed to update');
     }
@@ -410,6 +434,24 @@ export default function LinkDetails() {
 
           {/* Action icon row */}
           <View style={styles.actionRow}>
+            <Tooltip content="You're done with this link — it permanently leaves the resurface queue">
+              <TouchableOpacity onPress={handleMarkAsRead} style={styles.actionIcon}>
+                <Ionicons
+                  name="checkmark-circle"
+                  size={22}
+                  color={link.readAt ? N.success : N.inkMuted}
+                />
+              </TouchableOpacity>
+            </Tooltip>
+            <Tooltip content="Keep this link in your collection, but stop resurfacing it">
+              <TouchableOpacity onPress={handleSkipResurfaceAction} style={styles.actionIcon}>
+                <Ionicons
+                  name={link.skipResurface ? 'notifications-off' : 'notifications-off-outline'}
+                  size={22}
+                  color={link.skipResurface ? N.warning : N.inkMuted}
+                />
+              </TouchableOpacity>
+            </Tooltip>
             <TouchableOpacity onPress={handleTogglePin} style={styles.actionIcon}>
               <Ionicons
                 name={link.pinned ? 'star' : 'star-outline'}

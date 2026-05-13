@@ -17,6 +17,7 @@ import { LinkCard, getSavedDay } from '../../components/LinkCard';
 import { Link as LinkType } from '../../interfaces/interfaces';
 import { checkLinkStatus } from '../../utils/linkChecker';
 import { N } from '../../constants/theme';
+import { getTodaysPicks } from '../../utils/resurfaceEngine';
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 const DEADLINE_OFFSET_MS = 25_000;
@@ -91,14 +92,17 @@ function EmptyState({ tab }: { tab: TabId }) {
 export default function Index() {
   const [activeTab, setActiveTab] = useState<TabId>('all');
   const [links, setLinks] = useState<LinkType[]>([]);
+  const [todaysCount, setTodaysCount] = useState(0);
   const isFocused = useIsFocused();
 
   const fetchLinks = async () => {
     try {
       const data = await getLinks();
       setLinks(data);
+      setTodaysCount(getTodaysPicks(data).length);
     } catch {
       setLinks([]);
+      setTodaysCount(0);
     }
   };
 
@@ -195,14 +199,25 @@ export default function Index() {
       {/* Compact single-row header */}
       <View style={styles.compactHeader}>
         <Text style={styles.compactTitle}>🔖 Linkverse</Text>
-        <TouchableOpacity onPress={() => router.push('/deadlinks')} style={styles.deadPill}>
-          <Text style={styles.deadPillText}>Dead links</Text>
-          {deadCount > 0 && (
-            <View style={styles.deadPillBadge}>
-              <Text style={styles.deadPillBadgeText}>{deadCount}</Text>
-            </View>
-          )}
-        </TouchableOpacity>
+        <View style={styles.headerActions}>
+          <TouchableOpacity onPress={() => router.push('/resurface' as any)} style={styles.resurfacePill}>
+            <Ionicons name="sparkles-outline" size={12} color={N.accent} />
+            <Text style={styles.resurfacePillText}>Resurface</Text>
+            {todaysCount > 0 && (
+              <View style={styles.resurfaceBadge}>
+                <Text style={styles.resurfaceBadgeText}>{todaysCount}</Text>
+              </View>
+            )}
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => router.push('/deadlinks')} style={styles.deadPill}>
+            <Text style={styles.deadPillText}>Dead links</Text>
+            {deadCount > 0 && (
+              <View style={styles.deadPillBadge}>
+                <Text style={styles.deadPillBadgeText}>{deadCount}</Text>
+              </View>
+            )}
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* Tabs */}
@@ -277,6 +292,32 @@ const styles = StyleSheet.create({
     color: '#2d2a26',
     letterSpacing: -0.3,
   },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  resurfacePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#dbeafe',
+  },
+  resurfacePillText: { fontSize: 12, color: N.accent, fontWeight: '600' },
+  resurfaceBadge: {
+    backgroundColor: N.accent,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+  },
+  resurfaceBadgeText: { fontSize: 10, color: '#fff', fontWeight: '700' },
   deadPill: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -23,11 +23,13 @@ import { checkLinkStatus } from '../utils/linkChecker';
 import { resolveDNSHost } from '../utils/dnsResolver';
 import { fetchOEmbed } from '../utils/oEmbed';
 import { getPlatform } from '../utils/getPlatform';
-import { findByUrl, saveLink, getDistinctTags } from '../utils/db';
+import { saveLinkWithDuplicateCheck, getDistinctTags, waitForDb, getCollectionById } from '../utils/db';
 import { TagInput } from '../components/TagInput';
 import { CollectionPicker } from '../components/CollectionPicker';
 import { N } from '../constants/theme';
 import { minimizeApp } from '../utils/minimizeApp';
+import { prepareResurfaceOnSave } from '../utils/resurfaceEngine';
+import { Tooltip } from '../components/Tooltip';
 
 type Phase = 'idle' | 'analyzing' | 'ready' | 'saving';
 
@@ -39,6 +41,9 @@ export default function QuickSave() {
   const [tags, setTags] = useState<string[]>([]);
   const [collectionId, setCollectionId] = useState<string | null>(null);
   const [allTags, setAllTags] = useState<string[]>([]);
+  const [resurfaceEnabled, setResurfaceEnabled] = useState(true);
+  const [reminderChoice, setReminderChoice] = useState<'tomorrow' | '1week' | '1month'>('tomorrow');
+  const [ignored, setIgnored] = useState(false);
   const [error, setError] = useState('');
   const [snackMsg, setSnackMsg] = useState('');
 
@@ -58,6 +63,8 @@ export default function QuickSave() {
     setError('');
 
     try {
+      await waitForDb();
+
       const formatted = urlInput.trim().startsWith('http') ? urlInput.trim() : `https://${urlInput.trim()}`;
       console.log('[quicksave analyze] ▶ input:', formatted);
 
@@ -89,7 +96,7 @@ export default function QuickSave() {
 
       const { status, httpStatus, isAuthGated } = await checkLinkStatus(resolvedUrl);
       console.log('[quicksave analyze] checkLinkStatus → status:', status, '| httpStatus:', httpStatus, '| isAuthGated:', isAuthGated);
-      if (status === 'dead') {
+      if (status === 'dead' && !ignored) {
         setError('Link appears to be dead');
         setPhase('idle');
         return;
@@ -170,7 +177,7 @@ export default function QuickSave() {
         setPhase('idle');
       }
     }
-  }, []);
+  }, [ignored]);
 
   useEffect(() => {
     if (sharedUrl && typeof sharedUrl === 'string') {
@@ -183,18 +190,61 @@ export default function QuickSave() {
     if (!preview) return;
     setPhase('saving');
     try {
-      await saveLink({
-        ...preview,
+      if (collectionId) {
+        const collection = await getCollectionById(collectionId);
+        if (!collection) {
+          showSnack('Selected collection no longer exists');
+          setPhase('ready');
+          return;
+        }
+      }
+
+      const resurfaceChanges = resurfaceEnabled
+        ? prepareResurfaceOnSave(reminderChoice)
+        : prepareResurfaceOnSave(null);
+
+      const linkToSave: Link = {
+        id: preview.id || await generateLinkId(),
+        url: preview.url || '',
+        originalUrl: preview.originalUrl,
         status: preview.status || 'unknown',
         title: preview.title || 'Link',
         description: preview.description || '',
         domain: preview.domain || '',
-        tags,
-        collectionId: collectionId ?? undefined,
+        platform: preview.platform,
+        platformIcon: preview.platformIcon,
+        image: preview.image,
+        favicon: preview.favicon || '',
+        createdAt: preview.createdAt || new Date().toISOString(),
         state: 'unread',
         pinned: false,
-        ignored: false,
-      } as Link);
+        tags,
+        author: preview.author,
+        ignored,
+        collectionId: collectionId ?? undefined,
+        resurfaceEnabled: resurfaceChanges.resurfaceEnabled,
+        resurfaceIntervalIdx: resurfaceChanges.resurfaceIntervalIdx,
+        lastSurfacedAt: resurfaceChanges.lastSurfacedAt,
+        nextResurfaceAt: resurfaceChanges.nextResurfaceAt,
+        reminderChoice: resurfaceChanges.reminderChoice,
+        readAt: undefined,
+        skipResurface: resurfaceChanges.skipResurface,
+      };
+
+      const result = await saveLinkWithDuplicateCheck(linkToSave);
+
+      if (result.duplicate) {
+        showSnack('This link already exists');
+        setPhase('ready');
+        return;
+      }
+
+      if (!result.success) {
+        showSnack('Failed to save link');
+        setPhase('ready');
+        return;
+      }
+
       showSnack('Link saved!');
       setTimeout(() => {
         router.back();
@@ -246,6 +296,24 @@ export default function QuickSave() {
             </View>
           ) : null}
 
+          <TouchableOpacity
+            style={styles.ignoreRow}
+            onPress={() => setIgnored(v => !v)}
+            activeOpacity={0.7}
+          >
+            <Ionicons
+              name={ignored ? 'checkbox' : 'square-outline'}
+              size={20}
+              color={ignored ? '#2563eb' : '#9c9a94'}
+            />
+            <View style={styles.ignoreTextCol}>
+              <Text style={styles.ignoreLabel}>Ignore this link</Text>
+              <Text style={styles.ignoreHint}>
+                For internal/private URLs that will always appear dead
+              </Text>
+            </View>
+          </TouchableOpacity>
+
           {preview && (
             <>
               {/* Preview card */}
@@ -264,6 +332,90 @@ export default function QuickSave() {
                     </>
                   )}
                 </View>
+              </View>
+
+              {/* Remind Me section */}
+              <View style={styles.remindSection}>
+                <Tooltip content="We'll bring this link back to you at the right time">
+                  <TouchableOpacity
+                    style={styles.remindToggle}
+                    onPress={() => setResurfaceEnabled(v => !v)}
+                    activeOpacity={0.7}
+                  >
+                    <Ionicons
+                      name={resurfaceEnabled ? 'checkbox' : 'square-outline'}
+                      size={20}
+                      color={resurfaceEnabled ? N.accent : N.inkFaint}
+                    />
+                    <View style={styles.remindTextCol}>
+                      <Text style={styles.remindLabel}>Remind me to read this</Text>
+                      <Text style={styles.remindHint}>
+                        We&apos;ll bring this link back at the right time
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                </Tooltip>
+
+                {resurfaceEnabled && (
+                  <View style={styles.reminderPicker}>
+                    <Tooltip content="See this link again tomorrow">
+                      <TouchableOpacity
+                        style={[styles.reminderOption, reminderChoice === 'tomorrow' && styles.reminderOptionActive]}
+                        onPress={() => setReminderChoice('tomorrow')}
+                        activeOpacity={0.7}
+                      >
+                        <Text style={styles.reminderEmoji}>☀️</Text>
+                        <Text style={[styles.reminderLabel, reminderChoice === 'tomorrow' && styles.reminderLabelActive]}>
+                          Tomorrow
+                        </Text>
+                      </TouchableOpacity>
+                    </Tooltip>
+                    <Tooltip content="See this link again in 1 week">
+                      <TouchableOpacity
+                        style={[styles.reminderOption, reminderChoice === '1week' && styles.reminderOptionActive]}
+                        onPress={() => setReminderChoice('1week')}
+                        activeOpacity={0.7}
+                      >
+                        <Text style={styles.reminderEmoji}>📅</Text>
+                        <Text style={[styles.reminderLabel, reminderChoice === '1week' && styles.reminderLabelActive]}>
+                          1 week
+                        </Text>
+                      </TouchableOpacity>
+                    </Tooltip>
+                    <Tooltip content="See this link again in 1 month">
+                      <TouchableOpacity
+                        style={[styles.reminderOption, reminderChoice === '1month' && styles.reminderOptionActive]}
+                        onPress={() => setReminderChoice('1month')}
+                        activeOpacity={0.7}
+                      >
+                        <Text style={styles.reminderEmoji}>🚩</Text>
+                        <Text style={[styles.reminderLabel, reminderChoice === '1month' && styles.reminderLabelActive]}>
+                          1 month
+                        </Text>
+                      </TouchableOpacity>
+                    </Tooltip>
+                  </View>
+                )}
+
+                <Tooltip content="Save this link without any reminders — it stays in your collection">
+                  <TouchableOpacity
+                    style={styles.justKeepRow}
+                    onPress={() => setResurfaceEnabled(v => !v)}
+                    activeOpacity={0.7}
+                  >
+                    <Ionicons
+                      name={!resurfaceEnabled ? 'checkbox' : 'square-outline'}
+                      size={20}
+                      color={!resurfaceEnabled ? N.accent : N.inkFaint}
+                    />
+                    <View style={styles.justKeepTextCol}>
+                      <Text style={styles.justKeepLabel}>Just keep it</Text>
+                      <Text style={styles.justKeepHint}>
+                        Save without reminders — stays in your collection
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                </Tooltip>
               </View>
 
               {/* Tags */}
@@ -342,6 +494,17 @@ const styles = StyleSheet.create({
   },
   errorText: { fontSize: 14, color: N.danger, flex: 1 },
 
+  ignoreRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    paddingVertical: 12,
+    paddingHorizontal: 4,
+  },
+  ignoreTextCol: { flex: 1 },
+  ignoreLabel: { fontSize: 14, fontWeight: '600', color: N.ink, marginBottom: 2 },
+  ignoreHint: { fontSize: 12, color: N.inkMuted, lineHeight: 17 },
+
   previewCard: {
     borderWidth: 1,
     borderColor: N.rule,
@@ -363,6 +526,46 @@ const styles = StyleSheet.create({
     letterSpacing: 0.3,
     textTransform: 'uppercase' as any,
   },
+
+  // Remind Me section
+  remindSection: { gap: 12 },
+  remindToggle: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  remindTextCol: { flex: 1 },
+  remindLabel: { fontSize: 14, fontWeight: '600', color: N.ink, marginBottom: 2 },
+  remindHint: { fontSize: 12, color: N.inkMuted, lineHeight: 17 },
+  reminderPicker: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingLeft: 30,
+  },
+  reminderOption: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: N.rule,
+    backgroundColor: N.panel,
+  },
+  reminderOptionActive: {
+    borderColor: N.accent,
+    backgroundColor: N.accentSoft,
+  },
+  reminderEmoji: { fontSize: 16 },
+  reminderLabel: { fontSize: 13, fontWeight: '600', color: N.inkMuted },
+  reminderLabelActive: { color: N.accent },
+  justKeepRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+  },
+  justKeepTextCol: { flex: 1 },
+  justKeepLabel: { fontSize: 14, fontWeight: '600', color: N.ink, marginBottom: 2 },
+  justKeepHint: { fontSize: 12, color: N.inkMuted, lineHeight: 17 },
 
   saveBtn: {
     backgroundColor: N.accent,

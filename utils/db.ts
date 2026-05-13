@@ -11,6 +11,7 @@ const MIGRATION_KEY_V3 = 'db_migrated_v3';
 const MIGRATION_KEY_V4 = 'db_migrated_v4';
 const MIGRATION_KEY_V5 = 'db_migrated_v5';
 const MIGRATION_KEY_V6 = 'db_migrated_v6';
+const MIGRATION_KEY_V7 = 'db_migrated_v7';
 const LEGACY_FILE_URI = FileSystem.documentDirectory + 'links.json';
 
 let _dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
@@ -23,6 +24,10 @@ function getDb(): Promise<SQLite.SQLiteDatabase> {
     })();
   }
   return _dbPromise;
+}
+
+export async function waitForDb(): Promise<void> {
+  await getDb();
 }
 
 export async function initDb(): Promise<void> {
@@ -55,6 +60,7 @@ export async function initDb(): Promise<void> {
   await runMigrationV4(db);
   await runMigrationV5(db);
   await runMigrationV6(db);
+  await runMigrationV7(db);
 }
 
 async function runMigration(db: SQLite.SQLiteDatabase): Promise<void> {
@@ -195,6 +201,31 @@ async function runMigrationV6(db: SQLite.SQLiteDatabase): Promise<void> {
   await AsyncStorage.setItem(MIGRATION_KEY_V6, 'true');
 }
 
+async function runMigrationV7(db: SQLite.SQLiteDatabase): Promise<void> {
+  const already = await AsyncStorage.getItem(MIGRATION_KEY_V7);
+  if (already === 'true') return;
+
+  const columns = [
+    'ALTER TABLE links ADD COLUMN resurface_enabled INTEGER NOT NULL DEFAULT 0',
+    'ALTER TABLE links ADD COLUMN resurface_interval_idx INTEGER NOT NULL DEFAULT -1',
+    'ALTER TABLE links ADD COLUMN last_surfaced_at TEXT',
+    'ALTER TABLE links ADD COLUMN next_resurface_at TEXT',
+    'ALTER TABLE links ADD COLUMN reminder_choice TEXT',
+    'ALTER TABLE links ADD COLUMN read_at TEXT',
+    'ALTER TABLE links ADD COLUMN skip_resurface INTEGER NOT NULL DEFAULT 0',
+  ];
+
+  for (const sql of columns) {
+    try {
+      await db.execAsync(sql);
+    } catch {
+      // Column already exists — safe to ignore
+    }
+  }
+
+  await AsyncStorage.setItem(MIGRATION_KEY_V7, 'true');
+}
+
 function rowToLink(row: Record<string, unknown>): Link {
   return {
     id: row.id as string,
@@ -216,6 +247,13 @@ function rowToLink(row: Record<string, unknown>): Link {
     author: (row.author as string) ?? undefined,
     ignored: row.ignored === 1,
     collectionId: (row.collection_id as string) ?? undefined,
+    resurfaceEnabled: row.resurface_enabled === 1,
+    resurfaceIntervalIdx: row.resurface_interval_idx as number,
+    lastSurfacedAt: (row.last_surfaced_at as string) ?? undefined,
+    nextResurfaceAt: (row.next_resurface_at as string) ?? undefined,
+    reminderChoice: (row.reminder_choice as Link['reminderChoice']) ?? undefined,
+    readAt: (row.read_at as string) ?? undefined,
+    skipResurface: row.skip_resurface === 1,
   };
 }
 
@@ -245,13 +283,14 @@ export async function findByUrl(url: string): Promise<Link | null> {
   return row ? rowToLink(row) : null;
 }
 
-export async function saveLink(link: Link): Promise<void> {
+export async function saveLink(link: Link): Promise<boolean> {
   const db = await getDb();
-  await db.runAsync(
+  const result = await db.runAsync(
     `INSERT OR IGNORE INTO links
       (id, url, original_url, status, title, description, domain,
-       platform, platform_icon, image, favicon, created_at, pinned, state, tags, author, ignored, collection_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       platform, platform_icon, image, favicon, created_at, pinned, state, tags, author, ignored, collection_id,
+       resurface_enabled, resurface_interval_idx, reminder_choice, next_resurface_at, skip_resurface)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       link.id,
       link.url,
@@ -271,8 +310,60 @@ export async function saveLink(link: Link): Promise<void> {
       link.author ?? null,
       link.ignored ? 1 : 0,
       link.collectionId ?? null,
+      link.resurfaceEnabled ? 1 : 0,
+      link.resurfaceIntervalIdx ?? -1,
+      link.reminderChoice ?? null,
+      link.nextResurfaceAt ?? null,
+      link.skipResurface ? 1 : 0,
     ]
   );
+  return (result.changes ?? 0) > 0;
+}
+
+export async function saveLinkWithDuplicateCheck(link: Link): Promise<{ success: boolean; duplicate: boolean }> {
+  const db = await getDb();
+  return db.withTransactionAsync(async () => {
+    const existing = await db.getFirstAsync<{ id: string }>(
+      'SELECT id FROM links WHERE url = ? OR original_url = ?',
+      [link.url, link.url]
+    );
+    if (existing) {
+      return { success: false, duplicate: true };
+    }
+    const result = await db.runAsync(
+      `INSERT INTO links
+        (id, url, original_url, status, title, description, domain,
+         platform, platform_icon, image, favicon, created_at, pinned, state, tags, author, ignored, collection_id,
+         resurface_enabled, resurface_interval_idx, reminder_choice, next_resurface_at, skip_resurface)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        link.id,
+        link.url,
+        link.originalUrl ?? null,
+        link.status,
+        link.title,
+        link.description,
+        link.domain,
+        link.platform ?? null,
+        link.platformIcon ?? null,
+        link.image ?? null,
+        link.favicon ?? null,
+        link.createdAt,
+        link.pinned ? 1 : 0,
+        link.state ?? 'unread',
+        JSON.stringify(link.tags ?? []),
+        link.author ?? null,
+        link.ignored ? 1 : 0,
+        link.collectionId ?? null,
+        link.resurfaceEnabled ? 1 : 0,
+        link.resurfaceIntervalIdx ?? -1,
+        link.reminderChoice ?? null,
+        link.nextResurfaceAt ?? null,
+        link.skipResurface ? 1 : 0,
+      ]
+    );
+    return { success: (result.changes ?? 0) > 0, duplicate: false };
+  });
 }
 
 export async function updateLink(id: string, changes: Partial<Link>): Promise<void> {
@@ -295,6 +386,13 @@ export async function updateLink(id: string, changes: Partial<Link>): Promise<vo
     author: 'author',
     ignored: 'ignored',
     collectionId: 'collection_id',
+    resurfaceEnabled: 'resurface_enabled',
+    resurfaceIntervalIdx: 'resurface_interval_idx',
+    lastSurfacedAt: 'last_surfaced_at',
+    nextResurfaceAt: 'next_resurface_at',
+    reminderChoice: 'reminder_choice',
+    readAt: 'read_at',
+    skipResurface: 'skip_resurface',
   };
 
   const setClauses: string[] = [];
@@ -304,10 +402,12 @@ export async function updateLink(id: string, changes: Partial<Link>): Promise<vo
     if (key in changes) {
       setClauses.push(`${col} = ?`);
       const val = changes[key as keyof Link];
-      if (key === 'pinned' || key === 'ignored') {
+      if (key === 'pinned' || key === 'ignored' || key === 'resurfaceEnabled' || key === 'skipResurface') {
         values.push(val ? 1 : 0);
       } else if (key === 'tags') {
         values.push(JSON.stringify(val ?? []));
+      } else if (key === 'resurfaceIntervalIdx') {
+        values.push((val as number) ?? -1);
       } else {
         values.push((val ?? null) as SQLiteBindValue);
       }
@@ -418,4 +518,40 @@ export async function getDistinctTags(): Promise<string[]> {
     }
   }
   return Array.from(tagSet).sort();
+}
+
+export async function getEligibleResurfaceLinks(now: Date): Promise<Link[]> {
+  const db = await getDb();
+  const nowIso = now.toISOString();
+  const rows = await db.getAllAsync<Record<string, unknown>>(
+    `SELECT * FROM links
+     WHERE resurface_enabled = 1
+       AND skip_resurface = 0
+       AND state != 'archived'
+       AND read_at IS NULL
+       AND next_resurface_at IS NOT NULL
+       AND next_resurface_at <= ?
+     ORDER BY created_at DESC`,
+    [nowIso]
+  );
+  return rows.map(rowToLink).filter(link => {
+    if (link.status === 'dead' && !link.ignored) return false;
+    return true;
+  });
+}
+
+export async function getLinksSavedOnDay(targetDate: Date): Promise<Link[]> {
+  const db = await getDb();
+  const targetDay = targetDate.toISOString().split('T')[0];
+  const rows = await db.getAllAsync<Record<string, unknown>>(
+    `SELECT * FROM links
+     WHERE DATE(created_at) = ?
+       AND state != 'archived'
+     ORDER BY created_at DESC`,
+    [targetDay]
+  );
+  return rows.map(rowToLink).filter(link => {
+    if (link.status === 'dead' && !link.ignored) return false;
+    return true;
+  });
 }

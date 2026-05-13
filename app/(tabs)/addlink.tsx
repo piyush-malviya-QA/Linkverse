@@ -1,4 +1,4 @@
-import { saveLink, findByUrl, getDistinctTags } from '../../utils/db';
+import { saveLinkWithDuplicateCheck, getDistinctTags, waitForDb, getCollectionById } from '../../utils/db';
 import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -28,6 +28,8 @@ import { getPlatform } from '../../utils/getPlatform';
 import { N } from '../../constants/theme';
 import { TagInput } from '../../components/TagInput';
 import { CollectionPicker } from '../../components/CollectionPicker';
+import { Tooltip } from '../../components/Tooltip';
+import { prepareResurfaceOnSave } from '../../utils/resurfaceEngine';
 
 const validateUrl = (input: string): { isValid: boolean; url?: string; error?: string } => {
   if (!input?.trim()) return { isValid: false, error: 'Please enter a URL' };
@@ -56,6 +58,9 @@ export default function AddLink() {
   const [tags, setTags] = useState<string[]>([]);
   const [collectionId, setCollectionId] = useState<string | null>(null);
   const [allTags, setAllTags] = useState<string[]>([]);
+  const [resurfaceEnabled, setResurfaceEnabled] = useState(true);
+  const [reminderChoice, setReminderChoice] = useState<'tomorrow' | '1week' | '1month'>('tomorrow');
+  const [dbReady, setDbReady] = useState(false);
 
   const { sharedUrl } = useLocalSearchParams();
   const isMountedRef = useRef(true);
@@ -64,7 +69,16 @@ export default function AddLink() {
   const processedSharedUrlRef = useRef<string | null>(null);
 
   useEffect(() => {
-    getDistinctTags().then(setAllTags).catch(() => {});
+    waitForDb()
+      .then(() => {
+        setDbReady(true);
+        return getDistinctTags();
+      })
+      .then(setAllTags)
+      .catch(err => {
+        console.error('[addlink] DB init failed:', err);
+        setDbReady(true); // Still allow UI to render
+      });
   }, []);
 
   const showSnack = (msg: string) => {
@@ -80,6 +94,8 @@ export default function AddLink() {
     setIgnored(false);
     setTags([]);
     setCollectionId(null);
+    setResurfaceEnabled(true);
+    setReminderChoice('tomorrow');
     processedSharedUrlRef.current = null;
     if (timeoutRef.current) { clearTimeout(timeoutRef.current); timeoutRef.current = null; }
     if (sharedUrlTimeoutRef.current) { clearTimeout(sharedUrlTimeoutRef.current); sharedUrlTimeoutRef.current = null; }
@@ -98,6 +114,11 @@ export default function AddLink() {
     setIsAnalyzing(true);
 
     try {
+      if (!dbReady) {
+        await waitForDb();
+        setDbReady(true);
+      }
+
       console.log('[analyzeUrl] ▶ input:', validation.url);
 
       const { resolvedUrl, originalUrl, isShortened } = await resolveUrl(validation.url!);
@@ -212,37 +233,86 @@ export default function AddLink() {
         createdAt: new Date().toISOString(),
         ignored,
       };
-      console.log('[analyzeUrl] ◀ final data:', JSON.stringify(newLinkData, null, 2));
+      console.log('[analyzeUrl]  final data:', JSON.stringify(newLinkData, null, 2));
 
       setLinkData(newLinkData);
     } catch (e) {
       console.error('[analyzeUrl] ✗ error:', e);
       if (!isMountedRef.current) return;
-      setUrlError('Failed to analyze link. Please check the URL and try again.');
+      const errorMessage = e instanceof Error ? e.message : 'Unknown error';
+      setUrlError(`Failed to analyze link: ${errorMessage}. Please check the URL and try again.`);
     } finally {
       if (isMountedRef.current) setIsAnalyzing(false);
     }
   };
 
-  const handleSave = async (link: Link) => {
+  const handleSave = async () => {
+    if (!linkData || !linkData.id) return;
     try {
-      const existing = await findByUrl(link.url);
-      if (existing) {
+      if (!dbReady) {
+        await waitForDb();
+        setDbReady(true);
+      }
+
+      if (collectionId) {
+        const collection = await getCollectionById(collectionId);
+        if (!collection) {
+          showSnack('Selected collection no longer exists');
+          return;
+        }
+      }
+
+      const resurfaceChanges = resurfaceEnabled
+        ? prepareResurfaceOnSave(reminderChoice)
+        : prepareResurfaceOnSave(null);
+
+      const linkToSave: Link = {
+        id: linkData.id,
+        url: linkData.url || '',
+        originalUrl: linkData.originalUrl,
+        status: linkData.status || 'unknown',
+        title: linkData.title || 'Link',
+        description: linkData.description || '',
+        domain: linkData.domain || '',
+        platform: linkData.platform,
+        platformIcon: linkData.platformIcon,
+        image: linkData.image,
+        favicon: linkData.favicon || '',
+        createdAt: linkData.createdAt || new Date().toISOString(),
+        state: 'unread',
+        pinned: false,
+        tags,
+        author: linkData.author,
+        ignored: linkData.ignored ?? false,
+        collectionId: collectionId ?? undefined,
+        resurfaceEnabled: resurfaceChanges.resurfaceEnabled,
+        resurfaceIntervalIdx: resurfaceChanges.resurfaceIntervalIdx,
+        lastSurfacedAt: resurfaceChanges.lastSurfacedAt,
+        nextResurfaceAt: resurfaceChanges.nextResurfaceAt,
+        reminderChoice: resurfaceChanges.reminderChoice,
+        readAt: undefined,
+        skipResurface: resurfaceChanges.skipResurface,
+      };
+
+      const result = await saveLinkWithDuplicateCheck(linkToSave);
+
+      if (result.duplicate) {
         showSnack('This link already exists in your collection');
         return;
       }
 
-      await saveLink({
-        ...link,
-        tags,
-        collectionId: collectionId ?? undefined,
-      });
+      if (!result.success) {
+        showSnack('Failed to save link');
+        return;
+      }
 
       showSnack('Link saved!');
       clearAll();
       router.push('/(tabs)');
-    } catch {
-      showSnack('Failed to save link. Please try again.');
+    } catch (err) {
+      console.error('[handleSave] error:', err);
+      const errorMessage = err instanceof Error ? err.message : 'Unknown error';
+      showSnack(`Failed to save link: ${errorMessage}`);
     }
   };
 
@@ -299,7 +369,7 @@ export default function AddLink() {
   });
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+    <SafeAreaView style={styles.container} edges={['top', 'left', 'right', 'bottom']}>
       {/* Header */}
       <View style={styles.header}>
           <Text style={styles.heading} pointerEvents="none">Save a link</Text>
@@ -314,6 +384,13 @@ export default function AddLink() {
         <View style={styles.body}>
            {/* Heading */}
           
+          {/* DB Loading Indicator */}
+          {!dbReady && (
+            <View style={styles.dbLoadingRow}>
+              <ActivityIndicator size="small" color={N.accent} />
+              <Text style={styles.dbLoadingText}>Initializing database...</Text>
+            </View>
+          )}
 
           {/* URL Input */}
           <View style={[styles.inputWrapper, urlError ? styles.inputWrapperError : null]}>
@@ -332,9 +409,9 @@ export default function AddLink() {
               autoCorrect={false}
               keyboardType="url"
               style={styles.urlInput}
-              editable={!isAnalyzing}
+              editable={!isAnalyzing && dbReady}
             />
-            {url ? (
+            {url && !isAnalyzing ? (
               <TouchableOpacity onPress={() => handleUrlChange('')}>
                 <Ionicons name="close-circle" size={16} color={N.inkFaint} />
               </TouchableOpacity>
@@ -347,9 +424,10 @@ export default function AddLink() {
 
           {/* Ignore checkbox */}
           <TouchableOpacity
-            style={styles.ignoreRow}
-            onPress={() => setIgnored(v => !v)}
-            activeOpacity={0.7}
+            style={[styles.ignoreRow, !dbReady && styles.disabledRow]}
+            onPress={() => dbReady && setIgnored(v => !v)}
+            activeOpacity={dbReady ? 0.7 : 0.5}
+            disabled={!dbReady}
           >
             <Ionicons
               name={ignored ? 'checkbox' : 'square-outline'}
@@ -364,6 +442,94 @@ export default function AddLink() {
               </Text>
             </View>
           </TouchableOpacity>
+
+          {/* Remind Me section */}
+          <View style={[styles.remindSection, !dbReady && styles.disabledRow]}>
+            <View style={styles.remindHeader}>
+              <Tooltip content="We'll bring this link back to you at the right time">
+                <TouchableOpacity
+                  style={styles.remindToggle}
+                  onPress={() => dbReady && setResurfaceEnabled(v => !v)}
+                  activeOpacity={dbReady ? 0.7 : 0.5}
+                  disabled={!dbReady}
+                >
+                  <Ionicons
+                    name={resurfaceEnabled ? 'checkbox' : 'square-outline'}
+                    size={20}
+                    color={resurfaceEnabled ? N.accent : N.inkFaint}
+                  />
+                  <View style={styles.remindTextCol}>
+                    <Text style={styles.remindLabel}>Remind me to read this</Text>
+                    <Text style={styles.remindHint}>
+                      We&apos;ll bring this link back at the right time
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+              </Tooltip>
+            </View>
+
+            {resurfaceEnabled && dbReady && (
+              <View style={styles.reminderPicker}>
+                <Tooltip content="See this link again tomorrow">
+                  <TouchableOpacity
+                    style={[styles.reminderOption, reminderChoice === 'tomorrow' && styles.reminderOptionActive]}
+                    onPress={() => setReminderChoice('tomorrow')}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={styles.reminderEmoji}>☀️</Text>
+                    <Text style={[styles.reminderLabel, reminderChoice === 'tomorrow' && styles.reminderLabelActive]}>
+                      Tomorrow
+                    </Text>
+                  </TouchableOpacity>
+                </Tooltip>
+                <Tooltip content="See this link again in 1 week">
+                  <TouchableOpacity
+                    style={[styles.reminderOption, reminderChoice === '1week' && styles.reminderOptionActive]}
+                    onPress={() => setReminderChoice('1week')}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={styles.reminderEmoji}></Text>
+                    <Text style={[styles.reminderLabel, reminderChoice === '1week' && styles.reminderLabelActive]}>
+                      1 week
+                    </Text>
+                  </TouchableOpacity>
+                </Tooltip>
+                <Tooltip content="See this link again in 1 month">
+                  <TouchableOpacity
+                    style={[styles.reminderOption, reminderChoice === '1month' && styles.reminderOptionActive]}
+                    onPress={() => setReminderChoice('1month')}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={styles.reminderEmoji}>🚩</Text>
+                    <Text style={[styles.reminderLabel, reminderChoice === '1month' && styles.reminderLabelActive]}>
+                      1 month
+                    </Text>
+                  </TouchableOpacity>
+                </Tooltip>
+              </View>
+            )}
+
+            <Tooltip content="Save this link without any reminders — it stays in your collection">
+              <TouchableOpacity
+                style={styles.justKeepRow}
+                onPress={() => dbReady && setResurfaceEnabled(v => !v)}
+                activeOpacity={dbReady ? 0.7 : 0.5}
+                disabled={!dbReady}
+              >
+                <Ionicons
+                  name={!resurfaceEnabled ? 'checkbox' : 'square-outline'}
+                  size={20}
+                  color={!resurfaceEnabled ? N.accent : N.inkFaint}
+                />
+                <View style={styles.justKeepTextCol}>
+                  <Text style={styles.justKeepLabel}>Just keep it</Text>
+                  <Text style={styles.justKeepHint}>
+                    Save without reminders — stays in your collection
+                  </Text>
+                </View>
+              </TouchableOpacity>
+            </Tooltip>
+          </View>
 
           {/* Fetched preview */}
           {linkData && (
@@ -385,7 +551,13 @@ export default function AddLink() {
               <Ionicons name="file-tray-full-outline" size={11} color={N.inkFaint} />
               <Text style={styles.sectionLabel}>Collection</Text>
             </View>
-            <CollectionPicker selectedId={collectionId} onSelect={setCollectionId} />
+            {dbReady ? (
+              <CollectionPicker selectedId={collectionId} onSelect={setCollectionId} />
+            ) : (
+              <View style={styles.disabledField}>
+                <Text style={styles.disabledFieldText}>Loading collections...</Text>
+              </View>
+            )}
           </View>
 
           {/* Tags */}
@@ -394,21 +566,27 @@ export default function AddLink() {
               <Ionicons name="filter-outline" size={11} color={N.inkFaint} />
               <Text style={styles.sectionLabel}>Tags</Text>
             </View>
-            <TagInput tags={tags} onChange={setTags} allTags={allTags} placeholder="Type a tag, hit Enter…" />
+            {dbReady ? (
+              <TagInput tags={tags} onChange={setTags} allTags={allTags} placeholder="Type a tag, hit Enter…" />
+            ) : (
+              <View style={styles.disabledField}>
+                <Text style={styles.disabledFieldText}>Loading tags...</Text>
+              </View>
+            )}
           </View>
 
           {/* Action Buttons */}
           <View style={styles.buttonRow}>
             <TouchableOpacity
-              style={[styles.saveBtn, canSave ? styles.saveBtnActive : styles.saveBtnDisabled]}
-              disabled={!canSave}
-              onPress={() => canSave && handleSave(linkData as Link)}
+              style={[styles.saveBtn, canSave && dbReady ? styles.saveBtnActive : styles.saveBtnDisabled]}
+              disabled={!canSave || !dbReady}
+              onPress={() => canSave && dbReady && handleSave()}
             >
-              <Text style={[styles.saveBtnText, canSave ? styles.saveBtnTextActive : styles.saveBtnTextDisabled]}>
+              <Text style={[styles.saveBtnText, canSave && dbReady ? styles.saveBtnTextActive : styles.saveBtnTextDisabled]}>
                 Save
               </Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.actionBtn} onPress={handlePaste} disabled={isAnalyzing}>
+            <TouchableOpacity style={styles.actionBtn} onPress={handlePaste} disabled={isAnalyzing || !dbReady}>
               <Text style={styles.actionBtnText}>Paste</Text>
             </TouchableOpacity>
             <TouchableOpacity
@@ -417,6 +595,7 @@ export default function AddLink() {
                 if (url || tags.length > 0 || collectionId || linkData) clearAll();
                 router.replace('/(tabs)');
               }}
+              disabled={!dbReady}
             >
               <Text style={styles.actionBtnText}>Cancel</Text>
             </TouchableOpacity>
@@ -461,6 +640,10 @@ const styles = StyleSheet.create({
   scroll: { flex: 1 },
   body: { paddingHorizontal: 24, paddingTop: 10, paddingBottom: 10 },
 
+  // DB Loading
+  dbLoadingRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 12, marginBottom: 8 },
+  dbLoadingText: { fontSize: 13, color: N.inkMuted },
+
   // Heading block
   heading: { fontSize: 16, fontWeight: '700', color: '#2d2a26', letterSpacing: 0.5, position: 'absolute', left: 0, right: 0, textAlign: 'center' },
 
@@ -495,9 +678,58 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 4,
   },
+  disabledRow: {
+    opacity: 0.5,
+  },
   ignoreTextCol: { flex: 1 },
   ignoreLabel: { fontSize: 14, fontWeight: '600', color: '#2d2a26', marginBottom: 2 },
   ignoreHint: { fontSize: 12, color: '#9c9a94', lineHeight: 17 },
+
+  // Remind Me section
+  remindSection: {
+    paddingVertical: 8,
+    paddingHorizontal: 4,
+    gap: 12,
+  },
+  remindHeader: { flexDirection: 'row', alignItems: 'flex-start' },
+  remindToggle: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  remindTextCol: { flex: 1 },
+  remindLabel: { fontSize: 14, fontWeight: '600', color: '#2d2a26', marginBottom: 2 },
+  remindHint: { fontSize: 12, color: '#9c9a94', lineHeight: 17 },
+  reminderPicker: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingLeft: 30,
+  },
+  reminderOption: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: N.rule,
+    backgroundColor: N.panel,
+  },
+  reminderOptionActive: {
+    borderColor: N.accent,
+    backgroundColor: N.accentSoft,
+  },
+  reminderEmoji: { fontSize: 16 },
+  reminderLabel: { fontSize: 13, fontWeight: '600', color: N.inkMuted },
+  reminderLabelActive: { color: N.accent },
+  justKeepRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    paddingLeft: 0,
+  },
+  justKeepTextCol: { flex: 1 },
+  justKeepLabel: { fontSize: 14, fontWeight: '600', color: '#2d2a26', marginBottom: 2 },
+  justKeepHint: { fontSize: 12, color: '#9c9a94', lineHeight: 17 },
 
   // Buttons
   buttonRow: { flexDirection: 'row', gap: 8, marginTop: 18, justifyContent: 'flex-end' },
@@ -541,6 +773,19 @@ const styles = StyleSheet.create({
   // Tag + Collection
   tagSection: { marginTop: 18 },
   collectionSection: { marginTop: 18 },
+  disabledField: {
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    backgroundColor: N.panel,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: N.rule,
+  },
+  disabledFieldText: {
+    fontSize: 13,
+    color: N.inkFaint,
+    fontStyle: 'italic',
+  },
   sectionLabelRow: {
     flexDirection: 'row',
     alignItems: 'center',

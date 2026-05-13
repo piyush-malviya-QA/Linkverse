@@ -31,11 +31,12 @@ const navigateToQuickSave = (url: string): void => {
       router.push({ pathname: '/quicksave', params: { sharedUrl: url } });
     } catch {
       if (retries > 0) {
-        setTimeout(() => attempt(retries - 1), 200);
+        setTimeout(() => attempt(retries - 1), 300);
       }
+      return;
     }
   };
-  attempt(5);
+  setTimeout(() => attempt(5), 500);
 };
 
 export const setupShareIntents = () => {

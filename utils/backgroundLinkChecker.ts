@@ -1,7 +1,8 @@
 import * as TaskManager from 'expo-task-manager';
 import * as BackgroundTask from 'expo-background-task';
 import * as Notifications from 'expo-notifications';
-import { getLinks, updateLink } from './db';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getLinks, updateLink, getEligibleResurfaceLinks } from './db';
 import { checkLinkStatus } from './linkChecker';
 import { Link } from '../interfaces/interfaces';
 
@@ -64,6 +65,36 @@ async function backgroundTask(): Promise<BackgroundTask.BackgroundTaskResult> {
         },
         trigger: null,
       });
+    }
+
+    const now = new Date();
+    let eligibleLinks: Link[] = [];
+    try {
+      eligibleLinks = await getEligibleResurfaceLinks(now);
+    } catch {
+      eligibleLinks = [];
+    }
+
+    if (eligibleLinks.length > 0) {
+      const lastNotified = await AsyncStorage.getItem('last_resurface_notification');
+      const oneDayMs = 24 * 60 * 60 * 1000;
+      const shouldNotify = !lastNotified || (now.getTime() - new Date(lastNotified).getTime() > oneDayMs);
+
+      if (shouldNotify) {
+        const count = eligibleLinks.length;
+        const s = count > 1 ? 's' : '';
+
+        await Notifications.scheduleNotificationAsync({
+          content: {
+            title: 'Hey, check out your saved links',
+            body: `You have ${count} link${s} waiting in your collections — don't forget them!`,
+            data: { type: 'resurface', count },
+          },
+          trigger: null,
+        });
+
+        await AsyncStorage.setItem('last_resurface_notification', now.toISOString());
+      }
     }
 
     return BackgroundTask.BackgroundTaskResult.Success;
