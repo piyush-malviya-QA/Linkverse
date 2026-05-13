@@ -27,7 +27,7 @@ export function Tooltip({ content, children }: TooltipProps) {
 
   return (
     <>
-      <View onTouchStart={handlePressIn} onTouchEnd={handlePressOut} onTouchCancel={handlePressOut}>
+      <View onTouchStart={handlePressIn} onTouchEnd={handlePressOut} onTouchCancel={handlePressOut} style={{ alignSelf: 'flex-start', width: '100%' }}>
         {children}
       </View>
       <Modal visible={visible} transparent animationType="fade">

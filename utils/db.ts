@@ -333,13 +333,15 @@ export async function saveLink(link: Link): Promise<boolean> {
 
 export async function saveLinkWithDuplicateCheck(link: Link): Promise<{ success: boolean; duplicate: boolean }> {
   const db = await getDb();
-  return db.withTransactionAsync(async () => {
+  let outcome: { success: boolean; duplicate: boolean } = { success: false, duplicate: false };
+  await db.withTransactionAsync(async () => {
     const existing = await db.getFirstAsync<{ id: string }>(
       'SELECT id FROM links WHERE url = ? OR original_url = ?',
       [link.url, link.url]
     );
     if (existing) {
-      return { success: false, duplicate: true };
+      outcome = { success: false, duplicate: true };
+      return;
     }
     const result = await db.runAsync(
       `INSERT INTO links
@@ -373,8 +375,9 @@ export async function saveLinkWithDuplicateCheck(link: Link): Promise<{ success:
         link.skipResurface ? 1 : 0,
       ]
     );
-    return { success: (result.changes ?? 0) > 0, duplicate: false };
+    outcome = { success: (result.changes ?? 0) > 0, duplicate: false };
   });
+  return outcome;
 }
 
 export async function updateLink(id: string, changes: Partial<Link>): Promise<void> {
