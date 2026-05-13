@@ -1,7 +1,7 @@
-import { saveLinkWithDuplicateCheck, getDistinctTags, waitForDb, getCollectionById, findByUrl } from '../../utils/db';
+import { saveLinkWithDuplicateCheck, getDistinctTags, getCollectionById, findByUrl } from '../../utils/db';
 import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Keyboard,
@@ -52,7 +52,6 @@ export default function AddLink() {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [linkData, setLinkData] = useState<Partial<Link> | null>(null);
   const [urlError, setUrlError] = useState('');
-  const [isPendingAutoAnalysis, setIsPendingAutoAnalysis] = useState(false);
   const [snackMsg, setSnackMsg] = useState('');
   const [ignored, setIgnored] = useState(false);
   const [tags, setTags] = useState<string[]>([]);
@@ -60,25 +59,14 @@ export default function AddLink() {
   const [allTags, setAllTags] = useState<string[]>([]);
   const [resurfaceEnabled, setResurfaceEnabled] = useState(true);
   const [reminderChoice, setReminderChoice] = useState<'tomorrow' | '1week' | '1month'>('tomorrow');
-  const [dbReady, setDbReady] = useState(false);
 
   const { sharedUrl } = useLocalSearchParams();
-  const isMountedRef = useRef(true);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sharedUrlTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const processedSharedUrlRef = useRef<string | null>(null);
 
   useEffect(() => {
-    waitForDb()
-      .then(() => {
-        setDbReady(true);
-        return getDistinctTags();
-      })
-      .then(setAllTags)
-      .catch(err => {
-        console.error('[addlink] DB init failed:', err);
-        setDbReady(true); // Still allow UI to render
-      });
+    getDistinctTags().then(setAllTags).catch(() => {});
   }, []);
 
   const showSnack = (msg: string) => {
@@ -86,7 +74,7 @@ export default function AddLink() {
     setTimeout(() => setSnackMsg(''), 3000);
   };
 
-  const clearAll = useCallback(() => {
+  const clearAll = () => {
     setUrl('');
     setIsAnalyzing(false);
     setLinkData(null);
@@ -99,46 +87,29 @@ export default function AddLink() {
     processedSharedUrlRef.current = null;
     if (timeoutRef.current) { clearTimeout(timeoutRef.current); timeoutRef.current = null; }
     if (sharedUrlTimeoutRef.current) { clearTimeout(sharedUrlTimeoutRef.current); sharedUrlTimeoutRef.current = null; }
-  }, []);
+  };
 
   const analyzeUrl = async (urlToAnalyze: string) => {
     const validation = validateUrl(urlToAnalyze);
     if (!validation.isValid) {
       setUrlError(validation.error || 'Invalid URL');
-      setIsPendingAutoAnalysis(false);
       return;
     }
 
     setUrlError('');
-    setIsPendingAutoAnalysis(false);
     setIsAnalyzing(true);
 
     try {
-      if (!dbReady) {
-        await waitForDb();
-        setDbReady(true);
-      }
-
       console.log('[analyzeUrl] ▶ input:', validation.url);
 
       const { resolvedUrl, originalUrl, isShortened } = await resolveUrl(validation.url!);
       console.log('[analyzeUrl] resolveUrl → resolvedUrl:', resolvedUrl, '| originalUrl:', originalUrl, '| isShortened:', isShortened);
 
-      const existingByOriginal = await findByUrl(validation.url!);
-      console.log('[analyzeUrl] findByUrl(original) →', existingByOriginal ? JSON.stringify(existingByOriginal) : 'null');
-      if (existingByOriginal) {
-        setUrlError('This link already exists in your collection');
-        setIsAnalyzing(false);
-        setTimeout(() => {
-          clearAll();
-          router.push('/(tabs)');
-        }, 1500);
-        return;
-      }
-
-      const existingByResolved = await findByUrl(resolvedUrl);
-      console.log('[analyzeUrl] findByUrl(resolved) →', existingByResolved ? JSON.stringify(existingByResolved) : 'null');
-      if (existingByResolved) {
+      const [existingByOriginal, existingByResolved] = await Promise.all([
+        findByUrl(validation.url!),
+        findByUrl(resolvedUrl),
+      ]);
+      if (existingByOriginal || existingByResolved) {
         setUrlError('This link already exists in your collection');
         setIsAnalyzing(false);
         setTimeout(() => {
@@ -211,8 +182,6 @@ export default function AddLink() {
         }
       }
 
-      if (!isMountedRef.current) return;
-
       const domain = new URL(resolvedUrl).hostname.replace(/^www\./, '');
       const platformInfo = getPlatform(resolvedUrl);
       console.log('[platform] domain:', domain, '| platform:', platformInfo?.name ?? 'none');
@@ -238,22 +207,16 @@ export default function AddLink() {
       setLinkData(newLinkData);
     } catch (e) {
       console.error('[analyzeUrl] ✗ error:', e);
-      if (!isMountedRef.current) return;
       const errorMessage = e instanceof Error ? e.message : 'Unknown error';
       setUrlError(`Failed to analyze link: ${errorMessage}. Please check the URL and try again.`);
     } finally {
-      if (isMountedRef.current) setIsAnalyzing(false);
+      setIsAnalyzing(false);
     }
   };
 
   const handleSave = async () => {
     if (!linkData || !linkData.id) return;
     try {
-      if (!dbReady) {
-        await waitForDb();
-        setDbReady(true);
-      }
-
       if (collectionId) {
         const collection = await getCollectionById(collectionId);
         if (!collection) {
@@ -317,7 +280,6 @@ export default function AddLink() {
   };
 
   const handleSubmit = () => {
-    setIsPendingAutoAnalysis(false);
     if (timeoutRef.current) { clearTimeout(timeoutRef.current); timeoutRef.current = null; }
     Keyboard.dismiss();
     if (url.trim()) analyzeUrl(url.trim());
@@ -333,15 +295,12 @@ export default function AddLink() {
   const handleUrlChange = (text: string) => {
     setUrl(text);
     setUrlError('');
-    setIsPendingAutoAnalysis(false);
     if (timeoutRef.current) { clearTimeout(timeoutRef.current); timeoutRef.current = null; }
     setLinkData(null);
 
     const trimmed = text.trim();
     if (trimmed && validator.isURL(trimmed, { protocols: ['http', 'https'], require_protocol: true, require_valid_protocol: true, allow_underscores: true })) {
-      setIsPendingAutoAnalysis(true);
       timeoutRef.current = setTimeout(() => {
-        setIsPendingAutoAnalysis(false);
         Keyboard.dismiss();
         analyzeUrl(trimmed);
       }, 800);
@@ -355,7 +314,6 @@ export default function AddLink() {
       sharedUrlTimeoutRef.current = setTimeout(() => analyzeUrl(sharedUrl), 500);
     }
     return () => {
-      isMountedRef.current = false;
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
       if (sharedUrlTimeoutRef.current) clearTimeout(sharedUrlTimeoutRef.current);
     };
@@ -363,10 +321,10 @@ export default function AddLink() {
   }, [sharedUrl]);
 
   const canSave = !!linkData && !isAnalyzing;
-  const today = new Date().toLocaleDateString('en-US', {
+  const today = useMemo(() => new Date().toLocaleDateString('en-US', {
     month: 'long', day: 'numeric', year: 'numeric',
     hour: 'numeric', minute: '2-digit',
-  });
+  }), [linkData]);
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right', 'bottom']}>
@@ -384,14 +342,6 @@ export default function AddLink() {
         <View style={styles.body}>
            {/* Heading */}
           
-          {/* DB Loading Indicator */}
-          {!dbReady && (
-            <View style={styles.dbLoadingRow}>
-              <ActivityIndicator size="small" color={N.accent} />
-              <Text style={styles.dbLoadingText}>Initializing database...</Text>
-            </View>
-          )}
-
           {/* URL Input */}
           <View style={[styles.inputWrapper, urlError ? styles.inputWrapperError : null]}>
             {isAnalyzing ? (
@@ -409,7 +359,7 @@ export default function AddLink() {
               autoCorrect={false}
               keyboardType="url"
               style={styles.urlInput}
-              editable={!isAnalyzing && dbReady}
+              editable={!isAnalyzing}
             />
             {url && !isAnalyzing ? (
               <TouchableOpacity onPress={() => handleUrlChange('')}>
@@ -424,10 +374,9 @@ export default function AddLink() {
 
           {/* Ignore checkbox */}
           <TouchableOpacity
-            style={[styles.ignoreRow, !dbReady && styles.disabledRow]}
-            onPress={() => dbReady && setIgnored(v => !v)}
-            activeOpacity={dbReady ? 0.7 : 0.5}
-            disabled={!dbReady}
+            style={styles.ignoreRow}
+            onPress={() => setIgnored(v => !v)}
+            activeOpacity={0.7}
           >
             <Ionicons
               name={ignored ? 'checkbox' : 'square-outline'}
@@ -444,14 +393,13 @@ export default function AddLink() {
           </TouchableOpacity>
 
           {/* Remind Me section */}
-          <View style={[styles.remindSection, !dbReady && styles.disabledRow]}>
+          <View style={styles.remindSection}>
             <View style={styles.remindHeader}>
               <Tooltip content="We'll bring this link back to you at the right time">
                 <TouchableOpacity
                   style={styles.remindToggle}
-                  onPress={() => dbReady && setResurfaceEnabled(v => !v)}
-                  activeOpacity={dbReady ? 0.7 : 0.5}
-                  disabled={!dbReady}
+                  onPress={() => setResurfaceEnabled(v => !v)}
+                  activeOpacity={0.7}
                 >
                   <Ionicons
                     name={resurfaceEnabled ? 'checkbox' : 'square-outline'}
@@ -468,7 +416,7 @@ export default function AddLink() {
               </Tooltip>
             </View>
 
-            {resurfaceEnabled && dbReady && (
+            {resurfaceEnabled && (
               <View style={styles.reminderPicker}>
                 <Tooltip content="See this link again tomorrow">
                   <TouchableOpacity
@@ -512,9 +460,8 @@ export default function AddLink() {
             <Tooltip content="Save this link without any reminders — it stays in your collection">
               <TouchableOpacity
                 style={styles.justKeepRow}
-                onPress={() => dbReady && setResurfaceEnabled(v => !v)}
-                activeOpacity={dbReady ? 0.7 : 0.5}
-                disabled={!dbReady}
+                onPress={() => setResurfaceEnabled(v => !v)}
+                activeOpacity={0.7}
               >
                 <Ionicons
                   name={!resurfaceEnabled ? 'checkbox' : 'square-outline'}
@@ -551,13 +498,7 @@ export default function AddLink() {
               <Ionicons name="file-tray-full-outline" size={11} color={N.inkFaint} />
               <Text style={styles.sectionLabel}>Collection</Text>
             </View>
-            {dbReady ? (
-              <CollectionPicker selectedId={collectionId} onSelect={setCollectionId} />
-            ) : (
-              <View style={styles.disabledField}>
-                <Text style={styles.disabledFieldText}>Loading collections...</Text>
-              </View>
-            )}
+            <CollectionPicker selectedId={collectionId} onSelect={setCollectionId} />
           </View>
 
           {/* Tags */}
@@ -566,27 +507,21 @@ export default function AddLink() {
               <Ionicons name="filter-outline" size={11} color={N.inkFaint} />
               <Text style={styles.sectionLabel}>Tags</Text>
             </View>
-            {dbReady ? (
-              <TagInput tags={tags} onChange={setTags} allTags={allTags} placeholder="Type a tag, hit Enter…" />
-            ) : (
-              <View style={styles.disabledField}>
-                <Text style={styles.disabledFieldText}>Loading tags...</Text>
-              </View>
-            )}
+            <TagInput tags={tags} onChange={setTags} allTags={allTags} placeholder="Type a tag, hit Enter…" />
           </View>
 
           {/* Action Buttons */}
           <View style={styles.buttonRow}>
             <TouchableOpacity
-              style={[styles.saveBtn, canSave && dbReady ? styles.saveBtnActive : styles.saveBtnDisabled]}
-              disabled={!canSave || !dbReady}
-              onPress={() => canSave && dbReady && handleSave()}
+              style={[styles.saveBtn, canSave ? styles.saveBtnActive : styles.saveBtnDisabled]}
+              disabled={!canSave}
+              onPress={() => canSave && handleSave()}
             >
-              <Text style={[styles.saveBtnText, canSave && dbReady ? styles.saveBtnTextActive : styles.saveBtnTextDisabled]}>
+              <Text style={[styles.saveBtnText, canSave ? styles.saveBtnTextActive : styles.saveBtnTextDisabled]}>
                 Save
               </Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.actionBtn} onPress={handlePaste} disabled={isAnalyzing || !dbReady}>
+            <TouchableOpacity style={styles.actionBtn} onPress={handlePaste} disabled={isAnalyzing}>
               <Text style={styles.actionBtnText}>Paste</Text>
             </TouchableOpacity>
             <TouchableOpacity
@@ -595,7 +530,6 @@ export default function AddLink() {
                 if (url || tags.length > 0 || collectionId || linkData) clearAll();
                 router.replace('/(tabs)');
               }}
-              disabled={!dbReady}
             >
               <Text style={styles.actionBtnText}>Cancel</Text>
             </TouchableOpacity>
@@ -640,10 +574,6 @@ const styles = StyleSheet.create({
   scroll: { flex: 1 },
   body: { paddingHorizontal: 24, paddingTop: 10, paddingBottom: 10 },
 
-  // DB Loading
-  dbLoadingRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 12, marginBottom: 8 },
-  dbLoadingText: { fontSize: 13, color: N.inkMuted },
-
   // Heading block
   heading: { fontSize: 16, fontWeight: '700', color: '#2d2a26', letterSpacing: 0.5, position: 'absolute', left: 0, right: 0, textAlign: 'center' },
 
@@ -677,9 +607,6 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingVertical: 12,
     paddingHorizontal: 4,
-  },
-  disabledRow: {
-    opacity: 0.5,
   },
   ignoreTextCol: { flex: 1 },
   ignoreLabel: { fontSize: 14, fontWeight: '600', color: '#2d2a26', marginBottom: 2 },
@@ -725,7 +652,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 10,
-    paddingLeft: 0,
   },
   justKeepTextCol: { flex: 1 },
   justKeepLabel: { fontSize: 14, fontWeight: '600', color: '#2d2a26', marginBottom: 2 },
@@ -755,8 +681,6 @@ const styles = StyleSheet.create({
 
   // Preview card
   previewSection: { marginTop: 28 },
-  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 12 },
-  statusText: { fontSize: 13, color: '#767468' },
   previewCard: {
     borderWidth: 1,
     borderColor: '#e8e7e3',
@@ -773,19 +697,6 @@ const styles = StyleSheet.create({
   // Tag + Collection
   tagSection: { marginTop: 18 },
   collectionSection: { marginTop: 18 },
-  disabledField: {
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    backgroundColor: N.panel,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: N.rule,
-  },
-  disabledFieldText: {
-    fontSize: 13,
-    color: N.inkFaint,
-    fontStyle: 'italic',
-  },
   sectionLabelRow: {
     flexDirection: 'row',
     alignItems: 'center',
