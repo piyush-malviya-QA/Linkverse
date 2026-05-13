@@ -1,4 +1,4 @@
-import { saveLinkWithDuplicateCheck, getDistinctTags, waitForDb, getCollectionById } from '../../utils/db';
+import { saveLinkWithDuplicateCheck, getDistinctTags, waitForDb, getCollectionById, findByUrl } from '../../utils/db';
 import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -461,7 +461,7 @@ export default function AddLink() {
                   <View style={styles.remindTextCol}>
                     <Text style={styles.remindLabel}>Remind me to read this</Text>
                     <Text style={styles.remindHint}>
-                      We&apos;ll bring this link back at the right time
+                      We'll bring this link back at the right time
                     </Text>
                   </View>
                 </TouchableOpacity>

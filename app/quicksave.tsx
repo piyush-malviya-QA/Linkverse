@@ -23,7 +23,7 @@ import { checkLinkStatus } from '../utils/linkChecker';
 import { resolveDNSHost } from '../utils/dnsResolver';
 import { fetchOEmbed } from '../utils/oEmbed';
 import { getPlatform } from '../utils/getPlatform';
-import { saveLinkWithDuplicateCheck, getDistinctTags, waitForDb, getCollectionById } from '../utils/db';
+import { saveLinkWithDuplicateCheck, getDistinctTags, waitForDb, getCollectionById, findByUrl } from '../utils/db';
 import { TagInput } from '../components/TagInput';
 import { CollectionPicker } from '../components/CollectionPicker';
 import { N } from '../constants/theme';

@@ -15,6 +15,7 @@ const MIGRATION_KEY_V7 = 'db_migrated_v7';
 const LEGACY_FILE_URI = FileSystem.documentDirectory + 'links.json';
 
 let _dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
+let _initPromise: Promise<void> | null = null;
 
 function getDb(): Promise<SQLite.SQLiteDatabase> {
   if (!_dbPromise) {
@@ -27,10 +28,18 @@ function getDb(): Promise<SQLite.SQLiteDatabase> {
 }
 
 export async function waitForDb(): Promise<void> {
-  await getDb();
+  if (_initPromise) {
+    await _initPromise;
+  } else {
+    await getDb();
+  }
 }
 
 export async function initDb(): Promise<void> {
+  if (_initPromise) {
+    return _initPromise;
+  }
+  _initPromise = (async () => {
   const db = await getDb();
 
   await db.execAsync(`
@@ -61,6 +70,8 @@ export async function initDb(): Promise<void> {
   await runMigrationV5(db);
   await runMigrationV6(db);
   await runMigrationV7(db);
+  })();
+  return _initPromise;
 }
 
 async function runMigration(db: SQLite.SQLiteDatabase): Promise<void> {
