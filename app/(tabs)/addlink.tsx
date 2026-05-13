@@ -626,16 +626,15 @@ const styles = StyleSheet.create({
   reminderPicker: {
     flexDirection: 'row',
     gap: 8,
-    paddingLeft: 30,
   },
   reminderOption: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: 4,
     paddingVertical: 10,
-    paddingHorizontal: 12,
+    paddingHorizontal: 8,
     borderRadius: 10,
     borderWidth: 1,
     borderColor: N.rule,
