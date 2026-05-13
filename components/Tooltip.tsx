@@ -1,35 +1,30 @@
-import React, { useRef, useState } from 'react';
-import { Modal, StyleSheet, Text, TouchableWithoutFeedback, View } from 'react-native';
-import { N } from '../constants/theme';
+import React, { useState } from 'react';
+import { Modal, Pressable, StyleSheet, Text, TouchableWithoutFeedback, View, ViewStyle } from 'react-native';
 
 interface TooltipProps {
   content: string;
   children: React.ReactNode;
+  style?: ViewStyle;
 }
 
-export function Tooltip({ content, children }: TooltipProps) {
+export function Tooltip({ content, children, style }: TooltipProps) {
   const [visible, setVisible] = useState(false);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const handlePressIn = () => {
-    timerRef.current = setTimeout(() => {
-      setVisible(true);
-      setTimeout(() => setVisible(false), 2000);
-    }, 500);
-  };
-
-  const handlePressOut = () => {
-    if (timerRef.current) {
-      clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
+  const handleLongPress = () => {
+    setVisible(true);
+    setTimeout(() => setVisible(false), 2000);
   };
 
   return (
     <>
-      <View onTouchStart={handlePressIn} onTouchEnd={handlePressOut} onTouchCancel={handlePressOut} style={{ alignSelf: 'flex-start', width: '100%' }}>
+      <Pressable
+        onLongPress={handleLongPress}
+        delayLongPress={500}
+        android_ripple={null}
+        style={style ?? { alignSelf: 'flex-start', width: '100%' }}
+      >
         {children}
-      </View>
+      </Pressable>
       <Modal visible={visible} transparent animationType="fade">
         <TouchableWithoutFeedback onPress={() => setVisible(false)}>
           <View style={styles.overlay}>

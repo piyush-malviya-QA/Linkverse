@@ -10,7 +10,6 @@ import { N } from '../constants/theme';
 import {
   getTodaysPicks,
   getOnThisDay,
-  MIN_LINKS_TO_SHOW,
 } from '../utils/resurfaceEngine';
 
 const MILESTONE_LABELS: Record<number, string> = {
@@ -19,35 +18,31 @@ const MILESTONE_LABELS: Record<number, string> = {
   365: '1 year ago',
 };
 
-function EmptyState() {
+function TodaysPicksEmpty() {
   return (
-    <View style={styles.emptyState}>
-      <Text style={styles.emptyEmoji}>🌱</Text>
-      <Text style={styles.emptyTitle}>How it works</Text>
-      <Text style={styles.emptySubtitle}>
-        Save {MIN_LINKS_TO_SHOW}+ links to start seeing resurface picks.
-      </Text>
-      <Text style={styles.emptySubtitle}>
-        Links come back at the right time — we remember for you.
+    <View style={styles.sectionEmpty}>
+      <Text style={styles.sectionEmptyEmoji}>📌</Text>
+      <Text style={styles.sectionEmptyTitle}>No picks right now</Text>
+      <Text style={styles.sectionEmptySubtitle}>
+        Links come back to you at spaced intervals when they&apos;re due for a revisit. Unread links are prioritized first, then the ones you haven&apos;t seen in a while.
       </Text>
     </View>
   );
 }
 
-function NoPicksState() {
+function OnThisDayEmpty() {
   return (
-    <View style={styles.emptyState}>
-      <Text style={styles.emptyEmoji}>✨</Text>
-      <Text style={styles.emptyTitle}>All caught up!</Text>
-      <Text style={styles.emptySubtitle}>
-        No links are due for resurfacing right now. New picks will appear as links become ready.
+    <View style={styles.sectionEmpty}>
+      <Text style={styles.sectionEmptyEmoji}>🕰️</Text>
+      <Text style={styles.sectionEmptyTitle}>Nothing from this date yet</Text>
+      <Text style={styles.sectionEmptySubtitle}>
+        This section shows links you saved on this exact date — 7 days, 30 days, or a year ago. As you save links over time, they&apos;ll reappear here on their anniversary.
       </Text>
     </View>
   );
 }
 
 export default function Resurface() {
-  const [links, setLinks] = useState<LinkType[]>([]);
   const [loading, setLoading] = useState(true);
   const [todaysPicks, setTodaysPicks] = useState<LinkType[]>([]);
   const [onThisDay, setOnThisDay] = useState<{ milestone: number; links: LinkType[] }[]>([]);
@@ -56,7 +51,6 @@ export default function Resurface() {
     const load = async () => {
       try {
         const allLinks = await getLinks();
-        setLinks(allLinks);
 
         const picks = getTodaysPicks(allLinks);
         setTodaysPicks(picks);
@@ -64,7 +58,6 @@ export default function Resurface() {
         const milestones = getOnThisDay(allLinks);
         setOnThisDay(milestones);
       } catch {
-        setLinks([]);
         setTodaysPicks([]);
         setOnThisDay([]);
       } finally {
@@ -84,26 +77,6 @@ export default function Resurface() {
     );
   }
 
-  const totalLinks = links.length;
-
-  if (totalLinks < MIN_LINKS_TO_SHOW) {
-    return (
-      <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-        <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.headerBack}>
-            <Ionicons name="chevron-back" size={15} color={N.inkMuted} />
-            <Text style={styles.headerBackText}>Linkverse</Text>
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>Resurface</Text>
-          <View style={styles.headerBack} />
-        </View>
-        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-          <EmptyState />
-        </ScrollView>
-      </SafeAreaView>
-    );
-  }
-
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <View style={styles.header}>
@@ -116,34 +89,33 @@ export default function Resurface() {
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {todaysPicks.length === 0 && onThisDay.length === 0 ? (
-          <NoPicksState />
-        ) : (
-          <>
-            {todaysPicks.length > 0 && (
-              <View style={styles.section}>
-                <View style={styles.sectionHeader}>
-                  <Text style={styles.sectionLabel}>Today&apos;s Picks</Text>
-                  <Text style={styles.sectionCount}>{todaysPicks.length}</Text>
-                </View>
-                {todaysPicks.map(link => (
-                  <LinkCard
-                    key={link.id}
-                    link={link}
-                    onOpen={id => router.push(`/links/${id}`)}
-                  />
-                ))}
-              </View>
-            )}
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionLabel}>Today&apos;s Picks</Text>
+            <Text style={styles.sectionCount}>{todaysPicks.length}</Text>
+          </View>
+          {todaysPicks.length > 0 ? (
+            todaysPicks.map(link => (
+              <LinkCard
+                key={link.id}
+                link={link}
+                onOpen={id => router.push(`/links/${id}`)}
+              />
+            ))
+          ) : (
+            <TodaysPicksEmpty />
+          )}
+        </View>
 
-            {onThisDay.map(group => (
-              <View key={group.milestone} style={styles.section}>
-                <View style={styles.sectionHeader}>
-                  <Text style={styles.sectionLabel}>
-                    On This Day — {MILESTONE_LABELS[group.milestone]}
-                  </Text>
-                  <Text style={styles.sectionCount}>{group.links.length}</Text>
-                </View>
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionLabel}>On This Day</Text>
+            <Text style={styles.sectionCount}>{onThisDay.reduce((sum, g) => sum + g.links.length, 0)}</Text>
+          </View>
+          {onThisDay.length > 0 ? (
+            onThisDay.map(group => (
+              <View key={group.milestone} style={styles.milestoneGroup}>
+                <Text style={styles.milestoneLabel}>{MILESTONE_LABELS[group.milestone]}</Text>
                 {group.links.map(link => (
                   <LinkCard
                     key={link.id}
@@ -152,9 +124,11 @@ export default function Resurface() {
                   />
                 ))}
               </View>
-            ))}
-          </>
-        )}
+            ))
+          ) : (
+            <OnThisDayEmpty />
+          )}
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -200,13 +174,25 @@ const styles = StyleSheet.create({
     color: '#9c9a94',
     fontWeight: '600',
   },
-
-  emptyState: {
-    alignItems: 'center',
-    paddingHorizontal: 32,
-    paddingVertical: 60,
+  milestoneGroup: { marginTop: 8 },
+  milestoneLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#767468',
+    paddingHorizontal: 4,
+    paddingVertical: 4,
   },
-  emptyEmoji: { fontSize: 48, marginBottom: 16 },
-  emptyTitle: { fontSize: 20, fontWeight: '700', color: '#2d2a26', marginBottom: 8 },
-  emptySubtitle: { fontSize: 15, color: '#767468', textAlign: 'center', lineHeight: 22, marginBottom: 4 },
+
+  sectionEmpty: {
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 32,
+    backgroundColor: '#ffffff',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#e8e7e3',
+  },
+  sectionEmptyEmoji: { fontSize: 36, marginBottom: 12 },
+  sectionEmptyTitle: { fontSize: 16, fontWeight: '700', color: '#2d2a26', marginBottom: 6 },
+  sectionEmptySubtitle: { fontSize: 14, color: '#767468', textAlign: 'center', lineHeight: 20 },
 });

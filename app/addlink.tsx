@@ -1,9 +1,10 @@
-import { saveLinkWithDuplicateCheck, getDistinctTags, getCollectionById, findByUrl } from '../../utils/db';
+import { saveLinkWithDuplicateCheck, getDistinctTags, getCollectionById, findByUrl } from '../utils/db';
 import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   Keyboard,
   KeyboardAvoidingView,
   Platform,
@@ -17,19 +18,19 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import validator from 'validator';
-import { Link } from '../../interfaces/interfaces';
-import { generateLinkId } from '../../utils/idGenerator';
+import { Link } from '../interfaces/interfaces';
+import { generateLinkId } from '../utils/idGenerator';
 import { getLinkPreview } from 'link-preview-js';
-import { resolveUrl } from '../../utils/urlResolver';
-import { checkLinkStatus } from '../../utils/linkChecker';
-import { resolveDNSHost } from '../../utils/dnsResolver';
-import { fetchOEmbed } from '../../utils/oEmbed';
-import { getPlatform } from '../../utils/getPlatform';
-import { N } from '../../constants/theme';
-import { TagInput } from '../../components/TagInput';
-import { CollectionPicker } from '../../components/CollectionPicker';
-import { Tooltip } from '../../components/Tooltip';
-import { prepareResurfaceOnSave } from '../../utils/resurfaceEngine';
+import { resolveUrl } from '../utils/urlResolver';
+import { checkLinkStatus } from '../utils/linkChecker';
+import { resolveDNSHost } from '../utils/dnsResolver';
+import { fetchOEmbed } from '../utils/oEmbed';
+import { getPlatform } from '../utils/getPlatform';
+import { N } from '../constants/theme';
+import { TagInput } from '../components/TagInput';
+import { CollectionPicker } from '../components/CollectionPicker';
+import { Tooltip } from '../components/Tooltip';
+import { prepareResurfaceOnSave } from '../utils/resurfaceEngine';
 
 const validateUrl = (input: string): { isValid: boolean; url?: string; error?: string } => {
   if (!input?.trim()) return { isValid: false, error: 'Please enter a URL' };
@@ -59,8 +60,10 @@ export default function AddLink() {
   const [allTags, setAllTags] = useState<string[]>([]);
   const [resurfaceEnabled, setResurfaceEnabled] = useState(true);
   const [reminderChoice, setReminderChoice] = useState<'tomorrow' | '1week' | '1month'>('tomorrow');
+  const [headerHeight, setHeaderHeight] = useState(0);
 
   const { sharedUrl } = useLocalSearchParams();
+  const scrollRef = useRef<ScrollView>(null);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sharedUrlTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const processedSharedUrlRef = useRef<string | null>(null);
@@ -114,7 +117,7 @@ export default function AddLink() {
         setIsAnalyzing(false);
         setTimeout(() => {
           clearAll();
-          router.push('/(tabs)');
+          router.back();
         }, 1500);
         return;
       }
@@ -271,7 +274,7 @@ export default function AddLink() {
 
       showSnack('Link saved!');
       clearAll();
-      router.push('/(tabs)');
+      router.back();
     } catch (err) {
       console.error('[handleSave] error:', err);
       const errorMessage = err instanceof Error ? err.message : 'Unknown error';
@@ -327,18 +330,24 @@ export default function AddLink() {
   }), [linkData]);
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'left', 'right', 'bottom']}>
+    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       {/* Header */}
-      <View style={styles.header}>
+      <View style={styles.header} onLayout={e => setHeaderHeight(e.nativeEvent.layout.height)}>
           <Text style={styles.heading} pointerEvents="none">Save a link</Text>
       </View>
 
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={0}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? headerHeight : 0}
       >
-      <ScrollView style={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <ScrollView
+        ref={scrollRef}
+        style={styles.scroll}
+        contentContainerStyle={{ paddingBottom: 10 }}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
         <View style={styles.body}>
            {/* Heading */}
           
@@ -372,6 +381,29 @@ export default function AddLink() {
             <Text style={styles.errorText}>{urlError}</Text>
           ) : null}
 
+          {/* Fetched preview */}
+          {linkData && (
+            <View style={styles.previewSection}>
+              <View style={styles.previewCard}>
+                {linkData.image ? (
+                  <Image
+                    source={{ uri: linkData.image }}
+                    style={styles.previewThumb}
+                    resizeMode="cover"
+                  />
+                ) : null}
+                <View style={styles.previewContent}>
+                  <Text style={styles.previewTitle} numberOfLines={2}>{linkData.title}</Text>
+                  {linkData.description ? (
+                    <Text style={styles.previewDesc} numberOfLines={2}>{linkData.description}</Text>
+                  ) : null}
+                  <Text style={styles.previewDomain}>{linkData.domain}</Text>
+                  <Text style={styles.previewSaved}>Saved {today}</Text>
+                </View>
+              </View>
+            </View>
+          )}
+
           {/* Ignore checkbox */}
           <TouchableOpacity
             style={styles.ignoreRow}
@@ -392,105 +424,76 @@ export default function AddLink() {
             </View>
           </TouchableOpacity>
 
-          {/* Remind Me section */}
-          <View style={styles.remindSection}>
-            <View style={styles.remindHeader}>
-              <Tooltip content="We'll bring this link back to you at the right time">
-                <TouchableOpacity
-                  style={styles.remindToggle}
-                  onPress={() => setResurfaceEnabled(v => !v)}
-                  activeOpacity={0.7}
-                >
-                  <Ionicons
-                    name={resurfaceEnabled ? 'checkbox' : 'square-outline'}
-                    size={20}
-                    color={resurfaceEnabled ? N.accent : N.inkFaint}
-                  />
-                  <View style={styles.remindTextCol}>
-                    <Text style={styles.remindLabel}>Remind me to read this</Text>
-                    <Text style={styles.remindHint}>
-                      We'll bring this link back at the right time
-                    </Text>
+{/* Remind Me section */}
+              <View style={styles.remindSection}>
+                <Tooltip content="We'll bring this link back to you at the right time">
+                  <TouchableOpacity
+                    style={styles.remindToggle}
+                    onPress={() => setResurfaceEnabled(v => !v)}
+                    activeOpacity={0.7}
+                  >
+                    <Ionicons
+                      name={resurfaceEnabled ? 'checkbox' : 'square-outline'}
+                      size={20}
+                      color={resurfaceEnabled ? N.accent : N.inkFaint}
+                    />
+                    <View style={styles.remindTextCol}>
+                      <Text style={styles.remindLabel}>Remind me to read this</Text>
+                      <Text style={styles.remindHint}>
+                        We&apos;ll bring this link back at the right time
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                </Tooltip>
+
+                {resurfaceEnabled && (
+                  <View style={styles.reminderPicker}>
+                    {([
+                      { key: 'tomorrow', emoji: '☀️', label: 'Tomorrow' },
+                      { key: '1week',    emoji: '📅', label: '1 week' },
+                      { key: '1month',   emoji: '🚩', label: '1 month' },
+                    ] as const).map(({ key, emoji, label }) => (
+                      <TouchableOpacity
+                        key={key}
+                        style={styles.reminderOption}
+                        onPress={() => setReminderChoice(key)}
+                        activeOpacity={0.7}
+                      >
+                        <Ionicons
+                          name={reminderChoice === key ? 'radio-button-on' : 'radio-button-off'}
+                          size={18}
+                          color={reminderChoice === key ? N.accent : N.inkFaint}
+                        />
+                        <Text style={styles.reminderEmoji}>{emoji}</Text>
+                        <Text style={[styles.reminderLabel, reminderChoice === key && styles.reminderLabelActive]}>
+                          {label}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
                   </View>
-                </TouchableOpacity>
-              </Tooltip>
-            </View>
+                )}
 
-            {resurfaceEnabled && (
-              <View style={styles.reminderPicker}>
-                <Tooltip content="See this link again tomorrow">
+                <Tooltip content="Save this link without any reminders — it stays in your collection">
                   <TouchableOpacity
-                    style={[styles.reminderOption, reminderChoice === 'tomorrow' && styles.reminderOptionActive]}
-                    onPress={() => setReminderChoice('tomorrow')}
+                    style={styles.justKeepRow}
+                    onPress={() => setResurfaceEnabled(v => !v)}
                     activeOpacity={0.7}
                   >
-                    <Text style={styles.reminderEmoji}>☀️</Text>
-                    <Text style={[styles.reminderLabel, reminderChoice === 'tomorrow' && styles.reminderLabelActive]}>
-                      Tomorrow
-                    </Text>
-                  </TouchableOpacity>
-                </Tooltip>
-                <Tooltip content="See this link again in 1 week">
-                  <TouchableOpacity
-                    style={[styles.reminderOption, reminderChoice === '1week' && styles.reminderOptionActive]}
-                    onPress={() => setReminderChoice('1week')}
-                    activeOpacity={0.7}
-                  >
-                    <Text style={styles.reminderEmoji}></Text>
-                    <Text style={[styles.reminderLabel, reminderChoice === '1week' && styles.reminderLabelActive]}>
-                      1 week
-                    </Text>
-                  </TouchableOpacity>
-                </Tooltip>
-                <Tooltip content="See this link again in 1 month">
-                  <TouchableOpacity
-                    style={[styles.reminderOption, reminderChoice === '1month' && styles.reminderOptionActive]}
-                    onPress={() => setReminderChoice('1month')}
-                    activeOpacity={0.7}
-                  >
-                    <Text style={styles.reminderEmoji}>🚩</Text>
-                    <Text style={[styles.reminderLabel, reminderChoice === '1month' && styles.reminderLabelActive]}>
-                      1 month
-                    </Text>
+                    <Ionicons
+                      name={!resurfaceEnabled ? 'checkbox' : 'square-outline'}
+                      size={20}
+                      color={!resurfaceEnabled ? N.accent : N.inkFaint}
+                    />
+                    <View style={styles.justKeepTextCol}>
+                      <Text style={styles.justKeepLabel}>Just keep it</Text>
+                      <Text style={styles.justKeepHint}>
+                        Save without reminders — stays in your collection
+                      </Text>
+                    </View>
                   </TouchableOpacity>
                 </Tooltip>
               </View>
-            )}
 
-            <Tooltip content="Save this link without any reminders — it stays in your collection">
-              <TouchableOpacity
-                style={styles.justKeepRow}
-                onPress={() => setResurfaceEnabled(v => !v)}
-                activeOpacity={0.7}
-              >
-                <Ionicons
-                  name={!resurfaceEnabled ? 'checkbox' : 'square-outline'}
-                  size={20}
-                  color={!resurfaceEnabled ? N.accent : N.inkFaint}
-                />
-                <View style={styles.justKeepTextCol}>
-                  <Text style={styles.justKeepLabel}>Just keep it</Text>
-                  <Text style={styles.justKeepHint}>
-                    Save without reminders — stays in your collection
-                  </Text>
-                </View>
-              </TouchableOpacity>
-            </Tooltip>
-          </View>
-
-          {/* Fetched preview */}
-          {linkData && (
-            <View style={styles.previewSection}>
-              <View style={styles.previewCard}>
-                <Text style={styles.previewTitle} numberOfLines={2}>{linkData.title}</Text>
-                {linkData.description ? (
-                  <Text style={styles.previewDesc} numberOfLines={2}>{linkData.description}</Text>
-                ) : null}
-                <Text style={styles.previewDomain}>{linkData.domain}</Text>
-                <Text style={styles.previewSaved}>Saved {today}</Text>
-              </View>
-            </View>
-          )}
 
           {/* Collection */}
           <View style={styles.collectionSection}>
@@ -507,7 +510,13 @@ export default function AddLink() {
               <Ionicons name="filter-outline" size={11} color={N.inkFaint} />
               <Text style={styles.sectionLabel}>Tags</Text>
             </View>
-            <TagInput tags={tags} onChange={setTags} allTags={allTags} placeholder="Type a tag, hit Enter…" />
+            <TagInput
+              tags={tags}
+              onChange={setTags}
+              allTags={allTags}
+              placeholder="Type a tag, hit Enter…"
+              onFocus={() => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100)}
+            />
           </View>
 
           {/* Action Buttons */}
@@ -528,7 +537,7 @@ export default function AddLink() {
               style={styles.actionBtn}
               onPress={() => {
                 if (url || tags.length > 0 || collectionId || linkData) clearAll();
-                router.replace('/(tabs)');
+                router.back();
               }}
             >
               <Text style={styles.actionBtnText}>Cancel</Text>
@@ -624,29 +633,20 @@ const styles = StyleSheet.create({
   remindLabel: { fontSize: 14, fontWeight: '600', color: '#2d2a26', marginBottom: 2 },
   remindHint: { fontSize: 12, color: '#9c9a94', lineHeight: 17 },
   reminderPicker: {
-    flexDirection: 'row',
-    gap: 8,
+    flexDirection: 'column',
+    gap: 4,
   },
   reminderOption: {
-    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-    paddingVertical: 10,
-    paddingHorizontal: 8,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: N.rule,
-    backgroundColor: N.panel,
+    gap: 8,
+    paddingVertical: 6,
+    paddingHorizontal: 4,
   },
-  reminderOptionActive: {
-    borderColor: N.accent,
-    backgroundColor: N.accentSoft,
-  },
-  reminderEmoji: { fontSize: 16 },
-  reminderLabel: { fontSize: 13, fontWeight: '600', color: N.inkMuted },
-  reminderLabelActive: { color: N.accent },
+  reminderOptionActive: {},
+  reminderEmoji: { fontSize: 15 },
+  reminderLabel: { fontSize: 14, color: N.inkMuted },
+  reminderLabelActive: { color: N.accent, fontWeight: '600' },
   justKeepRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -679,16 +679,28 @@ const styles = StyleSheet.create({
   saveBtnTextDisabled: { color: '#9c9a94' },
 
   // Preview card
-  previewSection: { marginTop: 28 },
+  previewSection: { marginTop: 10 },
   previewCard: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
     borderWidth: 1,
     borderColor: '#e8e7e3',
     borderRadius: 12,
     padding: 16,
-    gap: 6,
+    gap: 12,
     backgroundColor: '#faf9f7',
   },
-  previewTitle: { fontSize: 16, fontWeight: '600', color: '#2d2a26', lineHeight: 22 },
+  previewThumb: {
+    width: 64,
+    height: 64,
+    borderRadius: 8,
+    flexShrink: 0,
+  },
+  previewContent: {
+    flex: 1,
+    gap: 6,
+  },
+  previewTitle: { fontSize: 16, fontWeight: '600', color: '#2d2a26', lineHeight: 22, marginTop: 4, marginBottom: 4 },
   previewDesc: { fontSize: 14, color: '#767468', lineHeight: 20 },
   previewDomain: { fontSize: 12, color: '#9c9a94', marginTop: 6 },
   previewSaved: { fontSize: 12, color: '#9c9a94' },

@@ -281,7 +281,7 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(15,15,15,0.4)',
+    //backgroundColor: 'rgba(15,15,15,0.4)', (intentional)
   },
   sheetContainer: {
     width: '100%',

@@ -91,7 +91,7 @@ export default Sentry.wrap(function RootLayout() {
         router.push(`/links/${data.linkId}`);
       } else if (data.type === 'failure' && data.sharedUrl) {
         router.push({
-          pathname: '/(tabs)/addlink',
+          pathname: '/addlink',
           params: { sharedUrl: data.sharedUrl },
         });
       } else if (data.type === 'resurface') {
@@ -103,13 +103,10 @@ export default Sentry.wrap(function RootLayout() {
       setupDeepLinking();
     }, 100);
 
-    const shareTimer = setTimeout(() => {
-      setupShareIntents();
-    }, 500);
+    setupShareIntents();
 
     return () => {
       clearTimeout(timer);
-      clearTimeout(shareTimer);
       responseSub.remove();
     };
   }, []);
@@ -142,6 +139,7 @@ export default Sentry.wrap(function RootLayout() {
           <Stack.Screen name="quicksave" options={{ headerShown: false }} />
           <Stack.Screen name="deadlinks" options={{ headerShown: false }} />
           <Stack.Screen name="resurface" options={{ headerShown: false, animation: 'fade' }} />
+          <Stack.Screen name="addlink" options={{ headerShown: false }} />
         </Stack>
       </GestureHandlerRootView>
     </>

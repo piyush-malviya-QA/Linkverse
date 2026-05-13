@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  BackHandler,
   Keyboard,
   KeyboardAvoidingView,
   Platform,
@@ -48,6 +49,7 @@ export default function QuickSave() {
   const [snackMsg, setSnackMsg] = useState('');
 
   const isMountedRef = useRef(true);
+  const scrollRef = useRef<ScrollView>(null);
 
   useEffect(() => {
     getDistinctTags().then(setAllTags).catch(() => {});
@@ -247,9 +249,14 @@ export default function QuickSave() {
 
       showSnack('Link saved!');
       setTimeout(() => {
-        router.back();
-        minimizeApp();
-      }, 200);
+        if (Platform.OS === 'android') {
+          BackHandler.exitApp();
+        } else if (router.canGoBack()) {
+          router.back();
+        } else {
+          router.replace('/(tabs)');
+        }
+      }, 400);
     } catch {
       setPhase('ready');
       showSnack('Failed to save');
@@ -280,14 +287,31 @@ export default function QuickSave() {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         keyboardVerticalOffset={0}
       >
-      <ScrollView style={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <ScrollView ref={scrollRef} style={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View style={styles.body}>
-          {phase === 'analyzing' && (
+          {phase === 'analyzing' ? (
             <View style={styles.loadingBlock}>
               <ActivityIndicator size="small" color={N.accent} />
               <Text style={styles.loadingText}>Fetching link info…</Text>
             </View>
-          )}
+          ) : preview ? (
+            <View style={styles.previewCard}>
+              <Text style={styles.previewTitle} numberOfLines={2}>{preview.title}</Text>
+              {preview.description ? (
+                <Text style={styles.previewDesc} numberOfLines={1}>{preview.description}</Text>
+              ) : null}
+              <View style={styles.previewMeta}>
+                <Ionicons name="globe-outline" size={12} color={N.inkFaint} />
+                <Text style={styles.previewDomain}>{preview.domain}</Text>
+                {preview.platform && (
+                  <>
+                    <Text style={styles.dot}>·</Text>
+                    <Text style={styles.previewDomain}>{preview.platform}</Text>
+                  </>
+                )}
+              </View>
+            </View>
+          ) : null}
 
           {error ? (
             <View style={styles.errorBlock}>
@@ -316,24 +340,6 @@ export default function QuickSave() {
 
           {preview && (
             <>
-              {/* Preview card */}
-              <View style={styles.previewCard}>
-                <Text style={styles.previewTitle} numberOfLines={2}>{preview.title}</Text>
-                {preview.description ? (
-                  <Text style={styles.previewDesc} numberOfLines={1}>{preview.description}</Text>
-                ) : null}
-                <View style={styles.previewMeta}>
-                  <Ionicons name="globe-outline" size={12} color={N.inkFaint} />
-                  <Text style={styles.previewDomain}>{preview.domain}</Text>
-                  {preview.platform && (
-                    <>
-                      <Text style={styles.dot}>·</Text>
-                      <Text style={styles.previewDomain}>{preview.platform}</Text>
-                    </>
-                  )}
-                </View>
-              </View>
-
               {/* Remind Me section */}
               <View style={styles.remindSection}>
                 <Tooltip content="We'll bring this link back to you at the right time">
@@ -358,42 +364,28 @@ export default function QuickSave() {
 
                 {resurfaceEnabled && (
                   <View style={styles.reminderPicker}>
-                    <Tooltip content="See this link again tomorrow">
+                    {([
+                      { key: 'tomorrow', emoji: '☀️', label: 'Tomorrow' },
+                      { key: '1week',    emoji: '📅', label: '1 week' },
+                      { key: '1month',   emoji: '🚩', label: '1 month' },
+                    ] as const).map(({ key, emoji, label }) => (
                       <TouchableOpacity
-                        style={[styles.reminderOption, reminderChoice === 'tomorrow' && styles.reminderOptionActive]}
-                        onPress={() => setReminderChoice('tomorrow')}
+                        key={key}
+                        style={styles.reminderOption}
+                        onPress={() => setReminderChoice(key)}
                         activeOpacity={0.7}
                       >
-                        <Text style={styles.reminderEmoji}>☀️</Text>
-                        <Text style={[styles.reminderLabel, reminderChoice === 'tomorrow' && styles.reminderLabelActive]}>
-                          Tomorrow
+                        <Ionicons
+                          name={reminderChoice === key ? 'radio-button-on' : 'radio-button-off'}
+                          size={18}
+                          color={reminderChoice === key ? N.accent : N.inkFaint}
+                        />
+                        <Text style={styles.reminderEmoji}>{emoji}</Text>
+                        <Text style={[styles.reminderLabel, reminderChoice === key && styles.reminderLabelActive]}>
+                          {label}
                         </Text>
                       </TouchableOpacity>
-                    </Tooltip>
-                    <Tooltip content="See this link again in 1 week">
-                      <TouchableOpacity
-                        style={[styles.reminderOption, reminderChoice === '1week' && styles.reminderOptionActive]}
-                        onPress={() => setReminderChoice('1week')}
-                        activeOpacity={0.7}
-                      >
-                        <Text style={styles.reminderEmoji}>📅</Text>
-                        <Text style={[styles.reminderLabel, reminderChoice === '1week' && styles.reminderLabelActive]}>
-                          1 week
-                        </Text>
-                      </TouchableOpacity>
-                    </Tooltip>
-                    <Tooltip content="See this link again in 1 month">
-                      <TouchableOpacity
-                        style={[styles.reminderOption, reminderChoice === '1month' && styles.reminderOptionActive]}
-                        onPress={() => setReminderChoice('1month')}
-                        activeOpacity={0.7}
-                      >
-                        <Text style={styles.reminderEmoji}>🚩</Text>
-                        <Text style={[styles.reminderLabel, reminderChoice === '1month' && styles.reminderLabelActive]}>
-                          1 month
-                        </Text>
-                      </TouchableOpacity>
-                    </Tooltip>
+                    ))}
                   </View>
                 )}
 
@@ -420,7 +412,7 @@ export default function QuickSave() {
 
               {/* Tags */}
               <Text style={styles.sectionLabel}>Tags</Text>
-              <TagInput tags={tags} onChange={setTags} allTags={allTags} placeholder="Add tag…" />
+              <TagInput tags={tags} onChange={setTags} allTags={allTags} placeholder="Add tag…" onFocus={() => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100)} />
 
               {/* Collection */}
               <Text style={styles.sectionLabel}>Collection</Text>
@@ -478,7 +470,7 @@ const styles = StyleSheet.create({
   },
 
   scroll: { flex: 1 },
-  body: { paddingHorizontal: 24, paddingTop: 24, paddingBottom: 40, gap: 16 },
+  body: { paddingHorizontal: 24, paddingTop: 24, paddingBottom: 16, gap: 16 },
 
   loadingBlock: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 22 },
   loadingText: { fontSize: 14, color: N.inkMuted },
@@ -534,30 +526,20 @@ const styles = StyleSheet.create({
   remindLabel: { fontSize: 14, fontWeight: '600', color: N.ink, marginBottom: 2 },
   remindHint: { fontSize: 12, color: N.inkMuted, lineHeight: 17 },
   reminderPicker: {
-    flexDirection: 'row',
-    gap: 8,
-    paddingLeft: 30,
+    flexDirection: 'column',
+    gap: 4,
   },
   reminderOption: {
-    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: N.rule,
-    backgroundColor: N.panel,
+    gap: 8,
+    paddingVertical: 6,
+    paddingHorizontal: 4,
   },
-  reminderOptionActive: {
-    borderColor: N.accent,
-    backgroundColor: N.accentSoft,
-  },
-  reminderEmoji: { fontSize: 16 },
-  reminderLabel: { fontSize: 13, fontWeight: '600', color: N.inkMuted },
-  reminderLabelActive: { color: N.accent },
+  reminderOptionActive: {},
+  reminderEmoji: { fontSize: 15 },
+  reminderLabel: { fontSize: 14, color: N.inkMuted },
+  reminderLabelActive: { color: N.accent, fontWeight: '600' },
   justKeepRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',

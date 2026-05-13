@@ -8,6 +8,7 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -18,6 +19,7 @@ import { Link as LinkType } from '../../interfaces/interfaces';
 import { checkLinkStatus } from '../../utils/linkChecker';
 import { N } from '../../constants/theme';
 import { getTodaysPicks } from '../../utils/resurfaceEngine';
+import { TabView } from 'react-native-tab-view';
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 const DEADLINE_OFFSET_MS = 25_000;
@@ -61,11 +63,15 @@ async function repingStaleLinks(links: LinkType[]): Promise<number> {
 
 type TabId = 'all' | 'pinned' | 'archive';
 
+const TAB_KEYS: TabId[] = ['all', 'pinned', 'archive'];
+
 const TABS: { id: TabId; label: string }[] = [
   { id: 'all', label: 'All' },
   { id: 'pinned', label: 'Pinned' },
   { id: 'archive', label: 'Archive' },
 ];
+
+const TAB_ROUTES = TAB_KEYS.map(key => ({ key }));
 
 const DAY_GROUPS = [
   { id: 'today' as const, label: 'Today' },
@@ -73,6 +79,38 @@ const DAY_GROUPS = [
   { id: 'week' as const, label: 'This week' },
   { id: 'older' as const, label: 'Earlier' },
 ];
+
+type ListItem =
+  | { type: 'header'; label: string; count: number }
+  | { type: 'link'; link: LinkType };
+
+function buildListItems(links: LinkType[], tab: TabId): ListItem[] {
+  let visible: LinkType[];
+  switch (tab) {
+    case 'pinned':
+      visible = links.filter(l => l.pinned);
+      break;
+    case 'archive':
+      visible = links.filter(l => l.state === 'archived');
+      break;
+    default:
+      visible = links.filter(l => l.state !== 'archived');
+  }
+
+  const groups = DAY_GROUPS.map(g => ({
+    label: g.label,
+    items: visible.filter(l => getSavedDay(l.createdAt) === g.id),
+  })).filter(g => g.items.length > 0);
+
+  const items: ListItem[] = [];
+  for (const group of groups) {
+    items.push({ type: 'header', label: group.label, count: group.items.length });
+    for (const link of group.items) {
+      items.push({ type: 'link', link });
+    }
+  }
+  return items;
+}
 
 function EmptyState({ tab }: { tab: TabId }) {
   const messages: Record<TabId, string> = {
@@ -89,11 +127,62 @@ function EmptyState({ tab }: { tab: TabId }) {
   );
 }
 
+type TabSceneProps = {
+  tab: TabId;
+  links: LinkType[];
+  onTogglePin: (id: string) => void;
+};
+
+function TabScene({ tab, links, onTogglePin }: TabSceneProps) {
+  const listItems = buildListItems(links, tab);
+
+  const renderItem = ({ item }: { item: ListItem }) => {
+    if (item.type === 'header') {
+      return (
+        <View style={styles.groupHeader}>
+          <Text style={styles.groupLabel}>{item.label}</Text>
+          <Text style={styles.groupCount}>{item.count}</Text>
+        </View>
+      );
+    }
+    return (
+      <LinkCard
+        link={item.link}
+        onOpen={id => router.push(`/links/${id}`)}
+        onTogglePin={onTogglePin}
+      />
+    );
+  };
+
+  return (
+    <FlatList
+      data={listItems.length === 0 ? [] : listItems}
+      renderItem={renderItem}
+      keyExtractor={(item, idx) =>
+        item.type === 'header' ? `header-${item.label}` : `link-${item.link.id}-${idx}`
+      }
+      ListEmptyComponent={
+        <View style={styles.emptyWrapper}>
+          <EmptyState tab={tab} />
+        </View>
+      }
+      contentContainerStyle={styles.listContent}
+      removeClippedSubviews={false}
+      maxToRenderPerBatch={20}
+      windowSize={21}
+      initialNumToRender={10}
+    />
+  );
+}
+
 export default function Index() {
-  const [activeTab, setActiveTab] = useState<TabId>('all');
+  const [tabIndex, setTabIndex] = useState(0);
   const [links, setLinks] = useState<LinkType[]>([]);
   const [todaysCount, setTodaysCount] = useState(0);
   const isFocused = useIsFocused();
+  const { width } = useWindowDimensions();
+
+  const activeTab = TAB_KEYS[tabIndex];
 
   const fetchLinks = async () => {
     try {
@@ -141,127 +230,73 @@ export default function Index() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isFocused]);
 
-  const getVisible = (): LinkType[] => {
-    switch (activeTab) {
-      case 'pinned':
-        return links.filter(l => l.pinned);
-      case 'archive':
-        return links.filter(l => l.state === 'archived');
-      default:
-        return links.filter(l => l.state !== 'archived');
-    }
-  };
-
-  const visible = getVisible();
-
-  const groups = DAY_GROUPS.map(g => ({
-    label: g.label,
-    dayId: g.id,
-    items: visible.filter(l => getSavedDay(l.createdAt) === g.id),
-  })).filter(g => g.items.length > 0);
-
-  // Build flat list items for FlatList
-  type ListItem =
-    | { type: 'header'; label: string; count: number }
-    | { type: 'link'; link: LinkType };
-
-  const listItems: ListItem[] = [];
-  for (const group of groups) {
-    listItems.push({ type: 'header', label: group.label, count: group.items.length });
-    for (const link of group.items) {
-      listItems.push({ type: 'link', link });
-    }
-  }
-
   const nonArchived = links.filter(l => l.state !== 'archived');
   const deadCount = links.filter(l => l.status === 'dead' && !l.ignored).length;
 
-  const renderItem = ({ item }: { item: ListItem }) => {
-    if (item.type === 'header') {
-      return (
-        <View style={styles.groupHeader}>
-          <Text style={styles.groupLabel}>{item.label}</Text>
-          <Text style={styles.groupCount}>{item.count}</Text>
-        </View>
-      );
-    }
-    return (
-      <LinkCard
-        link={item.link}
-        onOpen={id => router.push(`/links/${id}`)}
-        onTogglePin={handleTogglePin}
-      />
-    );
-  };
-
-  const ListHeader = () => (
-    <View style={styles.headerSection}>
-      {/* Compact single-row header */}
-      <View style={styles.compactHeader}>
-        <Text style={styles.compactTitle}>🔖 Linkverse</Text>
-        <View style={styles.headerActions}>
-          <TouchableOpacity onPress={() => router.push('/resurface' as any)} style={styles.resurfacePill}>
-            <Ionicons name="sparkles-outline" size={12} color={N.accent} />
-            <Text style={styles.resurfacePillText}>Resurface</Text>
-            {todaysCount > 0 && (
-              <View style={styles.resurfaceBadge}>
-                <Text style={styles.resurfaceBadgeText}>{todaysCount}</Text>
-              </View>
-            )}
-          </TouchableOpacity>
-          <TouchableOpacity onPress={() => router.push('/deadlinks')} style={styles.deadPill}>
-            <Text style={styles.deadPillText}>Dead links</Text>
-            {deadCount > 0 && (
-              <View style={styles.deadPillBadge}>
-                <Text style={styles.deadPillBadgeText}>{deadCount}</Text>
-              </View>
-            )}
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      {/* Tabs */}
-      <View style={styles.tabsContainer}>
-        {TABS.map(tab => {
-          const count =
-            tab.id === 'all' ? nonArchived.length :
-            tab.id === 'archive' ? links.filter(l => l.state === 'archived').length :
-            null;
-          return (
-            <TouchableOpacity
-              key={tab.id}
-              onPress={() => setActiveTab(tab.id)}
-              style={[styles.tab, activeTab === tab.id && styles.tabActive]}
-            >
-              <Text style={[styles.tabLabel, activeTab === tab.id && styles.tabLabelActive]}>
-                {tab.label}{count !== null ? ` (${count})` : ''}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
-    </View>
+  const renderScene = ({ route }: { route: { key: string } }) => (
+    <TabScene
+      tab={route.key as TabId}
+      links={links}
+      onTogglePin={handleTogglePin}
+    />
   );
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      <FlatList
-        data={visible.length === 0 ? [] : listItems}
-        renderItem={renderItem}
-        keyExtractor={(item, idx) =>
-          item.type === 'header' ? `header-${item.label}` : `link-${item.link.id}-${idx}`
-        }
-        ListHeaderComponent={ListHeader}
-        ListEmptyComponent={
-          <View style={styles.emptyWrapper}>
-            <EmptyState tab={activeTab} />
+      {/* Compact header */}
+      <View style={styles.headerSection}>
+        <View style={styles.compactHeader}>
+          <Text style={styles.compactTitle}>Linkverse</Text>
+          <View style={styles.headerActions}>
+            <TouchableOpacity onPress={() => router.push('/resurface' as any)} style={styles.resurfacePill}>
+              <Ionicons name="sparkles-outline" size={12} color={N.accent} />
+              <Text style={styles.resurfacePillText}>Resurface</Text>
+              {todaysCount > 0 && (
+                <View style={styles.resurfaceBadge}>
+                  <Text style={styles.resurfaceBadgeText}>{todaysCount}</Text>
+                </View>
+              )}
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => router.push('/deadlinks')} style={styles.deadPill}>
+              <Text style={styles.deadPillText}>Dead links</Text>
+              {deadCount > 0 && (
+                <View style={styles.deadPillBadge}>
+                  <Text style={styles.deadPillBadgeText}>{deadCount}</Text>
+                </View>
+              )}
+            </TouchableOpacity>
           </View>
-        }
-        contentContainerStyle={styles.listContent}
-        removeClippedSubviews={false}
-        maxToRenderPerBatch={20}
-        windowSize={21}
-        initialNumToRender={10}
+        </View>
+
+        {/* Tab bar */}
+        <View style={styles.tabsContainer}>
+          {TABS.map((tab, i) => {
+            const count =
+              tab.id === 'all' ? nonArchived.length :
+              tab.id === 'archive' ? links.filter(l => l.state === 'archived').length :
+              null;
+            return (
+              <TouchableOpacity
+                key={tab.id}
+                onPress={() => setTabIndex(i)}
+                style={[styles.tab, activeTab === tab.id && styles.tabActive]}
+              >
+                <Text style={[styles.tabLabel, activeTab === tab.id && styles.tabLabelActive]}>
+                  {tab.label}{count !== null ? ` (${count})` : ''}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </View>
+
+      {/* Swipeable tab content */}
+      <TabView
+        navigationState={{ index: tabIndex, routes: TAB_ROUTES }}
+        renderScene={renderScene}
+        onIndexChange={setTabIndex}
+        renderTabBar={() => null}
+        initialLayout={{ width }}
       />
 
       {/* FAB */}

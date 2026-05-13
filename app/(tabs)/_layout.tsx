@@ -14,7 +14,6 @@ export default function Layout() {
         screenOptions={{ headerShown: false }}
       >
         <Tabs.Screen name="index" options={{ title: 'Home' }} />
-        <Tabs.Screen name="addlink" options={{ title: 'Add Link' }} />
       </Tabs>
     </PaperProvider>
   );

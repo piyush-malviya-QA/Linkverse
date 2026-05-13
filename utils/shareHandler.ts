@@ -8,8 +8,6 @@ try {
   ReceiveSharingIntent = null;
 }
 
-let shareIntentsInitialized = false;
-
 const extractUrl = (data: unknown): string | null => {
   let text = '';
   if (typeof data === 'string') {
@@ -26,23 +24,15 @@ const extractUrl = (data: unknown): string | null => {
 };
 
 const navigateToQuickSave = (url: string): void => {
-  const attempt = (retries: number) => {
-    try {
-      router.push({ pathname: '/quicksave', params: { sharedUrl: url } });
-    } catch {
-      if (retries > 0) {
-        setTimeout(() => attempt(retries - 1), 300);
-      }
-      return;
-    }
-  };
-  setTimeout(() => attempt(5), 500);
+  try {
+    router.push({ pathname: '/quicksave', params: { sharedUrl: url } });
+  } catch {
+    // Navigation not ready
+  }
 };
 
 export const setupShareIntents = () => {
-  if (!ReceiveSharingIntent || shareIntentsInitialized) return;
-  shareIntentsInitialized = true;
-
+  if (!ReceiveSharingIntent) return;
   try {
     ReceiveSharingIntent.getReceivedFiles(
       (files: any[]) => {
@@ -70,7 +60,7 @@ export const setupDeepLinking = () => {
           try {
             router.replace('/(tabs)');
             setTimeout(() => {
-              router.push({ pathname: '/(tabs)/addlink', params: { sharedUrl } });
+              router.push({ pathname: '/addlink', params: { sharedUrl } });
             }, 100);
           } catch {
             // navigation not yet ready

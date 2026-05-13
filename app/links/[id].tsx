@@ -12,7 +12,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { Link as LinkType, Collection } from '../../interfaces/interfaces';
 import { N } from '../../constants/theme';
 import { getSavedAtLabel } from '../../components/LinkCard';
-import { Tooltip } from '../../components/Tooltip';
 import { handleMarkRead, handleSkipResurface } from '../../utils/resurfaceEngine';
 
 function PropertyRow({
@@ -425,63 +424,67 @@ export default function LinkDetails() {
           {/* "Open original" callout */}
           <View style={styles.callout}>
             <Text style={styles.calloutEmoji}>💡</Text>
-            <Text style={styles.calloutText}>Open the original to read the full article.</Text>
+            <Text style={styles.calloutText}>Open the original link to read/view.</Text>
             <TouchableOpacity onPress={handleOpen} style={styles.calloutBtn}>
               <Text style={styles.calloutBtnText}>Open</Text>
               <Ionicons name="open-outline" size={11} color={N.bg} />
             </TouchableOpacity>
           </View>
 
-          {/* Action icon row */}
-          <View style={styles.actionRow}>
-            <Tooltip content="You're done with this link — it permanently leaves the resurface queue">
+          {/* Action icon rows */}
+          <View style={styles.actionGrid}>
+            <View style={styles.actionRow}>
               <TouchableOpacity onPress={handleMarkAsRead} style={styles.actionIcon}>
-                <Ionicons
-                  name="checkmark-circle"
-                  size={22}
-                  color={link.readAt ? N.success : N.inkMuted}
-                />
+                <Ionicons name="checkmark-circle" size={22} color={link.readAt ? N.success : N.ink} />
+                <Text style={styles.actionLabel}>Done</Text>
               </TouchableOpacity>
-            </Tooltip>
-            <Tooltip content="Keep this link in your collection, but stop resurfacing it">
               <TouchableOpacity onPress={handleSkipResurfaceAction} style={styles.actionIcon}>
                 <Ionicons
                   name={link.skipResurface ? 'notifications-off' : 'notifications-off-outline'}
                   size={22}
-                  color={link.skipResurface ? N.warning : N.inkMuted}
+                  color={link.skipResurface ? N.warning : N.ink}
                 />
+                <Text style={styles.actionLabel}>Mute</Text>
               </TouchableOpacity>
-            </Tooltip>
-            <TouchableOpacity onPress={handleTogglePin} style={styles.actionIcon}>
-              <Ionicons
-                name={link.pinned ? 'star' : 'star-outline'}
-                size={22}
-                color={link.pinned ? N.pinYellowText : N.inkMuted}
-              />
-            </TouchableOpacity>
-            <TouchableOpacity onPress={handleCopy} style={styles.actionIcon}>
-              <Ionicons name="copy-outline" size={22} color={N.inkMuted} />
-            </TouchableOpacity>
-            <TouchableOpacity onPress={handleShare} style={styles.actionIcon}>
-              <Ionicons name="share-outline" size={22} color={N.inkMuted} />
-            </TouchableOpacity>
-            <TouchableOpacity onPress={handleToggleArchive} style={styles.actionIcon}>
-              <Ionicons
-                name={isArchived ? 'arrow-undo-outline' : 'archive-outline'}
-                size={22}
-                color={N.inkMuted}
-              />
-            </TouchableOpacity>
-            <TouchableOpacity onPress={handleToggleIgnore} style={styles.actionIcon}>
-              <Ionicons
-                name={link.ignored ? 'eye-off' : 'eye-outline'}
-                size={22}
-                color={link.ignored ? '#f59e0b' : N.inkMuted}
-              />
-            </TouchableOpacity>
-            <TouchableOpacity onPress={handleDelete} style={styles.actionIcon}>
-              <Ionicons name="trash-outline" size={22} color={N.danger} />
-            </TouchableOpacity>
+              <TouchableOpacity onPress={handleTogglePin} style={styles.actionIcon}>
+                <Ionicons
+                  name={link.pinned ? 'star' : 'star-outline'}
+                  size={22}
+                  color={link.pinned ? N.pinYellowText : N.ink}
+                />
+                <Text style={styles.actionLabel}>Pin</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={handleCopy} style={styles.actionIcon}>
+                <Ionicons name="copy-outline" size={22} color={N.ink} />
+                <Text style={styles.actionLabel}>Copy</Text>
+              </TouchableOpacity>
+            </View>
+            <View style={styles.actionRow}>
+              <TouchableOpacity onPress={handleShare} style={styles.actionIcon}>
+                <Ionicons name="share-outline" size={22} color={N.ink} />
+                <Text style={styles.actionLabel}>Share</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={handleToggleArchive} style={styles.actionIcon}>
+                <Ionicons
+                  name={isArchived ? 'arrow-undo-outline' : 'archive-outline'}
+                  size={22}
+                  color={N.ink}
+                />
+                <Text style={styles.actionLabel}>{isArchived ? 'Unarchive' : 'Archive'}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={handleToggleIgnore} style={styles.actionIcon}>
+                <Ionicons
+                  name={link.ignored ? 'eye-off' : 'eye-outline'}
+                  size={22}
+                  color={link.ignored ? N.warning : N.ink}
+                />
+                <Text style={styles.actionLabel}>{link.ignored ? 'Unignore' : 'Ignore'}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={handleDelete} style={styles.actionIcon}>
+                <Ionicons name="trash-outline" size={22} color={N.danger} />
+                <Text style={[styles.actionLabel, { color: N.danger }]}>Delete</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
       </ScrollView>
@@ -692,22 +695,30 @@ const styles = StyleSheet.create({
   },
   calloutBtnText: { color: '#ffffff', fontSize: 14, fontWeight: '600' },
 
-  // Action icon row
+  // Action icon rows
+  actionGrid: {
+    marginBottom: 10,
+    marginHorizontal: 4,
+    gap: 6,
+  },
   actionRow: {
     flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 4,
-    marginBottom: 10,
+    justifyContent: 'space-between',
     backgroundColor: '#faf9f7',
     paddingVertical: 8,
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     borderRadius: 12,
-    marginHorizontal: 4,
   },
   actionIcon: {
     flex: 1,
     alignItems: 'center',
-    paddingVertical: 10,
+    paddingVertical: 8,
     borderRadius: 8,
+    gap: 4,
+  },
+  actionLabel: {
+    fontSize: 10,
+    color: N.inkMuted,
+    textAlign: 'center',
   },
 });

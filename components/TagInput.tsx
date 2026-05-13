@@ -31,9 +31,10 @@ interface TagInputProps {
   onChange: (tags: string[]) => void;
   allTags?: string[];
   placeholder?: string;
+  onFocus?: () => void;
 }
 
-export function TagInput({ tags, onChange, allTags = [], placeholder }: TagInputProps) {
+export function TagInput({ tags, onChange, allTags = [], placeholder, onFocus: onFocusProp }: TagInputProps) {
   const [input, setInput] = useState('');
   const [focused, setFocused] = useState(false);
   const inputRef = useRef<TextInput>(null);
@@ -106,7 +107,7 @@ export function TagInput({ tags, onChange, allTags = [], placeholder }: TagInput
           onChangeText={setInput}
           onSubmitEditing={handleSubmit}
           onKeyPress={handleKeyPress}
-          onFocus={() => setFocused(true)}
+          onFocus={() => { setFocused(true); onFocusProp?.(); }}
           onBlur={handleBlur}
           placeholder={tags.length ? '' : (placeholder ?? 'Type a tag, hit Enter…')}
           placeholderTextColor={N.inkFaint}
