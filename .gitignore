@@ -42,6 +42,9 @@ app-example
 .planning/
 docs/
 IMPLEMENTATION_PLAN.md
+graphify-input-saveforget/
+graphify-out/
+__tests__/
 
 .env.local
 
