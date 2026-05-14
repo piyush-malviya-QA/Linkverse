@@ -99,11 +99,11 @@ export default Sentry.wrap(function RootLayout() {
       }
     });
 
+    setupShareIntents();
+
     const timer = setTimeout(() => {
       setupDeepLinking();
     }, 100);
-
-    setupShareIntents();
 
     return () => {
       clearTimeout(timer);

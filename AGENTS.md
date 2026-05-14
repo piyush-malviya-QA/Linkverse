@@ -60,3 +60,32 @@ React Native bookmark manager built with Expo SDK 55. File-based routing via `ex
 
 - `patch-package` + `postinstall-postinstall` are installed. Patches live in `patches/` if any are present.
 - Several packages have exact versions pinned to Expo SDK 55 compat (e.g., `expo-*`, `react-native-reanimated`, `react-native-gesture-handler`). Prefer `expo install` when adding deps.
+
+## Strict Constraints
+
+### Share intent files — DO NOT MODIFY
+
+The following files are **locked and must never be changed** unless the user explicitly requests a share intent fix:
+
+- `utils/shareHandler.ts`
+- `android/app/src/main/java/com/save/linkverse/MainActivity.kt`
+- `android/app/src/main/AndroidManifest.xml` (intent filter sections)
+- `app/quicksave.tsx`
+- `app.json` (intent filter / share extension sections)
+- `plugins/withShareIntentFix.ts` / `plugins/withShareIntentFix.js`
+
+These files form a fragile, proven-working chain for cold-start and warm-start share intent handling. Any unrelated feature work must leave them untouched.
+
+### Scope isolation
+
+When working on any feature or issue, **only modify files directly related to that task**. Do not touch, refactor, reformat, or "clean up" unrelated files. If a file is not in the direct scope of the task, it must remain unchanged in the diff.
+
+### Build process
+
+- Always build using `./gradlew` (e.g., `./gradlew assembleDebug` or `./gradlew assembleRelease`).
+- **Always set `SENTRY_DISABLE_AUTO_UPLOAD=true`** before building: `SENTRY_DISABLE_AUTO_UPLOAD=true ./gradlew assembleDebug`
+- If the gradle build fails, **do not attempt to fix the issue automatically**. Instead:
+  1. Inform the user about the build error.
+  2. List which files would need to be changed to fix it.
+  3. Explain what the fix would change in terms of app functionality.
+  4. Wait for explicit user approval before making any changes.
