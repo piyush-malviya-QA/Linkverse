@@ -30,17 +30,6 @@
       "package": "com.save.linkverse",
       "intentFilters": [
         {
-          "action": "android.intent.action.SEND",
-          "category": [
-            "DEFAULT"
-          ],
-          "data": [
-            {
-              "mimeType": "text/plain"
-            }
-          ]
-        },
-        {
           "action": "android.intent.action.VIEW",
           "autoVerify": true,
           "data": [
@@ -92,7 +81,9 @@
           }
         }
       ],
-      "./plugins/withShareIntentFix"
+      "./plugins/withShareIntentFix",
+      "./plugins/withShareDialogActivity",
+      "./plugins/withNativeShareFix"
     ],
     "experiments": {
       "typedRoutes": true

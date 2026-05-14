@@ -3,6 +3,11 @@
 # dependencies
 node_modules/
 
+# Local Expo modules — build artifacts only
+modules/*/android/build/
+modules/*/android/.cxx/
+modules/*/ios/build/
+
 # Expo
 .expo/
 dist/

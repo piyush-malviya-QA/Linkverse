@@ -1,18 +1,16 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  BackHandler,
-  Keyboard,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
+import ShareModule from '../modules/share-module';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import validator from 'validator';
@@ -34,8 +32,12 @@ import { Tooltip } from '../components/Tooltip';
 
 type Phase = 'idle' | 'analyzing' | 'ready' | 'saving';
 
-export default function QuickSave() {
-  const { sharedUrl } = useLocalSearchParams();
+interface QuickSaveProps {
+  sharedUrl: string;
+  standalone?: boolean;
+}
+
+export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
 
   const [phase, setPhase] = useState<Phase>('idle');
   const [preview, setPreview] = useState<Partial<Link> | null>(null);
@@ -60,7 +62,7 @@ export default function QuickSave() {
     setTimeout(() => setSnackMsg(''), 3000);
   };
 
-  const analyze = useCallback(async (urlInput: string) => {
+  const analyze = async (urlInput: string) => {
     setPhase('analyzing');
     setError('');
 
@@ -98,11 +100,10 @@ export default function QuickSave() {
 
       const { status, httpStatus, isAuthGated } = await checkLinkStatus(resolvedUrl);
       console.log('[quicksave analyze] checkLinkStatus → status:', status, '| httpStatus:', httpStatus, '| isAuthGated:', isAuthGated);
-      if (status === 'dead' && !ignored) {
-        setError('Link appears to be dead');
-        setPhase('idle');
-        return;
-      }
+      // Note: dead-link status is recorded on the saved row; the daily
+      // background checker honors the `ignored` flag to skip re-checks.
+      // Quick Save itself does not gate on `ignored`, so toggling that
+      // checkbox never re-runs analyze.
 
       let pTitle = 'Link';
       let pDesc = '';
@@ -179,14 +180,32 @@ export default function QuickSave() {
         setPhase('idle');
       }
     }
-  }, [ignored]);
+  };
 
   useEffect(() => {
+    isMountedRef.current = true;
     if (sharedUrl && typeof sharedUrl === 'string') {
       analyze(sharedUrl).catch((e) => console.warn('[analyze] unhandled:', e));
     }
     return () => { isMountedRef.current = false; };
-  }, [sharedUrl, analyze]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sharedUrl]);
+
+  useEffect(() => {
+    if (error === 'Already saved') {
+      showSnack('This link is already saved');
+      const timer = setTimeout(() => {
+        if (standalone) {
+          ShareModule.finishShare();
+        } else if (router.canGoBack()) {
+          router.back();
+        } else {
+          router.replace('/(tabs)');
+        }
+      }, 1200);
+      return () => clearTimeout(timer);
+    }
+  }, [error, standalone]);
 
   const handleSave = async () => {
     if (!preview) return;
@@ -249,8 +268,11 @@ export default function QuickSave() {
 
       showSnack('Link saved!');
       setTimeout(() => {
-        if (Platform.OS === 'android') {
-          BackHandler.exitApp();
+        if (standalone && Platform.OS === 'android') {
+          ShareModule.finishShare();
+        } else if (Platform.OS === 'android') {
+          router.replace('/(tabs)');
+          minimizeApp();
         } else if (router.canGoBack()) {
           router.back();
         } else {
@@ -264,7 +286,9 @@ export default function QuickSave() {
   };
 
   const handleClose = () => {
-    if (router.canGoBack()) {
+    if (standalone) {
+      ShareModule.finishShare();
+    } else if (router.canGoBack()) {
       router.back();
     } else {
       router.replace('/(tabs)');
@@ -445,6 +469,14 @@ export default function QuickSave() {
     </SafeAreaView>
   );
 }
+
+function QuicksaveRoute() {
+  const { sharedUrl } = useLocalSearchParams<{ sharedUrl?: string }>();
+  if (!sharedUrl || typeof sharedUrl !== 'string') return null;
+  return <QuickSaveCore sharedUrl={sharedUrl} />;
+}
+
+export default QuicksaveRoute;
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#ffffff' },

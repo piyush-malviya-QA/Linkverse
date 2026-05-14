@@ -1,0 +1,7 @@
+{
+  "name": "share-module",
+  "version": "1.0.0",
+  "description": "Local Expo module exposing the native ShareDialogActivity bridge.",
+  "main": "index.ts",
+  "private": true
+}

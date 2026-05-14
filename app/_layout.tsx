@@ -6,6 +6,7 @@ import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import * as BackgroundTask from 'expo-background-task';
 import '../utils/polyfills';
+import './quicksaveEntry';
 import { setupDeepLinking, setupShareIntents } from '../utils/shareHandler';
 import { initDb } from '../utils/db';
 import { registerBackgroundTask } from '../utils/backgroundLinkChecker';
@@ -99,13 +100,14 @@ export default Sentry.wrap(function RootLayout() {
       }
     });
 
-    setupShareIntents();
+    const shareCleanup = setupShareIntents();
 
     const timer = setTimeout(() => {
       setupDeepLinking();
     }, 100);
 
     return () => {
+      shareCleanup?.();
       clearTimeout(timer);
       responseSub.remove();
     };

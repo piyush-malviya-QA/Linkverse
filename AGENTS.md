@@ -2,6 +2,10 @@
 
 React Native bookmark manager built with Expo SDK 55. File-based routing via `expo-router`, local SQLite via `expo-sqlite`, styling via NativeWind (Tailwind), UI components via `react-native-paper`.
 
+user can  either use the app using share intent or by opening the app and reviewing the link or adding new links but not both flow at the same time
+
+
+
 ## Project structure
 
 - `app/` — Expo Router pages. `app/_layout.tsx` is the root layout; `app/(tabs)/` contains the main tab screens. `app/index.tsx` just redirects to `/(tabs)`.

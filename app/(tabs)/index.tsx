@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { getLinks, updateLink } from '../../utils/db';
 import {
   Alert,
+  AppState,
   FlatList,
   StyleSheet,
   Text,
@@ -229,6 +230,17 @@ export default function Index() {
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isFocused]);
+
+  // Refetch when the app returns to foreground. ShareDialogActivity writes to
+  // SQLite from a separate Android Activity, but useIsFocused only tracks
+  // navigation focus — it doesn't fire on Activity background→foreground.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', state => {
+      if (state === 'active') fetchLinks();
+    });
+    return () => sub.remove();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const nonArchived = links.filter(l => l.state !== 'archived');
   const deadCount = links.filter(l => l.status === 'dead' && !l.ignored).length;
