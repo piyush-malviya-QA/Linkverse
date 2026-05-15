@@ -5,8 +5,8 @@ import * as Sharing from 'expo-sharing';
 import { getLinkById, updateLink, deleteLink, getCollectionById } from '../../utils/db';
 import { useResponsiveSize } from '../../utils/responsive';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Animated, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { Alert, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -14,6 +14,7 @@ import { Link as LinkType, Collection } from '../../interfaces/interfaces';
 import { N } from '../../constants/theme';
 import { getSavedAtLabel } from '../../components/LinkCard';
 import { handleMarkRead, handleSkipResurface } from '../../utils/resurfaceEngine';
+import { Button } from '../../components/Button';
 
 function PropertyRow({
   icon,
@@ -114,23 +115,10 @@ export default function LinkDetails() {
   const [loading, setLoading] = useState(true);
   const [descExpanded, setDescExpanded] = useState(false);
   const { insets, scale } = useResponsiveSize();
-  const chevronAnim = useRef(new Animated.Value(0)).current;
 
   const toggleDesc = () => {
-    const toValue = descExpanded ? 0 : 1;
     setDescExpanded(v => !v);
-    Animated.spring(chevronAnim, {
-      toValue,
-      useNativeDriver: true,
-      tension: 120,
-      friction: 8,
-    }).start();
   };
-
-  const chevronRotate = chevronAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['0deg', '180deg'],
-  });
 
   const fetchLink = useCallback(async () => {
     try {
@@ -260,9 +248,7 @@ export default function LinkDetails() {
       <SafeAreaView style={styles.container}>
         <View style={styles.centered}>
           <Text style={styles.mutedText}>Link not found</Text>
-          <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-            <Text style={styles.backBtnText}>← Go back</Text>
-          </TouchableOpacity>
+          <Button label="Go Back" variant="secondary" onPress={() => router.back()} />
         </View>
       </SafeAreaView>
     );
@@ -378,13 +364,7 @@ export default function LinkDetails() {
 
             {link.status === 'dead' && (
               <PropertyRow icon="file-tray-outline" label="Wayback">
-                <TouchableOpacity
-                  onPress={() => Linking.openURL(`https://web.archive.org/web/*/${link.url}`)}
-                  style={styles.waybackBtn}
-                >
-                  <Ionicons name="archive-outline" size={14} color={N.accent} />
-                  <Text style={styles.waybackBtnText}>View archived version</Text>
-                </TouchableOpacity>
+                <Button label="Wayback Machine" variant="tertiary" onPress={() => Linking.openURL(`https://web.archive.org/web/*/${link.url}`)} />
               </PropertyRow>
             )}
 
@@ -413,12 +393,7 @@ export default function LinkDetails() {
                 )}
               </View>
               {link.description.split('\n').length > 5 && (
-                <TouchableOpacity onPress={toggleDesc} style={styles.showMoreBtn} activeOpacity={0.7}>
-                  <Animated.View style={{ transform: [{ rotate: chevronRotate }] }}>
-                    <Ionicons name="chevron-down" size={12} color={N.accent} />
-                  </Animated.View>
-                  <Text style={styles.showMoreText}>{descExpanded ? 'Show less' : 'Show more'}</Text>
-                </TouchableOpacity>
+                <Button label={descExpanded ? 'Show Less' : 'Show More'} variant="secondary" onPress={toggleDesc} />
               )}
             </>
           ) : null}
@@ -427,10 +402,7 @@ export default function LinkDetails() {
           <View style={styles.callout}>
             <Text style={styles.calloutEmoji}>💡</Text>
             <Text style={styles.calloutText}>Open the original link to read/view.</Text>
-            <TouchableOpacity onPress={handleOpen} style={styles.calloutBtn}>
-              <Text style={styles.calloutBtnText}>Open</Text>
-              <Ionicons name="open-outline" size={11} color={N.bg} />
-            </TouchableOpacity>
+            <Button label="Open" variant="primary" onPress={handleOpen} />
           </View>
 
           {/* Action icon rows */}
@@ -514,10 +486,6 @@ const styles = StyleSheet.create({
   headerBackText: { fontSize: 15, color: N.inkMuted, fontWeight: '500' },
   headerActions: { flexDirection: 'row', gap: 0 },
   headerBtn: { padding: 6, borderRadius: 4 },
-
-  // Back button (error state)
-  backBtn: { marginTop: 16, padding: 10 },
-  backBtnText: { fontSize: 17, color: N.accent },
 
   // Scroll content
   scrollContent: {},
@@ -608,19 +576,6 @@ const styles = StyleSheet.create({
   },
   ignoredText: { fontSize: 13, color: '#92400e', fontWeight: '600' },
 
-  // Wayback
-  waybackBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: '#dbeafe',
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 8,
-    alignSelf: 'flex-start',
-  },
-  waybackBtnText: { fontSize: 13, color: N.accent, fontWeight: '600' },
-
   // Divider
   divider: { height: 1, backgroundColor: N.rule, marginVertical: 12 },
 
@@ -654,20 +609,6 @@ const styles = StyleSheet.create({
   italic: { fontStyle: 'italic', color: N.ink },
   inlineLink: { color: N.accent, fontWeight: '500' },
 
-  showMoreBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    alignSelf: 'center',
-    marginTop: 10,
-    marginBottom: 16,
-    paddingVertical: 8,
-    paddingHorizontal: 16,
-    backgroundColor: '#dbeafe',
-    borderRadius: 20,
-  },
-  showMoreText: { fontSize: 13, color: N.accent, fontWeight: '600' },
-
   // Callout
   callout: {
     backgroundColor: '#faf9f7',
@@ -683,16 +624,6 @@ const styles = StyleSheet.create({
   },
   calloutEmoji: { fontSize: 20 },
   calloutText: { flex: 1, fontSize: 14, color: N.ink },
-  calloutBtn: {
-    backgroundColor: N.accent,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 8,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  calloutBtnText: { color: N.bg, fontSize: 14, fontWeight: '600' },
 
   // Action icon rows
   actionGrid: {
