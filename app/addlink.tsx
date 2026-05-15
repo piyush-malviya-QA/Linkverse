@@ -32,6 +32,7 @@ import { prepareResurfaceOnSave } from '../utils/resurfaceEngine';
 import { extractUrl } from '../utils/urlExtractor';
 import { useResponsiveSize } from '../utils/responsive';
 import { CheckboxRow } from '../components/CheckboxRow';
+import { Button } from '../components/Button';
 
 const validateUrl = (input: string): { isValid: boolean; url?: string; error?: string } => {
   if (!input?.trim()) return { isValid: false, error: 'Please enter a URL' };
@@ -547,27 +548,9 @@ export default function AddLink() {
 
           {/* Action Buttons */}
           <View style={styles.buttonRow}>
-            <TouchableOpacity
-              style={[styles.saveBtn, canSave ? styles.saveBtnActive : styles.saveBtnDisabled]}
-              disabled={!canSave}
-              onPress={() => canSave && handleSave()}
-            >
-              <Text style={[styles.saveBtnText, canSave ? styles.saveBtnTextActive : styles.saveBtnTextDisabled]}>
-                Save
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.actionBtn} onPress={handlePaste} disabled={isAnalyzing}>
-              <Text style={styles.actionBtnText}>Paste</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.actionBtn}
-              onPress={() => {
-                if (url || tags.length > 0 || collectionId || linkData) clearAll();
-                router.back();
-              }}
-            >
-              <Text style={styles.actionBtnText}>Cancel</Text>
-            </TouchableOpacity>
+            <Button label="Save" variant="primary" disabled={!canSave} onPress={handleSave} />
+            <Button label="Paste" variant="tertiary" disabled={isAnalyzing} onPress={handlePaste} />
+            <Button label="Cancel" variant="secondary" onPress={() => { clearAll(); router.back(); }} />
           </View>
         </View>
       </ScrollView>
@@ -651,25 +634,6 @@ const styles = StyleSheet.create({
 
   // Buttons
   buttonRow: { flexDirection: 'row', gap: 8, marginTop: 18, justifyContent: 'flex-end' },
-  actionBtn: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  actionBtnText: { fontSize: 13, color: N.accent, fontWeight: '600' },
-  saveBtn: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 6,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-  },
-  saveBtnActive: { backgroundColor: N.accent },
-  saveBtnDisabled: { backgroundColor: N.rule },
-  saveBtnText: { fontSize: 13, fontWeight: '600' },
-  saveBtnTextActive: { color: N.bg },
-  saveBtnTextDisabled: { color: N.inkFaint },
 
   // Preview card
   previewCard: {
