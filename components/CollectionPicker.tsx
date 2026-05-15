@@ -13,6 +13,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { Button } from './Button';
 import { N } from '../constants/theme';
 import { Collection } from '../interfaces/interfaces';
 import { getCollections, createCollection } from '../utils/db';
@@ -151,19 +152,7 @@ export function CollectionPicker({ selectedId, onSelect }: CollectionPickerProps
                     style={styles.newInput}
                     editable={!creating}
                   />
-                  <TouchableOpacity
-                    onPress={handleCreate}
-                    disabled={creating || !newName.trim()}
-                    style={[
-                      styles.createBtn,
-                      (!newName.trim() || creating) && styles.createBtnDisabled,
-                    ]}
-                    activeOpacity={0.7}
-                  >
-                    <Text style={styles.createBtnText}>
-                      {creating ? '…' : 'Create'}
-                    </Text>
-                  </TouchableOpacity>
+                  <Button label={creating ? 'Creating…' : 'Create'} variant="primary" disabled={creating || !newName.trim()} loading={creating} onPress={handleCreate} />
                   <TouchableOpacity
                     onPress={() => {
                       setShowNewInput(false);
@@ -356,20 +345,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 7,
     backgroundColor: N.bg,
-  },
-  createBtn: {
-    backgroundColor: N.accent,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 4,
-  },
-  createBtnDisabled: {
-    backgroundColor: N.ruleStrong,
-  },
-  createBtnText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: N.bg,
   },
   cancelNewBtn: {
     paddingHorizontal: 4,
