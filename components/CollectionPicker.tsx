@@ -16,6 +16,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { N } from '../constants/theme';
 import { Collection } from '../interfaces/interfaces';
 import { getCollections, createCollection } from '../utils/db';
+import { useSafeInsets } from '../utils/responsive';
 
 const COLLECTION_ICONS = ['📚', '🧪', '🎨', '📥', '📁', '🗂️', '🔖', '💡', '🎯', '📦'];
 
@@ -31,6 +32,7 @@ export function CollectionPicker({ selectedId, onSelect }: CollectionPickerProps
   const [newName, setNewName] = useState('');
   const [creating, setCreating] = useState(false);
   const [showNewInput, setShowNewInput] = useState(false);
+  const { bottom } = useSafeInsets();
 
   const fetchCollections = async () => {
     setLoading(true);
@@ -294,7 +296,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 12,
     borderTopRightRadius: 12,
     paddingHorizontal: 16,
-    paddingBottom: Platform.OS === 'ios' ? 36 : 20,
+    paddingBottom: Math.max(20, bottom),
     maxHeight: '75%',
   },
 
@@ -367,7 +369,7 @@ const styles = StyleSheet.create({
   createBtnText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#fff',
+    color: N.bg,
   },
   cancelNewBtn: {
     paddingHorizontal: 4,
