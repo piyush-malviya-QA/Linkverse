@@ -1,10 +1,9 @@
 import { saveLinkWithDuplicateCheck, getDistinctTags, getCollectionById, findByUrl } from '../utils/db';
 import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Image,
   Keyboard,
   KeyboardAvoidingView,
   Platform,
@@ -29,10 +28,10 @@ import { getPlatform } from '../utils/getPlatform';
 import { N } from '../constants/theme';
 import { TagInput } from '../components/TagInput';
 import { CollectionPicker } from '../components/CollectionPicker';
-import { Tooltip } from '../components/Tooltip';
 import { prepareResurfaceOnSave } from '../utils/resurfaceEngine';
 import { extractUrl } from '../utils/urlExtractor';
 import { useResponsiveSize } from '../utils/responsive';
+import { CheckboxRow } from '../components/CheckboxRow';
 
 const validateUrl = (input: string): { isValid: boolean; url?: string; error?: string } => {
   if (!input?.trim()) return { isValid: false, error: 'Please enter a URL' };
@@ -388,10 +387,6 @@ export default function AddLink() {
   }, [sharedUrl]);
 
   const canSave = !!linkData && !isAnalyzing;
-  const today = useMemo(() => new Date().toLocaleDateString('en-US', {
-    month: 'long', day: 'numeric', year: 'numeric',
-    hour: 'numeric', minute: '2-digit',
-  }), [linkData]);
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -413,9 +408,15 @@ export default function AddLink() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.body}>
-           {/* Heading */}
-          
-          {/* URL Input */}
+           {/* Loading state */}
+           {isAnalyzing && !linkData && (
+             <View style={styles.loadingBlock}>
+               <ActivityIndicator size="small" color={N.accent} />
+               <Text style={styles.loadingText}>Fetching link info…</Text>
+             </View>
+           )}
+
+           {/* URL Input */}
           <View style={[styles.inputWrapper, urlError ? styles.inputWrapperError : null]}>
             {isAnalyzing ? (
               <ActivityIndicator size="small" color={N.accent} style={styles.inputIcon} />
@@ -447,68 +448,41 @@ export default function AddLink() {
 
           {/* Fetched preview */}
           {linkData && (
-            <View style={styles.previewSection}>
-              <View style={styles.previewCard}>
-                {linkData.image ? (
-                  <Image
-                    source={{ uri: linkData.image }}
-                    style={styles.previewThumb}
-                    resizeMode="cover"
-                  />
-                ) : null}
-                <View style={styles.previewContent}>
-                  <Text style={styles.previewTitle} numberOfLines={2}>{linkData.title}</Text>
-                  {linkData.description ? (
-                    <Text style={styles.previewDesc} numberOfLines={2}>{linkData.description}</Text>
-                  ) : null}
-                  <Text style={styles.previewDomain}>{linkData.domain}</Text>
-                  <Text style={styles.previewSaved}>Saved {today}</Text>
-                </View>
+            <View style={styles.previewCard}>
+              <Text style={styles.previewTitle} numberOfLines={2}>{linkData.title}</Text>
+              {linkData.description ? (
+                <Text style={styles.previewDesc} numberOfLines={1}>{linkData.description}</Text>
+              ) : null}
+              <View style={styles.previewMeta}>
+                <Ionicons name="globe-outline" size={12} color={N.inkFaint} />
+                <Text style={styles.previewDomain}>{linkData.domain}</Text>
+                {linkData.platform && (
+                  <>
+                    <Text style={styles.dot}>·</Text>
+                    <Text style={styles.previewDomain}>{linkData.platform}</Text>
+                  </>
+                )}
               </View>
             </View>
           )}
 
           {/* Ignore checkbox */}
-          <TouchableOpacity
-            style={styles.ignoreRow}
-            onPress={() => setIgnored(v => !v)}
-            activeOpacity={0.7}
-          >
-            <Ionicons
-              name={ignored ? 'checkbox' : 'square-outline'}
-              size={20}
-              color={ignored ? N.accent : N.inkFaint}
-            />
-            <View style={styles.ignoreTextCol}>
-              <Text style={styles.ignoreLabel}>Ignore this link</Text>
-              <Text style={styles.ignoreHint}>
-                For internal/private URLs (dashboards, localhost) that will always
-                appear dead to an external checker. Dead link checks will be skipped.
-              </Text>
-            </View>
-          </TouchableOpacity>
+          <CheckboxRow
+            checked={ignored}
+            onToggle={() => setIgnored(v => !v)}
+            label="Ignore this link"
+            hint="For internal/private URLs (dashboards, localhost) that will always appear dead to an external checker. Dead link checks will be skipped."
+          />
 
 {/* Remind Me section */}
               <View style={styles.remindSection}>
-                <Tooltip content="We'll bring this link back to you at the right time">
-                  <TouchableOpacity
-                    style={styles.remindToggle}
-                    onPress={() => setResurfaceEnabled(v => !v)}
-                    activeOpacity={0.7}
-                  >
-                    <Ionicons
-                      name={resurfaceEnabled ? 'checkbox' : 'square-outline'}
-                      size={20}
-                      color={resurfaceEnabled ? N.accent : N.inkFaint}
-                    />
-                    <View style={styles.remindTextCol}>
-                      <Text style={styles.remindLabel}>Remind me to read this</Text>
-                      <Text style={styles.remindHint}>
-                        We&apos;ll bring this link back at the right time
-                      </Text>
-                    </View>
-                  </TouchableOpacity>
-                </Tooltip>
+                <CheckboxRow
+                  checked={resurfaceEnabled}
+                  onToggle={() => setResurfaceEnabled(v => !v)}
+                  label="Remind me to read this"
+                  hint="We'll bring this link back at the right time"
+                  tooltip="We'll bring this link back to you at the right time"
+                />
 
                 {resurfaceEnabled && (
                   <View style={styles.reminderPicker}>
@@ -537,25 +511,13 @@ export default function AddLink() {
                   </View>
                 )}
 
-                <Tooltip content="Save this link without any reminders — it stays in your collection">
-                  <TouchableOpacity
-                    style={styles.justKeepRow}
-                    onPress={() => setResurfaceEnabled(v => !v)}
-                    activeOpacity={0.7}
-                  >
-                    <Ionicons
-                      name={!resurfaceEnabled ? 'checkbox' : 'square-outline'}
-                      size={20}
-                      color={!resurfaceEnabled ? N.accent : N.inkFaint}
-                    />
-                    <View style={styles.justKeepTextCol}>
-                      <Text style={styles.justKeepLabel}>Just keep it</Text>
-                      <Text style={styles.justKeepHint}>
-                        Save without reminders — stays in your collection
-                      </Text>
-                    </View>
-                  </TouchableOpacity>
-                </Tooltip>
+                <CheckboxRow
+                  checked={!resurfaceEnabled}
+                  onToggle={() => setResurfaceEnabled(v => !v)}
+                  label="Just keep it"
+                  hint="Save without reminders — stays in your collection"
+                  tooltip="Save this link without any reminders — it stays in your collection"
+                />
               </View>
 
 
@@ -607,14 +569,6 @@ export default function AddLink() {
               <Text style={styles.actionBtnText}>Cancel</Text>
             </TouchableOpacity>
           </View>
-
-          {/* Loading state */}
-          {isAnalyzing && !linkData && (
-            <View style={styles.loadingBlock}>
-              <ActivityIndicator size="small" color={N.accent} />
-              <Text style={styles.loadingText}>Fetching link info…</Text>
-            </View>
-          )}
         </View>
       </ScrollView>
       </KeyboardAvoidingView>
@@ -673,29 +627,12 @@ const styles = StyleSheet.create({
   },
   errorText: { fontSize: 13, color: '#dc2626', marginBottom: 12 },
 
-  // Ignore checkbox
-  ignoreRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-    paddingVertical: 12,
-    paddingHorizontal: 4,
-  },
-  ignoreTextCol: { flex: 1 },
-  ignoreLabel: { fontSize: 14, fontWeight: '600', color: N.ink, marginBottom: 2 },
-  ignoreHint: { fontSize: 12, color: N.inkFaint, lineHeight: 17 },
-
   // Remind Me section
   remindSection: {
     paddingVertical: 8,
     paddingHorizontal: 4,
     gap: 12,
   },
-  remindHeader: { flexDirection: 'row', alignItems: 'flex-start' },
-  remindToggle: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
-  remindTextCol: { flex: 1 },
-  remindLabel: { fontSize: 14, fontWeight: '600', color: N.ink, marginBottom: 2 },
-  remindHint: { fontSize: 12, color: N.inkFaint, lineHeight: 17 },
   reminderPicker: {
     flexDirection: 'column',
     gap: 4,
@@ -711,14 +648,6 @@ const styles = StyleSheet.create({
   reminderEmoji: { fontSize: 15 },
   reminderLabel: { fontSize: 14, color: N.inkMuted },
   reminderLabelActive: { color: N.accent, fontWeight: '600' },
-  justKeepRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-  },
-  justKeepTextCol: { flex: 1 },
-  justKeepLabel: { fontSize: 14, fontWeight: '600', color: N.ink, marginBottom: 2 },
-  justKeepHint: { fontSize: 12, color: N.inkFaint, lineHeight: 17 },
 
   // Buttons
   buttonRow: { flexDirection: 'row', gap: 8, marginTop: 18, justifyContent: 'flex-end' },
@@ -743,31 +672,19 @@ const styles = StyleSheet.create({
   saveBtnTextDisabled: { color: N.inkFaint },
 
   // Preview card
-  previewSection: { marginTop: 10 },
   previewCard: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
     borderWidth: 1,
     borderColor: N.rule,
     borderRadius: 12,
     padding: 16,
-    gap: 12,
-    backgroundColor: '#faf9f7',
-  },
-  previewThumb: {
-    width: 64,
-    height: 64,
-    borderRadius: 8,
-    flexShrink: 0,
-  },
-  previewContent: {
-    flex: 1,
     gap: 6,
+    backgroundColor: N.panel,
   },
-  previewTitle: { fontSize: 16, fontWeight: '600', color: N.ink, lineHeight: 22, marginTop: 4, marginBottom: 4 },
+  previewTitle: { fontSize: 16, fontWeight: '600', color: N.ink, lineHeight: 22 },
   previewDesc: { fontSize: 14, color: N.inkMuted, lineHeight: 20 },
-  previewDomain: { fontSize: 12, color: N.inkFaint, marginTop: 6 },
-  previewSaved: { fontSize: 12, color: N.inkFaint },
+  previewMeta: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
+  previewDomain: { fontSize: 12, color: N.inkFaint },
+  dot: { color: N.inkFaint },
 
   // Tag + Collection
   tagSection: { marginTop: 18 },
