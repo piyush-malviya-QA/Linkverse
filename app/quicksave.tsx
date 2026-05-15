@@ -29,7 +29,7 @@ import { N } from '../constants/theme';
 import { useResponsiveSize } from '../utils/responsive';
 import { minimizeApp } from '../utils/minimizeApp';
 import { prepareResurfaceOnSave } from '../utils/resurfaceEngine';
-import { Tooltip } from '../components/Tooltip';
+import { CheckboxRow } from '../components/CheckboxRow';
 
 type Phase = 'idle' | 'analyzing' | 'ready' | 'saving';
 
@@ -190,7 +190,6 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
       analyze(sharedUrl).catch((e) => console.warn('[analyze] unhandled:', e));
     }
     return () => { isMountedRef.current = false; };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sharedUrl]);
 
   useEffect(() => {
@@ -346,119 +345,99 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
             </View>
           ) : null}
 
-          <TouchableOpacity
-            style={styles.ignoreRow}
-            onPress={() => setIgnored(v => !v)}
-            activeOpacity={0.7}
-          >
-            <Ionicons
-              name={ignored ? 'checkbox' : 'square-outline'}
-              size={20}
-              color={ignored ? N.accent : N.inkFaint}
+          <CheckboxRow
+            checked={ignored}
+            onToggle={() => setIgnored(v => !v)}
+            label="Ignore this link"
+            hint="For internal/private URLs (dashboards, localhost) that will always appear dead to an external checker. Dead link checks will be skipped."
+          />
+
+          {/* Remind Me section */}
+          <View style={styles.remindSection}>
+            <CheckboxRow
+              checked={resurfaceEnabled}
+              onToggle={() => setResurfaceEnabled(v => !v)}
+              label="Remind me to read this"
+              hint="We'll bring this link back at the right time"
+              tooltip="We'll bring this link back to you at the right time"
             />
-            <View style={styles.ignoreTextCol}>
-              <Text style={styles.ignoreLabel}>Ignore this link</Text>
-              <Text style={styles.ignoreHint}>
-                For internal/private URLs that will always appear dead
-              </Text>
-            </View>
-          </TouchableOpacity>
 
-          {preview && (
-            <>
-              {/* Remind Me section */}
-              <View style={styles.remindSection}>
-                <Tooltip content="We'll bring this link back to you at the right time">
+            {resurfaceEnabled && (
+              <View style={styles.reminderPicker}>
+                {([
+                  { key: 'tomorrow', emoji: '☀️', label: 'Tomorrow' },
+                  { key: '1week',    emoji: '📅', label: '1 week' },
+                  { key: '1month',   emoji: '🚩', label: '1 month' },
+                ] as const).map(({ key, emoji, label }) => (
                   <TouchableOpacity
-                    style={styles.remindToggle}
-                    onPress={() => setResurfaceEnabled(v => !v)}
+                    key={key}
+                    style={styles.reminderOption}
+                    onPress={() => setReminderChoice(key)}
                     activeOpacity={0.7}
                   >
                     <Ionicons
-                      name={resurfaceEnabled ? 'checkbox' : 'square-outline'}
-                      size={20}
-                      color={resurfaceEnabled ? N.accent : N.inkFaint}
+                      name={reminderChoice === key ? 'radio-button-on' : 'radio-button-off'}
+                      size={18}
+                      color={reminderChoice === key ? N.accent : N.inkFaint}
                     />
-                    <View style={styles.remindTextCol}>
-                      <Text style={styles.remindLabel}>Remind me to read this</Text>
-                      <Text style={styles.remindHint}>
-                        We&apos;ll bring this link back at the right time
-                      </Text>
-                    </View>
+                    <Text style={styles.reminderEmoji}>{emoji}</Text>
+                    <Text style={[styles.reminderLabel, reminderChoice === key && styles.reminderLabelActive]}>
+                      {label}
+                    </Text>
                   </TouchableOpacity>
-                </Tooltip>
-
-                {resurfaceEnabled && (
-                  <View style={styles.reminderPicker}>
-                    {([
-                      { key: 'tomorrow', emoji: '☀️', label: 'Tomorrow' },
-                      { key: '1week',    emoji: '📅', label: '1 week' },
-                      { key: '1month',   emoji: '🚩', label: '1 month' },
-                    ] as const).map(({ key, emoji, label }) => (
-                      <TouchableOpacity
-                        key={key}
-                        style={styles.reminderOption}
-                        onPress={() => setReminderChoice(key)}
-                        activeOpacity={0.7}
-                      >
-                        <Ionicons
-                          name={reminderChoice === key ? 'radio-button-on' : 'radio-button-off'}
-                          size={18}
-                          color={reminderChoice === key ? N.accent : N.inkFaint}
-                        />
-                        <Text style={styles.reminderEmoji}>{emoji}</Text>
-                        <Text style={[styles.reminderLabel, reminderChoice === key && styles.reminderLabelActive]}>
-                          {label}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                )}
-
-                <Tooltip content="Save this link without any reminders — it stays in your collection">
-                  <TouchableOpacity
-                    style={styles.justKeepRow}
-                    onPress={() => setResurfaceEnabled(v => !v)}
-                    activeOpacity={0.7}
-                  >
-                    <Ionicons
-                      name={!resurfaceEnabled ? 'checkbox' : 'square-outline'}
-                      size={20}
-                      color={!resurfaceEnabled ? N.accent : N.inkFaint}
-                    />
-                    <View style={styles.justKeepTextCol}>
-                      <Text style={styles.justKeepLabel}>Just keep it</Text>
-                      <Text style={styles.justKeepHint}>
-                        Save without reminders — stays in your collection
-                      </Text>
-                    </View>
-                  </TouchableOpacity>
-                </Tooltip>
+                ))}
               </View>
+            )}
 
-              {/* Tags */}
+            <CheckboxRow
+              checked={!resurfaceEnabled}
+              onToggle={() => setResurfaceEnabled(v => !v)}
+              label="Just keep it"
+              hint="Save without reminders — stays in your collection"
+              tooltip="Save this link without any reminders — it stays in your collection"
+            />
+          </View>
+
+          {/* Tags */}
+          <View style={styles.tagSection}>
+            <View style={styles.sectionLabelRow}>
+              <Ionicons name="filter-outline" size={11} color={N.inkFaint} />
               <Text style={styles.sectionLabel}>Tags</Text>
-              <TagInput tags={tags} onChange={setTags} allTags={allTags} placeholder="Add tag…" onFocus={() => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 350)} />
+            </View>
+            <TagInput tags={tags} onChange={setTags} allTags={allTags} placeholder="Add tag…" onFocus={() => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 350)} />
+          </View>
 
-              {/* Collection */}
+          {/* Collection */}
+          <View style={styles.collectionSection}>
+            <View style={styles.sectionLabelRow}>
+              <Ionicons name="file-tray-full-outline" size={11} color={N.inkFaint} />
               <Text style={styles.sectionLabel}>Collection</Text>
-              <CollectionPicker selectedId={collectionId} onSelect={setCollectionId} />
+            </View>
+            <CollectionPicker selectedId={collectionId} onSelect={setCollectionId} />
+          </View>
 
-              {/* Save */}
-              <TouchableOpacity
-                style={[styles.saveBtn, phase === 'saving' && styles.saveBtnDisabled]}
-                onPress={handleSave}
-                disabled={phase === 'saving'}
-                activeOpacity={0.85}
-              >
-                {phase === 'saving' ? (
-                  <ActivityIndicator size="small" color="#fff" />
-                ) : (
-                  <Text style={styles.saveBtnText}>Save Link</Text>
-                )}
-              </TouchableOpacity>
-            </>
-          )}
+          {/* Save */}
+          <View style={styles.buttonRow}>
+            <TouchableOpacity
+              style={[styles.saveBtn, (phase === 'saving' || !preview) && styles.saveBtnDisabled]}
+              onPress={handleSave}
+              disabled={phase === 'saving' || !preview}
+              activeOpacity={0.85}
+            >
+              {phase === 'saving' ? (
+                <ActivityIndicator size="small" color="#fff" />
+              ) : (
+                <Text style={styles.saveBtnText}>Save Link</Text>
+              )}
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.cancelBtn}
+              onPress={handleClose}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.cancelBtnText}>Cancel</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       </ScrollView>
       </KeyboardAvoidingView>
@@ -520,17 +499,6 @@ const styles = StyleSheet.create({
   },
   errorText: { fontSize: 14, color: N.danger, flex: 1 },
 
-  ignoreRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-    paddingVertical: 12,
-    paddingHorizontal: 4,
-  },
-  ignoreTextCol: { flex: 1 },
-  ignoreLabel: { fontSize: 14, fontWeight: '600', color: N.ink, marginBottom: 2 },
-  ignoreHint: { fontSize: 12, color: N.inkMuted, lineHeight: 17 },
-
   previewCard: {
     borderWidth: 1,
     borderColor: N.rule,
@@ -546,19 +514,23 @@ const styles = StyleSheet.create({
   dot: { color: N.inkFaint },
 
   sectionLabel: {
-    fontSize: 13,
+    fontSize: 11,
     fontWeight: '600',
-    color: N.inkMuted,
-    letterSpacing: 0.3,
+    color: N.inkFaint,
+    letterSpacing: 0.4,
     textTransform: 'uppercase' as any,
   },
+  sectionLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 6,
+  },
+  tagSection: { marginTop: 18 },
+  collectionSection: { marginTop: 18 },
 
   // Remind Me section
   remindSection: { gap: 12 },
-  remindToggle: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
-  remindTextCol: { flex: 1 },
-  remindLabel: { fontSize: 14, fontWeight: '600', color: N.ink, marginBottom: 2 },
-  remindHint: { fontSize: 12, color: N.inkMuted, lineHeight: 17 },
   reminderPicker: {
     flexDirection: 'column',
     gap: 4,
@@ -574,25 +546,37 @@ const styles = StyleSheet.create({
   reminderEmoji: { fontSize: 15 },
   reminderLabel: { fontSize: 14, color: N.inkMuted },
   reminderLabelActive: { color: N.accent, fontWeight: '600' },
-  justKeepRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-  },
-  justKeepTextCol: { flex: 1 },
-  justKeepLabel: { fontSize: 14, fontWeight: '600', color: N.ink, marginBottom: 2 },
-  justKeepHint: { fontSize: 12, color: N.inkMuted, lineHeight: 17 },
 
+  buttonRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 8,
+    alignItems: 'center',
+  },
   saveBtn: {
+    flex: 1,
     backgroundColor: N.accent,
     borderRadius: 12,
     paddingVertical: 15,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 8,
   },
   saveBtnDisabled: { opacity: 0.6 },
   saveBtnText: { color: N.bg, fontSize: 16, fontWeight: '600' },
+  cancelBtn: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 15,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: N.rule,
+  },
+  cancelBtnText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: N.accent,
+  },
 
   snack: {
     position: 'absolute',
