@@ -17,11 +17,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { Link as LinkType } from '../interfaces/interfaces';
 import { N } from '../constants/theme';
 import { getSavedAtLabel } from '../components/LinkCard';
+import { useResponsiveSize } from '../utils/responsive';
 
 export default function DeadLinks() {
   const [links, setLinks] = useState<LinkType[]>([]);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const isFocused = useIsFocused();
+  const { insets } = useResponsiveSize();
 
   const fetchLinks = async () => {
     try {
@@ -93,7 +95,7 @@ export default function DeadLinks() {
           <Ionicons
             name={isSelected ? 'checkbox' : 'square-outline'}
             size={22}
-            color={isSelected ? '#2563eb' : '#9c9a94'}
+            color={isSelected ? N.accent : N.inkFaint}
           />
         </TouchableOpacity>
 
@@ -109,7 +111,7 @@ export default function DeadLinks() {
               {item.domain} · {savedAt}
             </Text>
           </View>
-          <Ionicons name="chevron-forward" size={16} color="#9c9a94" />
+          <Ionicons name="chevron-forward" size={16} color={N.inkFaint} />
         </TouchableOpacity>
       </View>
     );
@@ -117,7 +119,7 @@ export default function DeadLinks() {
 
   if (links.length === 0) {
     return (
-      <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+      <SafeAreaView style={styles.container} edges={['top']}>
         <View style={styles.header}>
           <TouchableOpacity onPress={() => router.back()} style={styles.headerBack}>
             <Ionicons name="chevron-back" size={15} color={N.inkMuted} />
@@ -151,7 +153,7 @@ export default function DeadLinks() {
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+    <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.headerBack}>
           <Ionicons name="chevron-back" size={15} color={N.inkMuted} />
@@ -171,11 +173,11 @@ export default function DeadLinks() {
         data={links}
         renderItem={renderItem}
         keyExtractor={item => item.id}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[styles.listContent, { paddingBottom: 80 + insets.bottom }]}
       />
 
       {someSelected && (
-        <View style={styles.footer}>
+        <View style={[styles.footer, { bottom: 8 + insets.bottom }]}>
           <Text style={styles.footerCount}>{selectedIds.size} selected</Text>
           <TouchableOpacity onPress={handleDeleteSelected} style={styles.deleteBtn}>
             <Ionicons name="trash-outline" size={16} color="#fff" />
@@ -188,7 +190,7 @@ export default function DeadLinks() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#ffffff' },
+  container: { flex: 1, backgroundColor: N.surface },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -196,12 +198,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#e8e7e3',
+    borderBottomColor: N.border,
   },
   headerBack: { flexDirection: 'row', alignItems: 'center', gap: 4, padding: 6, borderRadius: 6 },
-  headerBackText: { fontSize: 15, color: '#767468', fontWeight: '500' },
+  headerBackText: { fontSize: 15, color: N.inkMuted, fontWeight: '500' },
   selectAllBtn: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6 },
-  selectAllText: { fontSize: 14, color: '#2563eb', fontWeight: '600' },
+  selectAllText: { fontSize: 14, color: N.accent, fontWeight: '600' },
   subHeader: {
     flexDirection: 'row',
     alignItems: 'baseline',
@@ -211,7 +213,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   subHeaderTitle: { fontSize: 22, fontWeight: '700', color: '#dc2626' },
-  subHeaderCount: { fontSize: 14, color: '#9c9a94', fontWeight: '500' },
+  subHeaderCount: { fontSize: 14, color: N.inkFaint, fontWeight: '500' },
   infoCard: {
     backgroundColor: '#eff6ff',
     borderRadius: 10,
@@ -223,7 +225,7 @@ const styles = StyleSheet.create({
   infoTitle: { fontSize: 13, fontWeight: '700', color: '#1e40af', marginBottom: 4, marginTop: 8 },
   infoText: { fontSize: 13, lineHeight: 20, color: '#1e3a5f' },
   infoBold: { fontWeight: '700', color: '#1e40af' },
-  listContent: { paddingHorizontal: 12, paddingBottom: 100 },
+  listContent: { paddingHorizontal: 12 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -233,7 +235,7 @@ const styles = StyleSheet.create({
     paddingRight: 8,
     marginBottom: 8,
     borderWidth: 1,
-    borderColor: '#e8e7e3',
+    borderColor: N.border,
   },
   checkbox: { padding: 10 },
   rowContent: {
@@ -245,21 +247,20 @@ const styles = StyleSheet.create({
   },
   favicon: { width: 20, height: 20, borderRadius: 4, flexShrink: 0 },
   textCol: { flex: 1, minWidth: 0 },
-  title: { fontSize: 15, fontWeight: '600', color: '#2d2a26' },
-  subtitle: { fontSize: 12, color: '#767468', marginTop: 2 },
+  title: { fontSize: 15, fontWeight: '600', color: N.ink },
+  subtitle: { fontSize: 12, color: N.inkMuted, marginTop: 2 },
   emptyState: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32 },
   emptyScroll: { flex: 1 },
   emptyStateCenter: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 32 },
   infoCardCentered: { marginTop: 24, width: '100%' },
   emptyEmoji: { fontSize: 48, marginBottom: 12 },
-  emptyTitle: { fontSize: 20, fontWeight: '600', color: '#2d2a26', marginBottom: 6 },
-  emptySubtitle: { fontSize: 15, color: '#767468', textAlign: 'center' },
+  emptyTitle: { fontSize: 20, fontWeight: '600', color: N.ink, marginBottom: 6 },
+  emptySubtitle: { fontSize: 15, color: N.inkMuted, textAlign: 'center' },
   footer: {
     position: 'absolute',
-    bottom: 24,
     left: 16,
     right: 16,
-    backgroundColor: '#2d2a26',
+    backgroundColor: N.ink,
     borderRadius: 12,
     paddingVertical: 12,
     paddingHorizontal: 20,
@@ -272,7 +273,7 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 6,
   },
-  footerCount: { fontSize: 14, color: '#9c9a94', fontWeight: '500' },
+  footerCount: { fontSize: 14, color: N.inkFaint, fontWeight: '500' },
   deleteBtn: {
     flexDirection: 'row',
     alignItems: 'center',
