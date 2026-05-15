@@ -26,6 +26,7 @@ import { saveLinkWithDuplicateCheck, getDistinctTags, waitForDb, getCollectionBy
 import { TagInput } from '../components/TagInput';
 import { CollectionPicker } from '../components/CollectionPicker';
 import { N } from '../constants/theme';
+import { useResponsiveSize } from '../utils/responsive';
 import { minimizeApp } from '../utils/minimizeApp';
 import { prepareResurfaceOnSave } from '../utils/resurfaceEngine';
 import { Tooltip } from '../components/Tooltip';
@@ -38,6 +39,7 @@ interface QuickSaveProps {
 }
 
 export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
+  const { insets } = useResponsiveSize();
 
   const [phase, setPhase] = useState<Phase>('idle');
   const [preview, setPreview] = useState<Partial<Link> | null>(null);
@@ -296,7 +298,7 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+    <SafeAreaView style={styles.container} edges={['top']}>
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={handleClose} style={styles.closeBtn}>
@@ -311,7 +313,7 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         keyboardVerticalOffset={0}
       >
-      <ScrollView ref={scrollRef} style={styles.scroll} contentContainerStyle={{ paddingBottom: 120 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <ScrollView ref={scrollRef} style={styles.scroll} contentContainerStyle={{ paddingBottom: 120 + insets.bottom }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View style={styles.body}>
           {phase === 'analyzing' ? (
             <View style={styles.loadingBlock}>
@@ -352,7 +354,7 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
             <Ionicons
               name={ignored ? 'checkbox' : 'square-outline'}
               size={20}
-              color={ignored ? '#2563eb' : '#9c9a94'}
+              color={ignored ? N.accent : N.inkFaint}
             />
             <View style={styles.ignoreTextCol}>
               <Text style={styles.ignoreLabel}>Ignore this link</Text>
@@ -479,7 +481,7 @@ function QuicksaveRoute() {
 export default QuicksaveRoute;
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#ffffff' },
+  container: { flex: 1, backgroundColor: N.surface },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -590,7 +592,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   saveBtnDisabled: { opacity: 0.6 },
-  saveBtnText: { color: '#ffffff', fontSize: 16, fontWeight: '600' },
+  saveBtnText: { color: N.surface, fontSize: 16, fontWeight: '600' },
 
   snack: {
     position: 'absolute',
@@ -602,5 +604,5 @@ const styles = StyleSheet.create({
     padding: 14,
     alignItems: 'center',
   },
-  snackText: { color: '#ffffff', fontSize: 14, fontWeight: '500' },
+  snackText: { color: N.surface, fontSize: 14, fontWeight: '500' },
 });
