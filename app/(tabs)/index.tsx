@@ -19,6 +19,7 @@ import { LinkCard, getSavedDay } from '../../components/LinkCard';
 import { Link as LinkType } from '../../interfaces/interfaces';
 import { checkLinkStatus } from '../../utils/linkChecker';
 import { N } from '../../constants/theme';
+import { useResponsiveSize } from '../../utils/responsive';
 import { getTodaysPicks } from '../../utils/resurfaceEngine';
 import { TabView } from 'react-native-tab-view';
 
@@ -132,9 +133,10 @@ type TabSceneProps = {
   tab: TabId;
   links: LinkType[];
   onTogglePin: (id: string) => void;
+  insets: { bottom: number };
 };
 
-function TabScene({ tab, links, onTogglePin }: TabSceneProps) {
+function TabScene({ tab, links, onTogglePin, insets }: TabSceneProps) {
   const listItems = buildListItems(links, tab);
 
   const renderItem = ({ item }: { item: ListItem }) => {
@@ -167,7 +169,7 @@ function TabScene({ tab, links, onTogglePin }: TabSceneProps) {
           <EmptyState tab={tab} />
         </View>
       }
-      contentContainerStyle={styles.listContent}
+      contentContainerStyle={[styles.listContent, { paddingBottom: 80 + insets.bottom }]}
       removeClippedSubviews={false}
       maxToRenderPerBatch={20}
       windowSize={21}
@@ -180,6 +182,7 @@ export default function Index() {
   const [tabIndex, setTabIndex] = useState(0);
   const [links, setLinks] = useState<LinkType[]>([]);
   const [todaysCount, setTodaysCount] = useState(0);
+  const { insets, scale, isSmall } = useResponsiveSize();
   const isFocused = useIsFocused();
   const { width } = useWindowDimensions();
 
@@ -250,11 +253,12 @@ export default function Index() {
       tab={route.key as TabId}
       links={links}
       onTogglePin={handleTogglePin}
+      insets={insets}
     />
   );
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+    <SafeAreaView style={styles.container} edges={['top']}>
       {/* Compact header */}
       <View style={styles.headerSection}>
         <View style={styles.compactHeader}>
@@ -312,7 +316,7 @@ export default function Index() {
       />
 
       {/* FAB */}
-      <TouchableOpacity style={styles.fab} onPress={() => router.push('/addlink')} activeOpacity={0.85}>
+      <TouchableOpacity style={[styles.fab, { bottom: 16 + insets.bottom }]} onPress={() => router.push('/addlink')} activeOpacity={0.85}>
         <Ionicons name="add" size={18} color="#fff" />
         <Text style={styles.fabLabel}>New link</Text>
       </TouchableOpacity>
@@ -321,10 +325,10 @@ export default function Index() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f5f4f1' },
+  container: { flex: 1, backgroundColor: N.bg },
 
   // Header
-  headerSection: { backgroundColor: '#ffffff', borderBottomWidth: 1, borderBottomColor: '#e8e7e3' },
+  headerSection: { backgroundColor: N.surface, borderBottomWidth: 1, borderBottomColor: N.border },
   compactHeader: {
     flexDirection: 'row',
     alignItems: 'baseline',
@@ -336,7 +340,7 @@ const styles = StyleSheet.create({
   compactTitle: {
     fontSize: 22,
     fontWeight: '700',
-    color: '#2d2a26',
+    color: N.ink,
     letterSpacing: -0.3,
   },
   headerActions: {
@@ -388,7 +392,7 @@ const styles = StyleSheet.create({
   deadPillBadgeText: { fontSize: 10, color: '#fff', fontWeight: '700' },
   compactMeta: {
     fontSize: 13,
-    color: '#9c9a94',
+    color: N.inkFaint,
   },
 
   // Tabs
@@ -400,9 +404,9 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 8,
   },
-  tabActive: { backgroundColor: '#2563eb' },
-  tabLabel: { fontSize: 14, color: '#767468', fontWeight: '500' },
-  tabLabelActive: { color: '#ffffff', fontWeight: '600' },
+  tabActive: { backgroundColor: N.accent },
+  tabLabel: { fontSize: 14, color: N.inkMuted, fontWeight: '500' },
+  tabLabelActive: { color: N.surface, fontWeight: '600' },
 
   // Groups
   groupHeader: {
@@ -415,36 +419,35 @@ const styles = StyleSheet.create({
   },
   groupLabel: {
     fontSize: 12,
-    color: '#767468',
+    color: N.inkMuted,
     fontWeight: '600',
     letterSpacing: 0.5,
     textTransform: 'uppercase',
   },
-  groupCount: { fontSize: 12, color: '#9c9a94', marginLeft: 2 },
+  groupCount: { fontSize: 12, color: N.inkFaint, marginLeft: 2 },
 
   // List
-  listContent: { paddingBottom: 100, paddingHorizontal: 12, paddingTop: 8 },
+  listContent: { paddingHorizontal: 12, paddingTop: 8 },
 
   // Empty
   emptyWrapper: { paddingTop: 60 },
   emptyState: { alignItems: 'center', paddingHorizontal: 32, paddingVertical: 20 },
   emptyEmoji: { fontSize: 48, marginBottom: 12 },
-  emptyTitle: { fontSize: 18, fontWeight: '600', color: '#2d2a26', marginBottom: 6 },
-  emptySubtitle: { fontSize: 15, color: '#767468', textAlign: 'center' },
+  emptyTitle: { fontSize: 18, fontWeight: '600', color: N.ink, marginBottom: 6 },
+  emptySubtitle: { fontSize: 15, color: N.inkMuted, textAlign: 'center' },
 
   // FAB
   fab: {
     position: 'absolute',
     right: 16,
-    bottom: 24,
-    backgroundColor: '#2563eb',
+    backgroundColor: N.accent,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     paddingVertical: 12,
     paddingHorizontal: 18,
     borderRadius: 10,
-    shadowColor: '#2563eb',
+    shadowColor: N.accent,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 8,
