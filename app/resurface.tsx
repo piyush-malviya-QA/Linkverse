@@ -7,6 +7,7 @@ import { getLinks } from '../utils/db';
 import { Link as LinkType } from '../interfaces/interfaces';
 import { LinkCard } from '../components/LinkCard';
 import { N } from '../constants/theme';
+import { useResponsiveSize } from '../utils/responsive';
 import {
   getTodaysPicks,
   getOnThisDay,
@@ -43,6 +44,7 @@ function OnThisDayEmpty() {
 }
 
 export default function Resurface() {
+  const { insets } = useResponsiveSize();
   const [loading, setLoading] = useState(true);
   const [todaysPicks, setTodaysPicks] = useState<LinkType[]>([]);
   const [onThisDay, setOnThisDay] = useState<{ milestone: number; links: LinkType[] }[]>([]);
@@ -78,7 +80,7 @@ export default function Resurface() {
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+    <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.headerBack}>
           <Ionicons name="chevron-back" size={15} color={N.inkMuted} />
@@ -88,7 +90,7 @@ export default function Resurface() {
         <View style={styles.headerBack} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: 40 + insets.bottom }]} showsVerticalScrollIndicator={false}>
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionLabel}>Today&apos;s Picks</Text>
@@ -135,9 +137,9 @@ export default function Resurface() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f5f4f1' },
+  container: { flex: 1, backgroundColor: N.surface },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32 },
-  mutedText: { fontSize: 18, color: '#767468' },
+  mutedText: { fontSize: 18, color: N.inkMuted },
 
   header: {
     flexDirection: 'row',
@@ -146,14 +148,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#e8e7e3',
-    backgroundColor: '#ffffff',
+    borderBottomColor: N.rule,
+    backgroundColor: N.bg,
   },
   headerBack: { flexDirection: 'row', alignItems: 'center', gap: 4, padding: 6, borderRadius: 6, minWidth: 60 },
-  headerBackText: { fontSize: 15, color: '#767468', fontWeight: '500' },
-  headerTitle: { fontSize: 17, fontWeight: '600', color: '#2d2a26' },
+  headerBackText: { fontSize: 15, color: N.inkMuted, fontWeight: '500' },
+  headerTitle: { fontSize: 17, fontWeight: '600', color: N.ink },
 
-  scrollContent: { paddingBottom: 40, paddingHorizontal: 12, paddingTop: 8 },
+  scrollContent: { paddingHorizontal: 12, paddingTop: 8 },
 
   section: { marginBottom: 16 },
   sectionHeader: {
@@ -166,19 +168,19 @@ const styles = StyleSheet.create({
   sectionLabel: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#2d2a26',
+    color: N.ink,
     letterSpacing: -0.2,
   },
   sectionCount: {
     fontSize: 13,
-    color: '#9c9a94',
+    color: N.inkFaint,
     fontWeight: '600',
   },
   milestoneGroup: { marginTop: 8 },
   milestoneLabel: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#767468',
+    color: N.inkMuted,
     paddingHorizontal: 4,
     paddingVertical: 4,
   },
@@ -187,12 +189,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 16,
     paddingVertical: 32,
-    backgroundColor: '#ffffff',
+    backgroundColor: N.bg,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#e8e7e3',
+    borderColor: N.rule,
   },
   sectionEmptyEmoji: { fontSize: 36, marginBottom: 12 },
-  sectionEmptyTitle: { fontSize: 16, fontWeight: '700', color: '#2d2a26', marginBottom: 6 },
-  sectionEmptySubtitle: { fontSize: 14, color: '#767468', textAlign: 'center', lineHeight: 20 },
+  sectionEmptyTitle: { fontSize: 16, fontWeight: '700', color: N.ink, marginBottom: 6 },
+  sectionEmptySubtitle: { fontSize: 14, color: N.inkMuted, textAlign: 'center', lineHeight: 20 },
 });
