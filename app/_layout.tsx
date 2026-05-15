@@ -1,6 +1,6 @@
 import { Stack, router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { StyleSheet, Platform, View, Text, TouchableOpacity } from 'react-native';
+import { StyleSheet, Platform, View, Text } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as Device from 'expo-device';
@@ -12,6 +12,7 @@ import { setupDeepLinking, setupShareIntents } from '../utils/shareHandler';
 import { initDb } from '../utils/db';
 import { registerBackgroundTask } from '../utils/backgroundLinkChecker';
 import * as Sentry from '@sentry/react-native';
+import { Button } from '../components/Button';
 
 Sentry.init({
   dsn: 'https://77dbcef0fa22d591c2af367ffc8a2492@o4510679574970368.ingest.us.sentry.io/4511369343270912',
@@ -120,8 +121,9 @@ export default Sentry.wrap(function RootLayout() {
         <View style={styles.errorOverlay}>
           <Text style={styles.errorTitle}>Database Error</Text>
           <Text style={styles.errorMessage}>{dbInitError}</Text>
-          <TouchableOpacity
-            style={styles.retryButton}
+          <Button
+            label="Retry"
+            variant="primary"
             onPress={() => {
               setDbInitError(null);
               initDb().catch(err => {
@@ -129,9 +131,7 @@ export default Sentry.wrap(function RootLayout() {
                 setDbInitError(err instanceof Error ? err.message : 'Database initialization failed');
               });
             }}
-          >
-            <Text style={styles.retryButtonText}>Retry</Text>
-          </TouchableOpacity>
+          />
         </View>
       )}
       <GestureHandlerRootView style={styles.root}>
@@ -182,16 +182,5 @@ const styles = StyleSheet.create({
     color: '#767468',
     textAlign: 'center',
     marginBottom: 24,
-  },
-  retryButton: {
-    backgroundColor: '#2563eb',
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 8,
-  },
-  retryButtonText: {
-    color: '#ffffff',
-    fontSize: 16,
-    fontWeight: '600',
   },
 });
