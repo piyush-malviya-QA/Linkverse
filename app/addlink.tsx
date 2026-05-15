@@ -31,6 +31,7 @@ import { TagInput } from '../components/TagInput';
 import { CollectionPicker } from '../components/CollectionPicker';
 import { Tooltip } from '../components/Tooltip';
 import { prepareResurfaceOnSave } from '../utils/resurfaceEngine';
+import { extractUrl } from '../utils/urlExtractor';
 
 const validateUrl = (input: string): { isValid: boolean; url?: string; error?: string } => {
   if (!input?.trim()) return { isValid: false, error: 'Please enter a URL' };
@@ -44,8 +45,20 @@ const validateUrl = (input: string): { isValid: boolean; url?: string; error?: s
     require_host: true,
     require_valid_protocol: true,
   });
-  if (!isValid) return { isValid: false, error: 'Please enter a valid URL (e.g., example.com)' };
-  return { isValid: true, url: formatted };
+  if (isValid) return { isValid: true, url: formatted };
+
+  const extracted = extractUrl(input.trim());
+  if (extracted) {
+    let extFormatted = extracted;
+    if (!extFormatted.startsWith('http://') && !extFormatted.startsWith('https://')) {
+      extFormatted = 'https://' + extFormatted;
+    }
+    if (validator.isURL(extFormatted, { protocols: ['http', 'https'], require_protocol: true, require_host: true, require_valid_protocol: true })) {
+      return { isValid: true, url: extFormatted };
+    }
+  }
+
+  return { isValid: false, error: 'Please enter a valid URL (e.g., example.com)' };
 };
 
 export default function AddLink() {
@@ -296,7 +309,26 @@ export default function AddLink() {
   const handlePaste = async () => {
     const text = await Clipboard.getStringAsync();
     if (text) {
-      handleUrlChange(text.trim());
+      const extracted = extractUrl(text.trim());
+      const urlToUse = extracted || text.trim();
+      setUrl(urlToUse);
+      setUrlError('');
+      if (timeoutRef.current) { clearTimeout(timeoutRef.current); timeoutRef.current = null; }
+      setLinkData(null);
+      if (urlToUse) {
+        const formattedForValidation = urlToUse.startsWith('http') ? urlToUse : 'https://' + urlToUse;
+        if (validator.isURL(formattedForValidation, {
+          protocols: ['http', 'https'],
+          require_protocol: true,
+          require_valid_protocol: true,
+          allow_underscores: true,
+        })) {
+          timeoutRef.current = setTimeout(() => {
+            Keyboard.dismiss();
+            analyzeUrl(urlToUse);
+          }, 800);
+        }
+      }
     }
   };
 
@@ -307,11 +339,33 @@ export default function AddLink() {
     setLinkData(null);
 
     const trimmed = text.trim();
-    if (trimmed && validator.isURL(trimmed, { protocols: ['http', 'https'], require_protocol: true, require_valid_protocol: true, allow_underscores: true })) {
+    if (!trimmed) return;
+
+    const directCheck = validator.isURL(trimmed.startsWith('http') ? trimmed : 'https://' + trimmed, {
+      protocols: ['http', 'https'],
+      require_protocol: true,
+      require_valid_protocol: true,
+      allow_underscores: true,
+    });
+
+    if (directCheck) {
       timeoutRef.current = setTimeout(() => {
         Keyboard.dismiss();
         analyzeUrl(trimmed);
       }, 800);
+      return;
+    }
+
+    const extracted = extractUrl(trimmed);
+    if (extracted) {
+      const formattedExtracted = extracted.startsWith('http') ? extracted : 'https://' + extracted;
+      if (validator.isURL(formattedExtracted, { protocols: ['http', 'https'], require_protocol: true, require_valid_protocol: true, allow_underscores: true })) {
+        setUrl(formattedExtracted);
+        timeoutRef.current = setTimeout(() => {
+          Keyboard.dismiss();
+          analyzeUrl(formattedExtracted);
+        }, 800);
+      }
     }
   };
 
