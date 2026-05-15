@@ -18,6 +18,7 @@ import { Link as LinkType } from '../interfaces/interfaces';
 import { N } from '../constants/theme';
 import { getSavedAtLabel } from '../components/LinkCard';
 import { useResponsiveSize } from '../utils/responsive';
+import { Button } from '../components/Button';
 
 export default function DeadLinks() {
   const [links, setLinks] = useState<LinkType[]>([]);
@@ -159,9 +160,7 @@ export default function DeadLinks() {
           <Ionicons name="chevron-back" size={15} color={N.inkMuted} />
           <Text style={styles.headerBackText}>Linkverse</Text>
         </TouchableOpacity>
-        <TouchableOpacity onPress={toggleSelectAll} style={styles.selectAllBtn}>
-          <Text style={styles.selectAllText}>{allSelected ? 'Deselect all' : 'Select all'}</Text>
-        </TouchableOpacity>
+        <Button label={allSelected ? 'Deselect All' : 'Select All'} variant="tertiary" onPress={toggleSelectAll} />
       </View>
 
       <View style={styles.subHeader}>
@@ -179,10 +178,7 @@ export default function DeadLinks() {
       {someSelected && (
         <View style={[styles.footer, { bottom: 8 + insets.bottom }]}>
           <Text style={styles.footerCount}>{selectedIds.size} selected</Text>
-          <TouchableOpacity onPress={handleDeleteSelected} style={styles.deleteBtn}>
-            <Ionicons name="trash-outline" size={16} color="#fff" />
-            <Text style={styles.deleteBtnText}>Delete</Text>
-          </TouchableOpacity>
+          <Button label="Delete" variant="primary" onPress={handleDeleteSelected} />
         </View>
       )}
     </SafeAreaView>
@@ -202,8 +198,6 @@ const styles = StyleSheet.create({
   },
   headerBack: { flexDirection: 'row', alignItems: 'center', gap: 4, padding: 6, borderRadius: 6 },
   headerBackText: { fontSize: 15, color: N.inkMuted, fontWeight: '500' },
-  selectAllBtn: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6 },
-  selectAllText: { fontSize: 14, color: N.accent, fontWeight: '600' },
   subHeader: {
     flexDirection: 'row',
     alignItems: 'baseline',
@@ -274,14 +268,4 @@ const styles = StyleSheet.create({
     elevation: 6,
   },
   footerCount: { fontSize: 14, color: N.inkFaint, fontWeight: '500' },
-  deleteBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: '#dc2626',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 8,
-  },
-  deleteBtnText: { fontSize: 14, color: '#fff', fontWeight: '600' },
 });
