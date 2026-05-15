@@ -32,6 +32,7 @@ import { CollectionPicker } from '../components/CollectionPicker';
 import { Tooltip } from '../components/Tooltip';
 import { prepareResurfaceOnSave } from '../utils/resurfaceEngine';
 import { extractUrl } from '../utils/urlExtractor';
+import { useResponsiveSize } from '../utils/responsive';
 
 const validateUrl = (input: string): { isValid: boolean; url?: string; error?: string } => {
   if (!input?.trim()) return { isValid: false, error: 'Please enter a URL' };
@@ -74,6 +75,7 @@ export default function AddLink() {
   const [resurfaceEnabled, setResurfaceEnabled] = useState(true);
   const [reminderChoice, setReminderChoice] = useState<'tomorrow' | '1week' | '1month'>('tomorrow');
   const [headerHeight, setHeaderHeight] = useState(0);
+  const { insets } = useResponsiveSize();
 
   const { sharedUrl } = useLocalSearchParams();
   const scrollRef = useRef<ScrollView>(null);
@@ -392,7 +394,7 @@ export default function AddLink() {
   }), [linkData]);
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+    <SafeAreaView style={styles.container} edges={['top']}>
       {/* Header */}
       <View style={styles.header} onLayout={e => setHeaderHeight(e.nativeEvent.layout.height)}>
           <Text style={styles.heading} pointerEvents="none">Save a link</Text>
@@ -406,7 +408,7 @@ export default function AddLink() {
       <ScrollView
         ref={scrollRef}
         style={styles.scroll}
-        contentContainerStyle={{ paddingBottom: 120 }}
+        contentContainerStyle={{ paddingBottom: 120 + insets.bottom }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
@@ -475,7 +477,7 @@ export default function AddLink() {
             <Ionicons
               name={ignored ? 'checkbox' : 'square-outline'}
               size={20}
-              color={ignored ? '#2563eb' : '#9c9a94'}
+              color={ignored ? N.accent : N.inkFaint}
             />
             <View style={styles.ignoreTextCol}>
               <Text style={styles.ignoreLabel}>Ignore this link</Text>
@@ -628,14 +630,14 @@ export default function AddLink() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#ffffff' },
+  container: { flex: 1, backgroundColor: N.surface },
 
   // Header
   header: {
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#e8e7e3',
+    borderBottomColor: N.border,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -646,14 +648,14 @@ const styles = StyleSheet.create({
   body: { paddingHorizontal: 24, paddingTop: 10, paddingBottom: 10 },
 
   // Heading block
-  heading: { fontSize: 16, fontWeight: '700', color: '#2d2a26', letterSpacing: 0.5, position: 'absolute', left: 0, right: 0, textAlign: 'center' },
+  heading: { fontSize: 16, fontWeight: '700', color: N.ink, letterSpacing: 0.5, position: 'absolute', left: 0, right: 0, textAlign: 'center' },
 
   // Input
   inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#e8e7e3',
+    borderColor: N.border,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 14,
@@ -666,7 +668,7 @@ const styles = StyleSheet.create({
   urlInput: {
     flex: 1,
     fontSize: 16,
-    color: '#2d2a26',
+    color: N.ink,
     padding: 0,
   },
   errorText: { fontSize: 13, color: '#dc2626', marginBottom: 12 },
@@ -680,8 +682,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   ignoreTextCol: { flex: 1 },
-  ignoreLabel: { fontSize: 14, fontWeight: '600', color: '#2d2a26', marginBottom: 2 },
-  ignoreHint: { fontSize: 12, color: '#9c9a94', lineHeight: 17 },
+  ignoreLabel: { fontSize: 14, fontWeight: '600', color: N.ink, marginBottom: 2 },
+  ignoreHint: { fontSize: 12, color: N.inkFaint, lineHeight: 17 },
 
   // Remind Me section
   remindSection: {
@@ -692,8 +694,8 @@ const styles = StyleSheet.create({
   remindHeader: { flexDirection: 'row', alignItems: 'flex-start' },
   remindToggle: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   remindTextCol: { flex: 1 },
-  remindLabel: { fontSize: 14, fontWeight: '600', color: '#2d2a26', marginBottom: 2 },
-  remindHint: { fontSize: 12, color: '#9c9a94', lineHeight: 17 },
+  remindLabel: { fontSize: 14, fontWeight: '600', color: N.ink, marginBottom: 2 },
+  remindHint: { fontSize: 12, color: N.inkFaint, lineHeight: 17 },
   reminderPicker: {
     flexDirection: 'column',
     gap: 4,
@@ -715,8 +717,8 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   justKeepTextCol: { flex: 1 },
-  justKeepLabel: { fontSize: 14, fontWeight: '600', color: '#2d2a26', marginBottom: 2 },
-  justKeepHint: { fontSize: 12, color: '#9c9a94', lineHeight: 17 },
+  justKeepLabel: { fontSize: 14, fontWeight: '600', color: N.ink, marginBottom: 2 },
+  justKeepHint: { fontSize: 12, color: N.inkFaint, lineHeight: 17 },
 
   // Buttons
   buttonRow: { flexDirection: 'row', gap: 8, marginTop: 18, justifyContent: 'flex-end' },
@@ -726,7 +728,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
   },
-  actionBtnText: { fontSize: 13, color: '#2563eb', fontWeight: '600' },
+  actionBtnText: { fontSize: 13, color: N.accent, fontWeight: '600' },
   saveBtn: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -734,11 +736,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 8,
   },
-  saveBtnActive: { backgroundColor: '#2563eb' },
-  saveBtnDisabled: { backgroundColor: '#e8e7e3' },
+  saveBtnActive: { backgroundColor: N.accent },
+  saveBtnDisabled: { backgroundColor: N.border },
   saveBtnText: { fontSize: 13, fontWeight: '600' },
-  saveBtnTextActive: { color: '#ffffff' },
-  saveBtnTextDisabled: { color: '#9c9a94' },
+  saveBtnTextActive: { color: N.surface },
+  saveBtnTextDisabled: { color: N.inkFaint },
 
   // Preview card
   previewSection: { marginTop: 10 },
@@ -746,7 +748,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     borderWidth: 1,
-    borderColor: '#e8e7e3',
+    borderColor: N.border,
     borderRadius: 12,
     padding: 16,
     gap: 12,
@@ -762,10 +764,10 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 6,
   },
-  previewTitle: { fontSize: 16, fontWeight: '600', color: '#2d2a26', lineHeight: 22, marginTop: 4, marginBottom: 4 },
-  previewDesc: { fontSize: 14, color: '#767468', lineHeight: 20 },
-  previewDomain: { fontSize: 12, color: '#9c9a94', marginTop: 6 },
-  previewSaved: { fontSize: 12, color: '#9c9a94' },
+  previewTitle: { fontSize: 16, fontWeight: '600', color: N.ink, lineHeight: 22, marginTop: 4, marginBottom: 4 },
+  previewDesc: { fontSize: 14, color: N.inkMuted, lineHeight: 20 },
+  previewDomain: { fontSize: 12, color: N.inkFaint, marginTop: 6 },
+  previewSaved: { fontSize: 12, color: N.inkFaint },
 
   // Tag + Collection
   tagSection: { marginTop: 18 },
@@ -786,7 +788,7 @@ const styles = StyleSheet.create({
 
   // Loading
   loadingBlock: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 22, marginTop: 14 },
-  loadingText: { fontSize: 14, color: '#767468' },
+  loadingText: { fontSize: 14, color: N.inkMuted },
 
   // Snackbar
   snack: {
@@ -794,7 +796,7 @@ const styles = StyleSheet.create({
     bottom: 24,
     left: 16,
     right: 16,
-    backgroundColor: '#2d2a26',
+    backgroundColor: N.ink,
     borderRadius: 10,
     padding: 14,
     alignItems: 'center',
@@ -804,5 +806,5 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 4,
   },
-  snackText: { color: '#ffffff', fontSize: 14, fontWeight: '500' },
+  snackText: { color: N.surface, fontSize: 14, fontWeight: '500' },
 });
