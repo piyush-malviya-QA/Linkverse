@@ -22,6 +22,7 @@ import { N } from '../../constants/theme';
 import { useResponsiveSize } from '../../utils/responsive';
 import { getTodaysPicks } from '../../utils/resurfaceEngine';
 import { TabView } from 'react-native-tab-view';
+import { Button } from '../../components/Button';
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 const DEADLINE_OFFSET_MS = 25_000;
@@ -316,10 +317,9 @@ export default function Index() {
       />
 
       {/* FAB */}
-      <TouchableOpacity style={[styles.fab, { bottom: 16 + insets.bottom }]} onPress={() => router.push('/addlink')} activeOpacity={0.85}>
-        <Ionicons name="add" size={18} color="#fff" />
-        <Text style={styles.fabLabel}>New link</Text>
-      </TouchableOpacity>
+      <View style={{ position: 'absolute', right: 16, bottom: 16 + insets.bottom }}>
+        <Button label="New Link" variant="primary" onPress={() => router.push('/addlink')} style={styles.fab} />
+      </View>
     </SafeAreaView>
   );
 }
@@ -438,20 +438,8 @@ const styles = StyleSheet.create({
 
   // FAB
   fab: {
-    position: 'absolute',
-    right: 16,
-    backgroundColor: N.accent,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingVertical: 12,
-    paddingHorizontal: 18,
     borderRadius: 10,
-    shadowColor: N.accent,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
+    paddingHorizontal: 18,
+    paddingVertical: 12,
   },
-  fabLabel: { color: '#fff', fontSize: 16, fontWeight: '600' },
 });
