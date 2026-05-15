@@ -29,6 +29,16 @@ export const N = {
   danger: '#eb5757',
   success: '#22c55e',
   warning: '#f59e0b',
+
+  // Button colors
+  btnPrimary: '#1976d2',
+  btnPrimaryDisabled: '#b0c4de',
+  btnSecondary: '#9c27b0',
+  btnSecondaryDisabled: '#ce93d8',
+  btnTertiary: '#40c4ff',
+  btnTertiaryDisabled: '#b3e5fc',
+  btnDisabledBg: '#e0e0e0',
+  btnDisabledText: '#9e9e9e',
 };
 
 export const lightTheme = {
