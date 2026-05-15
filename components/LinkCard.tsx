@@ -3,6 +3,7 @@ import { View, Text, TouchableOpacity, StyleSheet, Image } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Link } from '../interfaces/interfaces';
 import { N } from '../constants/theme';
+import { useResponsiveSize } from '../utils/responsive';
 
 interface LinkRowProps {
   link: Link;
@@ -46,6 +47,7 @@ export function getSavedAtLabel(createdAt: string): string {
 }
 
 export const LinkCard: React.FC<LinkRowProps> = ({ link, onOpen }) => {
+  const { scale } = useResponsiveSize();
   const savedAt = getSavedAtLabel(link.createdAt);
 
   const thumbnailUri = link.image || (link.favicon?.startsWith('http') ? link.favicon : null);
@@ -55,9 +57,9 @@ export const LinkCard: React.FC<LinkRowProps> = ({ link, onOpen }) => {
   return (
     <TouchableOpacity onPress={() => onOpen(link.id)} activeOpacity={0.75} style={styles.row}>
         {/* Thumbnail / favicon tile */}
-        <View style={styles.faviconTile}>
+        <View style={[styles.faviconTile, { width: scale(80), height: scale(80) }]}>
           {thumbnailUri ? (
-            <Image source={{ uri: thumbnailUri }} style={styles.faviconImg} resizeMode="cover" />
+            <Image source={{ uri: thumbnailUri }} style={[styles.faviconImg, { width: scale(80), height: scale(80) }]} resizeMode="cover" />
           ) : (
             <Text style={styles.faviconEmoji}>{link.favicon || '🔗'}</Text>
           )}
@@ -83,7 +85,7 @@ export const LinkCard: React.FC<LinkRowProps> = ({ link, onOpen }) => {
             </View>
           )}
           <View style={styles.metaRow}>
-            <Image source={{ uri: faviconServiceUri }} style={styles.faviconIcon} />
+            <Image source={{ uri: faviconServiceUri }} style={[styles.faviconIcon, { width: scale(14), height: scale(14) }]} />
             <Text style={styles.meta} numberOfLines={1}>
               {platformLabel}
               <Text style={styles.dot}> · </Text>
@@ -97,7 +99,7 @@ export const LinkCard: React.FC<LinkRowProps> = ({ link, onOpen }) => {
 
 const styles = StyleSheet.create({
   row: {
-    backgroundColor: '#ffffff',
+    backgroundColor: N.bg,
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 12,
@@ -105,7 +107,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     gap: 12,
     borderWidth: 1,
-    borderColor: '#e8e7e3',
+    borderColor: N.rule,
     marginBottom: 10,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
@@ -146,7 +148,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#2d2a26',
+    color: N.ink,
     lineHeight: 21,
     flex: 1,
     marginBottom: 5,
@@ -164,11 +166,11 @@ const styles = StyleSheet.create({
   },
   meta: {
     fontSize: 13,
-    color: '#767468',
+    color: N.inkMuted,
     flexShrink: 1,
   },
   dot: {
-    color: '#9c9a94',
+    color: N.inkFaint,
   },
   tagRow: {
     flexDirection: 'row',
