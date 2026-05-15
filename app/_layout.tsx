@@ -2,6 +2,7 @@ import { Stack, router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Platform, View, Text, TouchableOpacity } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import * as BackgroundTask from 'expo-background-task';
@@ -114,7 +115,7 @@ export default Sentry.wrap(function RootLayout() {
   }, []);
 
   return (
-    <>
+    <SafeAreaProvider>
       {dbInitError && (
         <View style={styles.errorOverlay}>
           <Text style={styles.errorTitle}>Database Error</Text>
@@ -144,7 +145,7 @@ export default Sentry.wrap(function RootLayout() {
           <Stack.Screen name="addlink" options={{ headerShown: false }} />
         </Stack>
       </GestureHandlerRootView>
-    </>
+    </SafeAreaProvider>
   );
   /*
   slide_from_right	Current 

@@ -1,20 +1,24 @@
 import { useWindowDimensions } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useMemo } from 'react';
+import { useSafeAreaInsets, SafeAreaProvider } from 'react-native-safe-area-context';
+import { useMemo, useState, useEffect } from 'react';
 
 const DESIGN_WIDTH = 375;
 
 type Breakpoint = 'small' | 'medium' | 'large';
 
+const DEFAULT_INSETS = { top: 0, bottom: 0, left: 0, right: 0 };
+
 export function useSafeInsets() {
   const insets = useSafeAreaInsets();
   return {
-    top: insets.top,
+    top: insets.top || 0,
     bottom: insets.bottom || 0,
-    left: insets.left,
-    right: insets.right,
+    left: insets.left || 0,
+    right: insets.right || 0,
   };
 }
+
+export { SafeAreaProvider };
 
 export function useScale() {
   const { width } = useWindowDimensions();

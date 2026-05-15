@@ -3,6 +3,7 @@ import { AppRegistry, StyleSheet, View } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
 import ShareModule from '../modules/share-module';
 import { QuickSaveCore } from './quicksave';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 // ShareDialogActivity uses Theme.App.SplashScreen so there's no white flash
 // during JS load. The splash overlay stays until JS asks it to hide; in the
@@ -62,9 +63,11 @@ function QuicksaveEntry() {
 
   if (!sharedUrl) return <View style={styles.root} />;
   return (
-    <View style={styles.root}>
-      <QuickSaveCore sharedUrl={sharedUrl} standalone />
-    </View>
+    <SafeAreaProvider>
+      <View style={styles.root}>
+        <QuickSaveCore sharedUrl={sharedUrl} standalone />
+      </View>
+    </SafeAreaProvider>
   );
 }
 
