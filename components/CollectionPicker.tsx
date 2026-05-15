@@ -117,7 +117,7 @@ export function CollectionPicker({ selectedId, onSelect }: CollectionPickerProps
 
           <KeyboardAvoidingView
             behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-            style={styles.sheetContainer}
+            style={[styles.sheetContainer, { paddingBottom: Math.max(20, bottom) }]}
           >
             <View style={styles.sheet}>
               {/* Handle */}
@@ -296,7 +296,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 12,
     borderTopRightRadius: 12,
     paddingHorizontal: 16,
-    paddingBottom: Math.max(20, bottom),
+    paddingBottom: 20,
     maxHeight: '75%',
   },
 

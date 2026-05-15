@@ -182,7 +182,7 @@ export default function Index() {
   const [tabIndex, setTabIndex] = useState(0);
   const [links, setLinks] = useState<LinkType[]>([]);
   const [todaysCount, setTodaysCount] = useState(0);
-  const { insets, scale, isSmall } = useResponsiveSize();
+  const { insets } = useResponsiveSize();
   const isFocused = useIsFocused();
   const { width } = useWindowDimensions();
 
