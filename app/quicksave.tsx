@@ -30,6 +30,7 @@ import { useResponsiveSize } from '../utils/responsive';
 import { minimizeApp } from '../utils/minimizeApp';
 import { prepareResurfaceOnSave } from '../utils/resurfaceEngine';
 import { CheckboxRow } from '../components/CheckboxRow';
+import { Button } from '../components/Button';
 
 type Phase = 'idle' | 'analyzing' | 'ready' | 'saving';
 
@@ -418,25 +419,8 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
 
           {/* Save */}
           <View style={styles.buttonRow}>
-            <TouchableOpacity
-              style={[styles.saveBtn, (phase === 'saving' || !preview) && styles.saveBtnDisabled]}
-              onPress={handleSave}
-              disabled={phase === 'saving' || !preview}
-              activeOpacity={0.85}
-            >
-              {phase === 'saving' ? (
-                <ActivityIndicator size="small" color="#fff" />
-              ) : (
-                <Text style={styles.saveBtnText}>Save Link</Text>
-              )}
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.cancelBtn}
-              onPress={handleClose}
-              activeOpacity={0.7}
-            >
-              <Text style={styles.cancelBtnText}>Cancel</Text>
-            </TouchableOpacity>
+            <Button label="Save Link" variant="primary" disabled={phase === 'saving' || !preview} loading={phase === 'saving'} onPress={handleSave} style={{ flex: 1 }} />
+            <Button label="Cancel" variant="secondary" onPress={handleClose} />
           </View>
         </View>
       </ScrollView>
@@ -552,30 +536,6 @@ const styles = StyleSheet.create({
     gap: 8,
     marginTop: 8,
     alignItems: 'center',
-  },
-  saveBtn: {
-    flex: 1,
-    backgroundColor: N.accent,
-    borderRadius: 12,
-    paddingVertical: 15,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  saveBtnDisabled: { opacity: 0.6 },
-  saveBtnText: { color: N.bg, fontSize: 16, fontWeight: '600' },
-  cancelBtn: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 15,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: N.rule,
-  },
-  cancelBtnText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: N.accent,
   },
 
   snack: {
