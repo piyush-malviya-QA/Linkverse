@@ -592,7 +592,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   saveBtnDisabled: { opacity: 0.6 },
-  saveBtnText: { color: N.surface, fontSize: 16, fontWeight: '600' },
+  saveBtnText: { color: N.bg, fontSize: 16, fontWeight: '600' },
 
   snack: {
     position: 'absolute',
@@ -604,5 +604,5 @@ const styles = StyleSheet.create({
     padding: 14,
     alignItems: 'center',
   },
-  snackText: { color: N.surface, fontSize: 14, fontWeight: '500' },
+  snackText: { color: N.bg, fontSize: 14, fontWeight: '500' },
 });

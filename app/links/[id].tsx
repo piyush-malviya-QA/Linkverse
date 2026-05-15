@@ -3,6 +3,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as Linking from 'expo-linking';
 import * as Sharing from 'expo-sharing';
 import { getLinkById, updateLink, deleteLink, getCollectionById } from '../../utils/db';
+import { useResponsiveSize } from '../../utils/responsive';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Animated, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
@@ -112,6 +113,7 @@ export default function LinkDetails() {
   const [collection, setCollection] = useState<Collection | null>(null);
   const [loading, setLoading] = useState(true);
   const [descExpanded, setDescExpanded] = useState(false);
+  const { insets, scale } = useResponsiveSize();
   const chevronAnim = useRef(new Animated.Value(0)).current;
 
   const toggleDesc = () => {
@@ -274,7 +276,7 @@ export default function LinkDetails() {
   const faviconServiceUri = `https://www.google.com/s2/favicons?domain=${link.domain}&sz=32`;
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+    <SafeAreaView style={styles.container} edges={['top']}>
       {/* Sticky header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.headerBack}>
@@ -283,17 +285,17 @@ export default function LinkDetails() {
         </TouchableOpacity>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: 60 + insets.bottom }]} showsVerticalScrollIndicator={false}>
         {/* Cover */}
         {hasImage ? (
-          <Image source={{ uri: link.image! }} style={styles.cover} resizeMode="cover" />
+          <Image source={{ uri: link.image! }} style={[styles.cover, { height: scale(180) }]} resizeMode="cover" />
         ) : (
-          <LinearGradient colors={[N.tagBlue, N.tagPurple]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.cover} />
+          <LinearGradient colors={[N.tagBlue, N.tagPurple]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.cover, { height: scale(180) }]} />
         )}
 
         {/* Large emoji favicon — hidden when thumbnail image is present */}
         {!hasImage && (
-          <View style={styles.emojiWrap}>
+          <View style={[styles.emojiWrap, { width: scale(72), height: scale(72) }]}>
             <Text style={styles.emojiLarge}>
               {!isFaviconUrl ? (link.favicon || '🔗') : '🔗'}
             </Text>
@@ -345,7 +347,7 @@ export default function LinkDetails() {
 
             {collection && (
               <PropertyRow icon="folder-outline" label="Collection">
-                <View style={[styles.collectionPill, { backgroundColor: collection.color || '#e8e7e3' }]}>
+                <View style={[styles.collectionPill, { backgroundColor: collection.color || N.rule }]}>
                   <Text style={styles.collectionPillText}>{collection.name}</Text>
                 </View>
               </PropertyRow>
@@ -380,7 +382,7 @@ export default function LinkDetails() {
                   onPress={() => Linking.openURL(`https://web.archive.org/web/*/${link.url}`)}
                   style={styles.waybackBtn}
                 >
-                  <Ionicons name="archive-outline" size={14} color="#2563eb" />
+                  <Ionicons name="archive-outline" size={14} color={N.accent} />
                   <Text style={styles.waybackBtnText}>View archived version</Text>
                 </TouchableOpacity>
               </PropertyRow>
@@ -413,7 +415,7 @@ export default function LinkDetails() {
               {link.description.split('\n').length > 5 && (
                 <TouchableOpacity onPress={toggleDesc} style={styles.showMoreBtn} activeOpacity={0.7}>
                   <Animated.View style={{ transform: [{ rotate: chevronRotate }] }}>
-                    <Ionicons name="chevron-down" size={12} color="#2563eb" />
+                    <Ionicons name="chevron-down" size={12} color={N.accent} />
                   </Animated.View>
                   <Text style={styles.showMoreText}>{descExpanded ? 'Show less' : 'Show more'}</Text>
                 </TouchableOpacity>
@@ -493,9 +495,9 @@ export default function LinkDetails() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#ffffff' },
+  container: { flex: 1, backgroundColor: N.surface },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32 },
-  mutedText: { fontSize: 18, color: '#767468' },
+  mutedText: { fontSize: 18, color: N.inkMuted },
 
   // Header
   header: {
@@ -505,32 +507,29 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#e8e7e3',
-    backgroundColor: '#ffffff',
+    borderBottomColor: N.rule,
+    backgroundColor: N.bg,
   },
   headerBack: { flexDirection: 'row', alignItems: 'center', gap: 4, padding: 6, borderRadius: 6 },
-  headerBackText: { fontSize: 15, color: '#767468', fontWeight: '500' },
+  headerBackText: { fontSize: 15, color: N.inkMuted, fontWeight: '500' },
   headerActions: { flexDirection: 'row', gap: 0 },
   headerBtn: { padding: 6, borderRadius: 4 },
 
   // Back button (error state)
   backBtn: { marginTop: 16, padding: 10 },
-  backBtnText: { fontSize: 17, color: '#2563eb' },
+  backBtnText: { fontSize: 17, color: N.accent },
 
   // Scroll content
-  scrollContent: { paddingBottom: 60 },
+  scrollContent: {},
 
   // Cover
   cover: {
-    height: 180,
     borderRadius: 0,
     marginBottom: 10,
   },
 
   // Emoji
   emojiWrap: {
-    width: 72,
-    height: 72,
     marginTop: -38,
     marginLeft: 20,
     marginBottom: 14,
@@ -551,7 +550,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 24,
     fontWeight: '700',
-    color: '#2d2a26',
+    color: N.ink,
     letterSpacing: -0.3,
     lineHeight: 30,
     marginBottom: 0,
@@ -569,12 +568,12 @@ const styles = StyleSheet.create({
     paddingTop: 4,
     paddingRight: 8,
   },
-  propLabel: { fontSize: 13, color: '#767468', fontWeight: '500' },
+  propLabel: { fontSize: 13, color: N.inkMuted, fontWeight: '500' },
   propValue: { flex: 1, minWidth: 0, paddingTop: 4 },
-  propValueText: { fontSize: 15, color: '#2d2a26' },
+  propValueText: { fontSize: 15, color: N.ink },
   platformRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   faviconIcon: { width: 14, height: 14, borderRadius: 3 },
-  urlText: { fontSize: 14, color: '#2563eb', fontWeight: '500' },
+  urlText: { fontSize: 14, color: N.accent, fontWeight: '500' },
 
   // Tags in property
   tagsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
@@ -596,10 +595,10 @@ const styles = StyleSheet.create({
   // Health badge
   healthAlive: { backgroundColor: '#dbeddb' },
   healthDead: { backgroundColor: '#fef2f2' },
-  healthUnknown: { backgroundColor: '#f5f4f1' },
+  healthUnknown: { backgroundColor: N.bg },
   healthAliveText: { color: '#1c3a1c' },
   healthDeadText: { color: '#dc2626' },
-  healthUnknownText: { color: '#767468' },
+  healthUnknownText: { color: N.inkMuted },
   healthRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   ignoredBadge: {
     backgroundColor: '#fef3c7',
@@ -620,21 +619,21 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     alignSelf: 'flex-start',
   },
-  waybackBtnText: { fontSize: 13, color: '#2563eb', fontWeight: '600' },
+  waybackBtnText: { fontSize: 13, color: N.accent, fontWeight: '600' },
 
   // Divider
-  divider: { height: 1, backgroundColor: '#e8e7e3', marginVertical: 12 },
+  divider: { height: 1, backgroundColor: N.rule, marginVertical: 12 },
 
   // Section label / body
   sectionLabel: {
     fontSize: 12,
-    color: '#9c9a94',
+    color: N.inkFaint,
     fontWeight: '600',
     textTransform: 'uppercase',
     letterSpacing: 0.6,
     marginBottom: 8,
   },
-  bodyText: { fontSize: 15, lineHeight: 23, color: '#2d2a26' },
+  bodyText: { fontSize: 15, lineHeight: 23, color: N.ink },
 
   // Formatted description
   descBlock: { marginBottom: 4 },
@@ -648,12 +647,12 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   listRow: { flexDirection: 'row', alignItems: 'flex-start' },
-  bullet: { fontSize: 15, lineHeight: 23, color: '#767468', marginRight: 8, minWidth: 14 },
+  bullet: { fontSize: 15, lineHeight: 23, color: N.inkMuted, marginRight: 8, minWidth: 14 },
   listContent: { flex: 1 },
   paragraphGap: { height: 8 },
-  bold: { fontWeight: '700', color: '#2d2a26' },
-  italic: { fontStyle: 'italic', color: '#2d2a26' },
-  inlineLink: { color: '#2563eb', fontWeight: '500' },
+  bold: { fontWeight: '700', color: N.ink },
+  italic: { fontStyle: 'italic', color: N.ink },
+  inlineLink: { color: N.accent, fontWeight: '500' },
 
   showMoreBtn: {
     flexDirection: 'row',
@@ -667,7 +666,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#dbeafe',
     borderRadius: 20,
   },
-  showMoreText: { fontSize: 13, color: '#2563eb', fontWeight: '600' },
+  showMoreText: { fontSize: 13, color: N.accent, fontWeight: '600' },
 
   // Callout
   callout: {
@@ -680,12 +679,12 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     marginTop: 16,
     borderWidth: 1,
-    borderColor: '#e8e7e3',
+    borderColor: N.rule,
   },
   calloutEmoji: { fontSize: 20 },
-  calloutText: { flex: 1, fontSize: 14, color: '#2d2a26' },
+  calloutText: { flex: 1, fontSize: 14, color: N.ink },
   calloutBtn: {
-    backgroundColor: '#2563eb',
+    backgroundColor: N.accent,
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 8,
@@ -693,7 +692,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
   },
-  calloutBtnText: { color: '#ffffff', fontSize: 14, fontWeight: '600' },
+  calloutBtnText: { color: N.bg, fontSize: 14, fontWeight: '600' },
 
   // Action icon rows
   actionGrid: {

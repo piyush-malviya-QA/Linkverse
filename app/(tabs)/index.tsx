@@ -325,10 +325,10 @@ export default function Index() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: N.bg },
+  container: { flex: 1, backgroundColor: N.surface },
 
   // Header
-  headerSection: { backgroundColor: N.surface, borderBottomWidth: 1, borderBottomColor: N.border },
+  headerSection: { backgroundColor: N.bg, borderBottomWidth: 1, borderBottomColor: N.rule },
   compactHeader: {
     flexDirection: 'row',
     alignItems: 'baseline',
@@ -406,7 +406,7 @@ const styles = StyleSheet.create({
   },
   tabActive: { backgroundColor: N.accent },
   tabLabel: { fontSize: 14, color: N.inkMuted, fontWeight: '500' },
-  tabLabelActive: { color: N.surface, fontWeight: '600' },
+  tabLabelActive: { color: N.bg, fontWeight: '600' },
 
   // Groups
   groupHeader: {

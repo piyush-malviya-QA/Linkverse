@@ -198,7 +198,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: N.border,
+    borderBottomColor: N.rule,
   },
   headerBack: { flexDirection: 'row', alignItems: 'center', gap: 4, padding: 6, borderRadius: 6 },
   headerBackText: { fontSize: 15, color: N.inkMuted, fontWeight: '500' },
@@ -235,7 +235,7 @@ const styles = StyleSheet.create({
     paddingRight: 8,
     marginBottom: 8,
     borderWidth: 1,
-    borderColor: N.border,
+    borderColor: N.rule,
   },
   checkbox: { padding: 10 },
   rowContent: {
