@@ -6,7 +6,7 @@ import { getLinkById, updateLink, deleteLink, getCollectionById } from '../../ut
 import { useResponsiveSize } from '../../utils/responsive';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, Image, ScrollView, StyleSheet, Text, Pressable, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -285,10 +285,10 @@ export default function LinkDetails() {
     <SafeAreaView style={styles.container} edges={['top']}>
       {/* Sticky header */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.headerBack}>
+        <Pressable onPress={() => router.back()} style={styles.headerBack}>
           <Ionicons name="chevron-back" size={15} color={N.inkMuted} />
           <Text style={styles.headerBackText}>Linkverse</Text>
-        </TouchableOpacity>
+        </Pressable>
       </View>
 
       <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: 60 + insets.bottom }]} showsVerticalScrollIndicator={false}>
@@ -315,11 +315,11 @@ export default function LinkDetails() {
           {/* Properties */}
           <View style={styles.props}>
             <PropertyRow icon="link-outline" label="URL">
-              <TouchableOpacity onPress={handleOpen}>
+              <Pressable onPress={handleOpen}>
                 <Text style={styles.urlText} numberOfLines={2}>
                   {link.url.length > 60 ? link.url.slice(0, 60) + '…' : link.url}
                 </Text>
-              </TouchableOpacity>
+              </Pressable>
             </PropertyRow>
 
             <PropertyRow icon="globe-outline" label={link.platform ? 'Platform' : 'Domain'}>
@@ -428,56 +428,56 @@ export default function LinkDetails() {
           {/* Action icon rows */}
           <View style={styles.actionGrid}>
             <View style={styles.actionRow}>
-              <TouchableOpacity onPress={handleMarkAsRead} style={styles.actionIcon}>
+              <Pressable onPress={handleMarkAsRead} style={styles.actionIcon}>
                 <Ionicons name="checkmark-circle" size={22} color={link.readAt ? N.success : N.ink} />
                 <Text style={styles.actionLabel}>Done</Text>
-              </TouchableOpacity>
-              <TouchableOpacity onPress={handleSkipResurfaceAction} style={styles.actionIcon}>
+              </Pressable>
+              <Pressable onPress={handleSkipResurfaceAction} style={styles.actionIcon}>
                 <Ionicons
                   name={link.skipResurface ? 'notifications-off' : 'notifications-off-outline'}
                   size={22}
                   color={link.skipResurface ? N.warning : N.ink}
                 />
                 <Text style={styles.actionLabel}>Mute</Text>
-              </TouchableOpacity>
-              <TouchableOpacity onPress={handleTogglePin} style={styles.actionIcon}>
+              </Pressable>
+              <Pressable onPress={handleTogglePin} style={styles.actionIcon}>
                 <Ionicons
                   name={link.pinned ? 'star' : 'star-outline'}
                   size={22}
                   color={link.pinned ? N.pinYellowText : N.ink}
                 />
                 <Text style={styles.actionLabel}>Pin</Text>
-              </TouchableOpacity>
-              <TouchableOpacity onPress={handleCopy} style={styles.actionIcon}>
+              </Pressable>
+              <Pressable onPress={handleCopy} style={styles.actionIcon}>
                 <Ionicons name="copy-outline" size={22} color={N.ink} />
                 <Text style={styles.actionLabel}>Copy</Text>
-              </TouchableOpacity>
+              </Pressable>
             </View>
             <View style={styles.actionRow}>
-              <TouchableOpacity onPress={handleShare} style={styles.actionIcon}>
+              <Pressable onPress={handleShare} style={styles.actionIcon}>
                 <Ionicons name="share-outline" size={22} color={N.ink} />
                 <Text style={styles.actionLabel}>Share</Text>
-              </TouchableOpacity>
-              <TouchableOpacity onPress={handleToggleArchive} style={styles.actionIcon}>
+              </Pressable>
+              <Pressable onPress={handleToggleArchive} style={styles.actionIcon}>
                 <Ionicons
                   name={isArchived ? 'arrow-undo-outline' : 'archive-outline'}
                   size={22}
                   color={N.ink}
                 />
                 <Text style={styles.actionLabel}>{isArchived ? 'Unarchive' : 'Archive'}</Text>
-              </TouchableOpacity>
-              <TouchableOpacity onPress={handleToggleIgnore} style={styles.actionIcon}>
+              </Pressable>
+              <Pressable onPress={handleToggleIgnore} style={styles.actionIcon}>
                 <Ionicons
                   name={link.ignored ? 'eye-off' : 'eye-outline'}
                   size={22}
                   color={link.ignored ? N.warning : N.ink}
                 />
                 <Text style={styles.actionLabel}>{link.ignored ? 'Unignore' : 'Ignore'}</Text>
-              </TouchableOpacity>
-              <TouchableOpacity onPress={handleDelete} style={styles.actionIcon}>
+              </Pressable>
+              <Pressable onPress={handleDelete} style={styles.actionIcon}>
                 <Ionicons name="trash-outline" size={22} color={N.danger} />
                 <Text style={[styles.actionLabel, { color: N.danger }]}>Delete</Text>
-              </TouchableOpacity>
+              </Pressable>
             </View>
           </View>
         </View>

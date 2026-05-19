@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, Pressable, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { N } from '../constants/theme';
 import { Tooltip } from './Tooltip';
@@ -14,10 +14,9 @@ interface CheckboxRowProps {
 
 export function CheckboxRow({ checked, onToggle, label, hint, tooltip }: CheckboxRowProps) {
   const content = (
-    <TouchableOpacity
+    <Pressable
       style={styles.row}
       onPress={onToggle}
-      activeOpacity={0.7}
       accessibilityRole="checkbox"
       accessibilityState={{ checked }}
       accessibilityLabel={label}
@@ -29,7 +28,7 @@ export function CheckboxRow({ checked, onToggle, label, hint, tooltip }: Checkbo
         <Text style={[styles.label, checked && styles.labelChecked]}>{label}</Text>
         {hint ? <Text style={styles.hint}>{hint}</Text> : null}
       </View>
-    </TouchableOpacity>
+    </Pressable>
   );
 
   if (tooltip) {

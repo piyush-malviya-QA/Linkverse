@@ -7,7 +7,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TouchableOpacity,
+  Pressable,
   View,
 } from 'react-native';
 import ShareModule from '../modules/share-module';
@@ -296,9 +296,9 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
     <SafeAreaView style={styles.container} edges={['top']}>
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={handleClose} style={styles.closeBtn}>
+        <Pressable onPress={handleClose} style={styles.closeBtn}>
           <Ionicons name="close" size={20} color={N.inkMuted} />
-        </TouchableOpacity>
+        </Pressable>
         <Text style={styles.headerTitle}>Quick Save</Text>
         <View style={styles.closeBtn} />
       </View>
@@ -365,11 +365,10 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
                   { key: '1week',    emoji: '📅', label: '1 week' },
                   { key: '1month',   emoji: '🚩', label: '1 month' },
                 ] as const).map(({ key, emoji, label }) => (
-                  <TouchableOpacity
+                  <Pressable
                     key={key}
                     style={styles.reminderOption}
                     onPress={() => setReminderChoice(key)}
-                    activeOpacity={0.7}
                   >
                     <Ionicons
                       name={reminderChoice === key ? 'radio-button-on' : 'radio-button-off'}
@@ -380,7 +379,7 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
                     <Text style={[styles.reminderLabel, reminderChoice === key && styles.reminderLabelActive]}>
                       {label}
                     </Text>
-                  </TouchableOpacity>
+                  </Pressable>
                 ))}
               </View>
             )}

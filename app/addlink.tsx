@@ -13,7 +13,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  TouchableOpacity,
+  Pressable,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -433,9 +433,9 @@ export default function AddLink() {
               editable={!isAnalyzing}
             />
             {url && !isAnalyzing ? (
-              <TouchableOpacity onPress={() => handleUrlChange('')}>
+              <Pressable onPress={() => handleUrlChange('')}>
                 <Ionicons name="close-circle" size={16} color={N.inkFaint} />
-              </TouchableOpacity>
+              </Pressable>
             ) : null}
           </View>
 
@@ -488,11 +488,10 @@ export default function AddLink() {
                       { key: '1week',    emoji: '📅', label: '1 week' },
                       { key: '1month',   emoji: '🚩', label: '1 month' },
                     ] as const).map(({ key, emoji, label }) => (
-                      <TouchableOpacity
+                      <Pressable
                         key={key}
                         style={styles.reminderOption}
                         onPress={() => setReminderChoice(key)}
-                        activeOpacity={0.7}
                       >
                         <Ionicons
                           name={reminderChoice === key ? 'radio-button-on' : 'radio-button-off'}
@@ -503,7 +502,7 @@ export default function AddLink() {
                         <Text style={[styles.reminderLabel, reminderChoice === key && styles.reminderLabelActive]}>
                           {label}
                         </Text>
-                      </TouchableOpacity>
+                      </Pressable>
                     ))}
                   </View>
                 )}
