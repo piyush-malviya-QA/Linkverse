@@ -11,6 +11,8 @@ import './quicksaveEntry';
 import { setupDeepLinking, setupShareIntents } from '../utils/shareHandler';
 import { initDb } from '../utils/db';
 import { registerBackgroundTask } from '../utils/backgroundLinkChecker';
+import { scheduleCatchupForExistingLinks } from '../utils/notificationScheduler';
+import { getLinksWithPendingResurface } from '../utils/db';
 import * as Sentry from '@sentry/react-native';
 import { Button } from '../components/Button';
 
@@ -73,7 +75,19 @@ export default Sentry.wrap(function RootLayout() {
   }, []);
 
   useEffect(() => {
-    initDb().catch(err => {
+    initDb().then(async (justRanV8) => {
+      if (justRanV8) {
+        try {
+          const now = new Date().toISOString();
+          const pendingLinks = await getLinksWithPendingResurface(now);
+          if (pendingLinks.length > 0) {
+            await scheduleCatchupForExistingLinks(pendingLinks);
+          }
+        } catch (e) {
+          console.warn('Catch-up scheduling failed:', e);
+        }
+      }
+    }).catch(err => {
       console.error('[RootLayout] DB init failed:', err);
       setDbInitError(err instanceof Error ? err.message : 'Database initialization failed');
     });
@@ -82,7 +96,7 @@ export default Sentry.wrap(function RootLayout() {
 
     const responseSub = Notifications.addNotificationResponseReceivedListener(response => {
       const data = response.notification.request.content.data as {
-        type: 'success' | 'duplicate' | 'failure' | 'resurface';
+        type: 'success' | 'duplicate' | 'failure' | 'resurface' | 'reminder' | 'deadLinks';
         linkId?: string;
         sharedUrl?: string;
         count?: number;
@@ -99,6 +113,10 @@ export default Sentry.wrap(function RootLayout() {
         });
       } else if (data.type === 'resurface') {
         router.push('/resurface' as any);
+      } else if (data.type === 'reminder' && data.linkId) {
+        router.push(`/links/${data.linkId}`);
+      } else if (data.type === 'deadLinks') {
+        router.push('/deadlinks');
       }
     });
 
@@ -143,6 +161,7 @@ export default Sentry.wrap(function RootLayout() {
           <Stack.Screen name="deadlinks" options={{ headerShown: false }} />
           <Stack.Screen name="resurface" options={{ headerShown: false, animation: 'fade' }} />
           <Stack.Screen name="addlink" options={{ headerShown: false }} />
+          <Stack.Screen name="settings" options={{ headerShown: false }} />
         </Stack>
       </GestureHandlerRootView>
     </SafeAreaProvider>
