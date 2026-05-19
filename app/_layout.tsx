@@ -119,14 +119,13 @@ export default Sentry.wrap(function RootLayout() {
       }
     });
 
-    const shareCleanup = setupShareIntents();
+    setupShareIntents();
 
     const timer = setTimeout(() => {
       setupDeepLinking();
     }, 100);
 
     return () => {
-      shareCleanup?.();
       clearTimeout(timer);
       responseSub.remove();
     };

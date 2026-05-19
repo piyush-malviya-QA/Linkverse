@@ -19,6 +19,23 @@ function isShortenerDomain(url: string): boolean {
     }
 }
 
+function getResolvedUrl(response: Response, originalUrl: string): string {
+    if (response.url && response.url !== originalUrl) {
+        return response.url;
+    }
+
+    const location = response.headers.get('location');
+    if (location) {
+        try {
+            return new URL(location, originalUrl).href;
+        } catch {
+            // fall through to originalUrl
+        }
+    }
+
+    return response.url || originalUrl;
+}
+
 function evaluateResponse(response: Response): {
     status: 'ok' | 'dead' | 'unknown';
     httpStatus: number;
@@ -80,7 +97,7 @@ export async function resolveUrl(url: string): Promise<{
         const evalResult = evaluateResponse(response);
         console.log('[resolveUrl]', response.ok ? '✓' : '✗', 'status:', evalResult.status, 'httpStatus:', evalResult.httpStatus);
         return {
-            resolvedUrl: response.url || url,
+            resolvedUrl: getResolvedUrl(response, url),
             originalUrl: url,
             isShortened,
             ...evalResult,
@@ -91,7 +108,7 @@ export async function resolveUrl(url: string): Promise<{
             const evalResult = evaluateResponse(response);
             console.log('[resolveUrl] GET fallback →', evalResult.status, 'httpStatus:', evalResult.httpStatus);
             return {
-                resolvedUrl: response.url || url,
+                resolvedUrl: getResolvedUrl(response, url),
                 originalUrl: url,
                 isShortened,
                 ...evalResult,
