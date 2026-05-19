@@ -6,7 +6,7 @@ import { getLinkById, updateLink, deleteLink, getCollectionById } from '../../ut
 import { useResponsiveSize } from '../../utils/responsive';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Image, ScrollView, StyleSheet, Text, Pressable, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, ScrollView, StyleSheet, Text, Pressable, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -16,6 +16,7 @@ import { getSavedAtLabel } from '../../components/LinkCard';
 import { advanceInterval, handleMarkRead, handleSkipResurface } from '../../utils/resurfaceEngine';
 import { cancelLinkReminder, rescheduleOnIntervalAdvance } from '../../utils/notificationScheduler';
 import { Button } from '../../components/Button';
+import { retryLinkAnalysis } from '../../utils/retryAnalysis';
 
 function PropertyRow({
   icon,
@@ -115,6 +116,7 @@ export default function LinkDetails() {
   const [collection, setCollection] = useState<Collection | null>(null);
   const [loading, setLoading] = useState(true);
   const [descExpanded, setDescExpanded] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const { insets, scale } = useResponsiveSize();
 
   const toggleDesc = () => {
@@ -251,6 +253,24 @@ export default function LinkDetails() {
 
   const handleOpen = () => {
     if (link?.url) Linking.openURL(link.url);
+  };
+
+  const handleRetryAnalysis = async () => {
+    if (!link) return;
+    setRetrying(true);
+    try {
+      const result = await retryLinkAnalysis(link.id);
+      if (result.success) {
+        setLink(prev => prev ? { ...prev, ...result.updatedFields } : prev);
+        Alert.alert('Success', 'Link preview has been refreshed');
+      } else {
+        Alert.alert('Error', result.error || 'Failed to refresh preview');
+      }
+    } catch {
+      Alert.alert('Error', 'Failed to refresh preview');
+    } finally {
+      setRetrying(false);
+    }
   };
 
   if (loading) {
@@ -485,6 +505,24 @@ export default function LinkDetails() {
               </Pressable>
             </View>
           </View>
+
+          {/* Retry Analysis — temporary button */}
+          <View style={styles.retrySection}>
+            <Pressable
+              onPress={handleRetryAnalysis}
+              disabled={retrying}
+              style={[styles.retryButton, retrying && styles.retryButtonDisabled]}
+            >
+              {retrying ? (
+                <ActivityIndicator size="small" color={N.inkMuted} />
+              ) : (
+                <Ionicons name="refresh-outline" size={18} color={N.accent} />
+              )}
+              <Text style={[styles.retryLabel, retrying && styles.retryLabelDisabled]}>
+                {retrying ? 'Refreshing preview…' : 'Refresh Preview'}
+              </Text>
+            </Pressable>
+          </View>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -680,5 +718,36 @@ const styles = StyleSheet.create({
     fontSize: 10,
     color: N.inkMuted,
     textAlign: 'center',
+  },
+
+  // Retry section
+  retrySection: {
+    marginHorizontal: 4,
+    marginTop: 12,
+    marginBottom: 8,
+  },
+  retryButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: N.accent,
+    backgroundColor: 'transparent',
+  },
+  retryButtonDisabled: {
+    borderColor: N.inkMuted,
+    opacity: 0.5,
+  },
+  retryLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: N.accent,
+  },
+  retryLabelDisabled: {
+    color: N.inkMuted,
   },
 });
