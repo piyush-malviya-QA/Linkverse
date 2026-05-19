@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Link } from '../interfaces/interfaces';
 import { N } from '../constants/theme';
 import { useResponsiveSize } from '../utils/responsive';
+import { decodeHtmlEntities } from '../utils/sanitizeText';
 
 interface LinkRowProps {
   link: Link;
@@ -72,7 +73,7 @@ export const LinkCard: React.FC<LinkRowProps> = ({ link, onOpen }) => {
               <Ionicons name="star" size={11} color={N.pinYellowText} style={styles.pinIcon} />
             )}
             <Text style={styles.title} numberOfLines={2}>
-              {link.title}
+              {decodeHtmlEntities(link.title)}
             </Text>
           </View>
           {link.tags && link.tags.length > 0 && (
