@@ -13,7 +13,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { Link as LinkType, Collection } from '../../interfaces/interfaces';
 import { N } from '../../constants/theme';
 import { getSavedAtLabel } from '../../components/LinkCard';
-import { handleMarkRead, handleSkipResurface } from '../../utils/resurfaceEngine';
+import { advanceInterval, handleMarkRead, handleSkipResurface } from '../../utils/resurfaceEngine';
+import { cancelLinkReminder, rescheduleOnIntervalAdvance } from '../../utils/notificationScheduler';
 import { Button } from '../../components/Button';
 
 function PropertyRow({
@@ -180,6 +181,21 @@ export default function LinkDetails() {
       const changes = handleMarkRead(link);
       await updateLink(link.id, changes);
       setLink(prev => prev ? { ...prev, ...changes } : prev);
+
+      const current = link as LinkType;
+      const { nextAt } = advanceInterval(current);
+      if (nextAt && current.resurfaceEnabled && !current.skipResurface) {
+        const updated = { ...current, ...changes, nextResurfaceAt: null };
+        const notifId = await rescheduleOnIntervalAdvance(updated, nextAt);
+        if (notifId) {
+          await updateLink(current.id, { notificationId: notifId });
+          setLink(prev => prev ? { ...prev, notificationId: notifId } : prev);
+        }
+      } else {
+        await cancelLinkReminder(current);
+        await updateLink(current.id, { notificationId: undefined });
+        setLink(prev => prev ? { ...prev, notificationId: undefined } : prev);
+      }
     } catch {
       Alert.alert('Error', 'Failed to update');
     }
@@ -191,6 +207,10 @@ export default function LinkDetails() {
       const changes = handleSkipResurface(link);
       await updateLink(link.id, changes);
       setLink(prev => prev ? { ...prev, ...changes } : prev);
+
+      await cancelLinkReminder(link as LinkType);
+      await updateLink(link.id, { notificationId: undefined } as any);
+      setLink(prev => prev ? { ...prev, notificationId: undefined } : prev);
     } catch {
       Alert.alert('Error', 'Failed to update');
     }
