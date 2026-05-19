@@ -227,6 +227,12 @@ notificationId?: string;
 
 ### 12. `app/quicksave.tsx` & `app/addlink.tsx` — Modified
 
+On mount / when the reminder section renders:
+- Read `settings_default_reminder` from AsyncStorage
+- Pre-fill `resurfaceEnabled` and `reminderChoice` accordingly:
+  - `'none'` → "Just keep it" checked, `resurfaceEnabled: false`
+  - `'tomorrow'` / `'1week'` / `'1month'` → corresponding radio selected, `resurfaceEnabled: true`
+
 After saving a link with `resurfaceEnabled: true`:
 - Call `scheduleLinkReminder(link)` with the saved link object (including the newly computed `nextResurfaceAt`)
 - Store the returned `notificationId` by updating the link row via `updateLink({ ...link, notificationId })`
@@ -235,6 +241,19 @@ After saving a link with `resurfaceEnabled: true`:
 
 - **Done action (`handleMarkAsRead`):** After advancing interval and computing new `nextResurfaceAt`, call `rescheduleOnIntervalAdvance(link, newNextAt)` + update the link row with the new `notificationId`
 - **Mute action (`handleSkipResurfaceAction`):** Call `cancelLinkReminder(link)` + update link row with `notificationId: null`
+
+### 14. `utils/sanitizeText.ts` — New
+
+Decodes HTML entities from titles and descriptions before they reach the UI. The regex fast path in `fetchLinkMetadata` (`utils/linkPreview.ts`) captures raw entity strings like `&#039;` and `&amp;` without decoding them.
+
+**`decodeHtmlEntities(text: string): string`**
+- Maps: `&amp;` → `&`, `&lt;` → `<`, `&gt;` → `>`, `&quot;` → `"`, `&#039;` → `'`, `&#x27;` → `'`, `&apos;` → `'`
+- Regex-based decoder — no external dependency needed
+- Idempotent: safe to call on already-clean text
+
+**Applied in two places:**
+1. **At save time** — `utils/linkPreview.ts:extractWithRegex()` calls `decodeHtmlEntities()` on the extracted `title` and `description` before returning them. Ensures all data entering the DB is clean.
+2. **At display time** — `components/LinkCard.tsx` and preview cards in `quicksave.tsx`/`addlink.tsx` call `decodeHtmlEntities()` as a safety net for any existing data that may still have raw entities.
 
 ---
 
@@ -351,6 +370,11 @@ app/_layout.tsx (after DB init, when V8 migration just ran)
 ### Dead link notification without data
 - Metadata field can be long — truncate title to one line in notification body
 
+### HTML entities in titles/descriptions
+- `decodeHtmlEntities()` handles `&amp;`, `&lt;`, `&gt;`, `&quot;`, `&#039;`, `&#x27;`, `&apos;`
+- Called at save time (`extractWithRegex`) and display time (`LinkCard`, previews) for defense-in-depth
+- Already-decoded text passes through unchanged (idempotent)
+
 ---
 
 ## Migration Plan
@@ -373,8 +397,10 @@ app/_layout.tsx (after DB init, when V8 migration just ran)
 
 - **Unit:** `checkStaleLinks` with mocked DB and `checkLinkStatus`
 - **Unit:** `scheduleLinkReminder` with mocked `expo-notifications`
+- **Unit:** `decodeHtmlEntities` — verify `&#039;` → `'`, `&amp;` → `&`, idempotent on clean text
 - **Integration:** Save a link with reminder → verify notification is scheduled → mark as Done → verify old cancelled, new scheduled
 - **Integration:** Toggle settings OFF → verify all notifications cancelled
+- **Manual:** Save a link with `&#039;` in title → verify clean title in card and preview
 - **Manual:** Verify drawer navigation works on both iOS and Android
 - **Manual:** Kill app, wait for `nextResurfaceAt`, verify notification fires
 - **Manual:** Background task finds dead links → verify notification fires and tapping it opens /deadlinks
