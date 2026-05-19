@@ -7,7 +7,8 @@ const SHORTENER_DOMAINS = new Set([
     'dl.flipkart.com', 'fkrt.co', 'flipkart.com',
 ]);
 
-const FETCH_TIMEOUT_MS = 15000;
+const FIRST_ATTEMPT_TIMEOUT_MS = 5000;
+const RETRY_TIMEOUT_MS = 10000;
 
 function isShortenerDomain(url: string): boolean {
     try {
@@ -18,54 +19,114 @@ function isShortenerDomain(url: string): boolean {
     }
 }
 
+function evaluateResponse(response: Response): {
+    status: 'ok' | 'dead' | 'unknown';
+    httpStatus: number;
+    isAuthGated: boolean;
+} {
+    const code = response.status;
+    if (code === 401 || code === 403 || code === 429) {
+        return { status: 'unknown', httpStatus: code, isAuthGated: true };
+    }
+    if (code === 404 || code === 410 || code >= 500) {
+        return { status: 'dead', httpStatus: code, isAuthGated: false };
+    }
+    if (code >= 200 && code < 400) {
+        return { status: 'ok', httpStatus: code, isAuthGated: false };
+    }
+    return { status: 'unknown', httpStatus: code, isAuthGated: false };
+}
+
+async function doFetch(url: string, method: 'HEAD' | 'GET', timeoutMs: number): Promise<Response> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+        const response = await fetch(url, {
+            method,
+            redirect: 'follow',
+            signal: controller.signal,
+            headers: getHeadersWithUserAgent(),
+        });
+        return response;
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+async function fetchWithRetry(url: string, method: 'HEAD' | 'GET'): Promise<Response> {
+    try {
+        return await doFetch(url, method, FIRST_ATTEMPT_TIMEOUT_MS);
+    } catch {
+        return await doFetch(url, method, RETRY_TIMEOUT_MS);
+    }
+}
+
 export async function resolveUrl(url: string): Promise<{
     resolvedUrl: string;
     originalUrl: string;
     isShortened: boolean;
+    httpStatus: number;
+    status: 'ok' | 'dead' | 'unknown';
+    isAuthGated: boolean;
 }> {
     console.log('[resolveUrl] ▶ input:', url);
     const isShortened = isShortenerDomain(url);
 
-    const doFetch = async (method: 'HEAD' | 'GET'): Promise<Response> => {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
-        try {
-            console.log('[resolveUrl] fetching', method, url);
-            const response = await fetch(url, {
-                method,
-                redirect: 'follow',
-                signal: controller.signal,
-                headers: getHeadersWithUserAgent(),
-            });
-            console.log('[resolveUrl]', method, 'response status:', response.status, 'ok:', response.ok);
-            return response;
-        } finally {
-            clearTimeout(timer);
-        }
-    };
-
     try {
-        let response = await doFetch('HEAD');
-        if (!response.ok) {
-            response = await doFetch('GET');
+        let response = await fetchWithRetry(url, 'HEAD');
+        if (!response.ok && response.status !== 401 && response.status !== 403 && response.status !== 429) {
+            response = await fetchWithRetry(url, 'GET');
         }
-
-        const result = { resolvedUrl: response.url || url, originalUrl: url, isShortened };
-        console.log('[resolveUrl] returned:', JSON.stringify(result));
-        return result;
+        const evalResult = evaluateResponse(response);
+        console.log('[resolveUrl]', response.ok ? '✓' : '✗', 'status:', evalResult.status, 'httpStatus:', evalResult.httpStatus);
+        return {
+            resolvedUrl: response.url || url,
+            originalUrl: url,
+            isShortened,
+            ...evalResult,
+        };
     } catch {
-        // HEAD threw (timeout / network error) — try GET before giving up
-        console.warn('[resolveUrl] HEAD failed, trying GET fallback');
         try {
-            const response = await doFetch('GET');
-            const result = { resolvedUrl: response.url || url, originalUrl: url, isShortened };
-            console.log('[resolveUrl] returned (GET fallback):', JSON.stringify(result));
-            return result;
+            const response = await fetchWithRetry(url, 'GET');
+            const evalResult = evaluateResponse(response);
+            console.log('[resolveUrl] GET fallback →', evalResult.status, 'httpStatus:', evalResult.httpStatus);
+            return {
+                resolvedUrl: response.url || url,
+                originalUrl: url,
+                isShortened,
+                ...evalResult,
+            };
         } catch (e) {
-            console.warn('[resolveUrl] GET also failed, using original URL:', e);
-            const result = { resolvedUrl: url, originalUrl: url, isShortened };
-            console.log('[resolveUrl] returned:', JSON.stringify(result));
-            return result;
+            console.warn('[resolveUrl] all attempts failed, returning unknown:', e);
+            return {
+                resolvedUrl: url,
+                originalUrl: url,
+                isShortened,
+                httpStatus: 0,
+                status: 'unknown',
+                isAuthGated: false,
+            };
+        }
+    }
+}
+
+export async function checkUrlStatus(url: string): Promise<{
+    status: 'ok' | 'dead' | 'unknown';
+    httpStatus: number;
+    isAuthGated: boolean;
+}> {
+    try {
+        let response = await fetchWithRetry(url, 'HEAD');
+        if (!response.ok && response.status !== 401 && response.status !== 403 && response.status !== 429) {
+            response = await fetchWithRetry(url, 'GET');
+        }
+        return evaluateResponse(response);
+    } catch {
+        try {
+            const response = await fetchWithRetry(url, 'GET');
+            return evaluateResponse(response);
+        } catch {
+            return { status: 'unknown', httpStatus: 0, isAuthGated: false };
         }
     }
 }

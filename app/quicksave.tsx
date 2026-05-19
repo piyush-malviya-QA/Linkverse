@@ -18,7 +18,6 @@ import { fetchLinkMetadata } from '../utils/linkPreview';
 import { Link } from '../interfaces/interfaces';
 import { generateLinkId } from '../utils/idGenerator';
 import { resolveUrl } from '../utils/urlResolver';
-import { checkLinkStatus } from '../utils/linkChecker';
 import { fetchOEmbed } from '../utils/oEmbed';
 import { getPlatform } from '../utils/getPlatform';
 import { saveLinkWithDuplicateCheck, getDistinctTags, waitForDb, getCollectionById, findByUrl } from '../utils/db';
@@ -81,10 +80,14 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
         return;
       }
 
-      const { resolvedUrl, originalUrl, isShortened } = await resolveUrl(formatted);
-      console.log('[quicksave analyze] resolveUrl → resolvedUrl:', resolvedUrl, '| originalUrl:', originalUrl, '| isShortened:', isShortened);
+      const { resolvedUrl, originalUrl, isShortened, status, httpStatus, isAuthGated } = await resolveUrl(formatted);
+      console.log('[quicksave analyze] resolveUrl → resolvedUrl:', resolvedUrl, '| originalUrl:', originalUrl, '| isShortened:', isShortened, '| status:', status, '| httpStatus:', httpStatus, '| isAuthGated:', isAuthGated);
 
-      const existing = await findByUrl(formatted);
+      const [existing, existingResolved, oEmbed] = await Promise.all([
+        findByUrl(formatted),
+        findByUrl(resolvedUrl),
+        fetchOEmbed(resolvedUrl),
+      ]);
       console.log('[quicksave analyze] findByUrl(original) →', existing ? JSON.stringify(existing) : 'null');
       if (existing) {
         setError('Already saved');
@@ -92,7 +95,6 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
         return;
       }
 
-      const existingResolved = await findByUrl(resolvedUrl);
       console.log('[quicksave analyze] findByUrl(resolved) →', existingResolved ? JSON.stringify(existingResolved) : 'null');
       if (existingResolved) {
         setError('Already saved');
@@ -100,12 +102,7 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
         return;
       }
 
-      const { status, httpStatus, isAuthGated } = await checkLinkStatus(resolvedUrl);
-      console.log('[quicksave analyze] checkLinkStatus → status:', status, '| httpStatus:', httpStatus, '| isAuthGated:', isAuthGated);
-      // Note: dead-link status is recorded on the saved row; the daily
-      // background checker honors the `ignored` flag to skip re-checks.
-      // Quick Save itself does not gate on `ignored`, so toggling that
-      // checkbox never re-runs analyze.
+      console.log('[quicksave analyze] oEmbed → provider:', oEmbed?.provider, '| title:', oEmbed?.title, '| author:', oEmbed?.author, '| thumbnail:', oEmbed?.thumbnail);
 
       let pTitle = 'Link';
       let pDesc = '';
@@ -113,9 +110,7 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
       let favicon: string | null = null;
       let oEmbedAuthor: string | null = null;
 
-      const oEmbed = await fetchOEmbed(resolvedUrl);
       if (oEmbed) {
-        console.log('[quicksave analyze] oEmbed → provider:', oEmbed.provider, '| title:', oEmbed.title, '| author:', oEmbed.author, '| thumbnail:', oEmbed.thumbnail);
         oEmbedAuthor = oEmbed.author;
         pTitle = oEmbed.title || 'Link';
         pImage = oEmbed.thumbnail;

@@ -21,7 +21,6 @@ import { Link } from '../interfaces/interfaces';
 import { generateLinkId } from '../utils/idGenerator';
 import { fetchLinkMetadata } from '../utils/linkPreview';
 import { resolveUrl } from '../utils/urlResolver';
-import { checkLinkStatus } from '../utils/linkChecker';
 import { fetchOEmbed } from '../utils/oEmbed';
 import { getPlatform } from '../utils/getPlatform';
 import { N } from '../constants/theme';
@@ -121,13 +120,14 @@ export default function AddLink() {
     try {
       console.log('[analyzeUrl] ▶ input:', validation.url);
 
-      const { resolvedUrl, originalUrl, isShortened } = await resolveUrl(validation.url!);
+      const { resolvedUrl, originalUrl, isShortened, status, isAuthGated } = await resolveUrl(validation.url!);
       if (!isMountedRef.current) return;
-      console.log('[analyzeUrl] resolveUrl → resolvedUrl:', resolvedUrl, '| originalUrl:', originalUrl, '| isShortened:', isShortened);
+      console.log('[analyzeUrl] resolveUrl → resolvedUrl:', resolvedUrl, '| originalUrl:', originalUrl, '| isShortened:', isShortened, '| status:', status, '| isAuthGated:', isAuthGated);
 
-      const [existingByOriginal, existingByResolved] = await Promise.all([
+      const [existingByOriginal, existingByResolved, oEmbed] = await Promise.all([
         findByUrl(validation.url!),
         findByUrl(resolvedUrl),
+        fetchOEmbed(resolvedUrl),
       ]);
       if (existingByOriginal || existingByResolved) {
         setUrlError('This link already exists in your collection');
@@ -139,9 +139,7 @@ export default function AddLink() {
         return;
       }
 
-      const { status, isAuthGated } = await checkLinkStatus(resolvedUrl);
-      if (!isMountedRef.current) return;
-      console.log('[checkLinkStatus] status:', status, '| authGated:', isAuthGated);
+      console.log('[analyzeUrl] status:', status, '| authGated:', isAuthGated);
 
       if (status === 'dead') {
         if (!ignored) {
@@ -158,7 +156,6 @@ export default function AddLink() {
       let favicon: string | null = null;
 
       let oEmbedAuthor: string | null = null;
-      const oEmbed = await fetchOEmbed(resolvedUrl);
       if (oEmbed) {
         console.log('[oEmbed] ✓ provider:', oEmbed.provider, '| title:', oEmbed.title, '| author:', oEmbed.author, '| thumbnail:', oEmbed.thumbnail);
         oEmbedAuthor = oEmbed.author;

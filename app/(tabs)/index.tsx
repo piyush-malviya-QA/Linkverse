@@ -17,7 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Notifications from 'expo-notifications';
 import { LinkCard, getSavedDay } from '../../components/LinkCard';
 import { Link as LinkType } from '../../interfaces/interfaces';
-import { checkLinkStatus } from '../../utils/linkChecker';
+import { checkUrlStatus } from '../../utils/urlResolver';
 import { N } from '../../constants/theme';
 import { useResponsiveSize } from '../../utils/responsive';
 import { getTodaysPicks } from '../../utils/resurfaceEngine';
@@ -48,7 +48,7 @@ async function repingStaleLinks(links: LinkType[]): Promise<number> {
     const batch = stale.slice(i, i + BATCH_SIZE);
     await Promise.all(
       batch.map(async link => {
-        const { status } = await checkLinkStatus(link.url);
+        const { status } = await checkUrlStatus(link.url);
         const lastCheckedAt = new Date().toISOString();
         const changes: Partial<LinkType> = { lastCheckedAt };
         if ((link.status ?? 'unknown') !== status) changes.status = status;

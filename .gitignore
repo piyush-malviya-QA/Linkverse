@@ -54,5 +54,4 @@ __tests__/
 .env.local
 
 .env.local
-.superpowers/brainstorm/17132-1779096950/state/server.log
-
+.superpowers/

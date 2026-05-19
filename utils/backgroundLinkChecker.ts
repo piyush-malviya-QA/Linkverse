@@ -3,7 +3,7 @@ import * as BackgroundTask from 'expo-background-task';
 import * as Notifications from 'expo-notifications';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getLinks, updateLink, getEligibleResurfaceLinks } from './db';
-import { checkLinkStatus } from './linkChecker';
+import { checkUrlStatus } from './urlResolver';
 import { Link } from '../interfaces/interfaces';
 
 const TASK_NAME = 'LINKVERSE_STALE_LINK_CHECK';
@@ -32,7 +32,7 @@ async function repingStaleLinks(links: Link[]): Promise<number> {
     await Promise.all(
       batch.map(async link => {
         try {
-          const { status } = await checkLinkStatus(link.url);
+          const { status } = await checkUrlStatus(link.url);
           const lastCheckedAt = new Date().toISOString();
           const changes: Partial<Link> = { lastCheckedAt };
           if ((link.status ?? 'unknown') !== status) changes.status = status;
