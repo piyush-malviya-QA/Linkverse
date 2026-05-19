@@ -12,10 +12,11 @@ const MIGRATION_KEY_V4 = 'db_migrated_v4';
 const MIGRATION_KEY_V5 = 'db_migrated_v5';
 const MIGRATION_KEY_V6 = 'db_migrated_v6';
 const MIGRATION_KEY_V7 = 'db_migrated_v7';
+const MIGRATION_KEY_V8 = 'db_migrated_v8';
 const LEGACY_FILE_URI = FileSystem.documentDirectory + 'links.json';
 
 let _dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
-let _initPromise: Promise<void> | null = null;
+let _initPromise: Promise<boolean> | null = null;
 
 function getDb(): Promise<SQLite.SQLiteDatabase> {
   if (!_dbPromise) {
@@ -35,7 +36,7 @@ export async function waitForDb(): Promise<void> {
   }
 }
 
-export async function initDb(): Promise<void> {
+export async function initDb(): Promise<boolean> {
   if (_initPromise) {
     return _initPromise;
   }
@@ -70,6 +71,8 @@ export async function initDb(): Promise<void> {
   await runMigrationV5(db);
   await runMigrationV6(db);
   await runMigrationV7(db);
+  const justRanV8 = await runMigrationV8(db);
+  return justRanV8;
   })();
   return _initPromise;
 }
@@ -237,6 +240,20 @@ async function runMigrationV7(db: SQLite.SQLiteDatabase): Promise<void> {
   await AsyncStorage.setItem(MIGRATION_KEY_V7, 'true');
 }
 
+async function runMigrationV8(db: SQLite.SQLiteDatabase): Promise<boolean> {
+  const already = await AsyncStorage.getItem(MIGRATION_KEY_V8);
+  if (already === 'true') return false;
+
+  try {
+    await db.execAsync('ALTER TABLE links ADD COLUMN notification_id TEXT;');
+  } catch {
+    // Column already exists — safe to ignore
+  }
+
+  await AsyncStorage.setItem(MIGRATION_KEY_V8, 'true');
+  return true;
+}
+
 function rowToLink(row: Record<string, unknown>): Link {
   return {
     id: row.id as string,
@@ -265,6 +282,7 @@ function rowToLink(row: Record<string, unknown>): Link {
     reminderChoice: (row.reminder_choice as Link['reminderChoice']) ?? undefined,
     readAt: (row.read_at as string) ?? undefined,
     skipResurface: row.skip_resurface === 1,
+    notificationId: (row.notification_id as string) ?? undefined,
   };
 }
 
@@ -300,8 +318,8 @@ export async function saveLink(link: Link): Promise<boolean> {
     `INSERT OR IGNORE INTO links
       (id, url, original_url, status, title, description, domain,
        platform, platform_icon, image, favicon, created_at, pinned, state, tags, author, ignored, collection_id,
-       resurface_enabled, resurface_interval_idx, reminder_choice, next_resurface_at, skip_resurface)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       resurface_enabled, resurface_interval_idx, reminder_choice, next_resurface_at, skip_resurface, notification_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       link.id,
       link.url,
@@ -326,6 +344,7 @@ export async function saveLink(link: Link): Promise<boolean> {
       link.reminderChoice ?? null,
       link.nextResurfaceAt ?? null,
       link.skipResurface ? 1 : 0,
+      link.notificationId ?? null,
     ]
   );
   return (result.changes ?? 0) > 0;
@@ -347,8 +366,8 @@ export async function saveLinkWithDuplicateCheck(link: Link): Promise<{ success:
       `INSERT INTO links
         (id, url, original_url, status, title, description, domain,
          platform, platform_icon, image, favicon, created_at, pinned, state, tags, author, ignored, collection_id,
-         resurface_enabled, resurface_interval_idx, reminder_choice, next_resurface_at, skip_resurface)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          resurface_enabled, resurface_interval_idx, reminder_choice, next_resurface_at, skip_resurface, notification_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         link.id,
         link.url,
@@ -373,6 +392,7 @@ export async function saveLinkWithDuplicateCheck(link: Link): Promise<{ success:
         link.reminderChoice ?? null,
         link.nextResurfaceAt ?? null,
         link.skipResurface ? 1 : 0,
+        link.notificationId ?? null,
       ]
     );
     outcome = { success: (result.changes ?? 0) > 0, duplicate: false };
@@ -407,6 +427,7 @@ export async function updateLink(id: string, changes: Partial<Link>): Promise<vo
     reminderChoice: 'reminder_choice',
     readAt: 'read_at',
     skipResurface: 'skip_resurface',
+    notificationId: 'notification_id',
   };
 
   const setClauses: string[] = [];
@@ -547,6 +568,24 @@ export async function getEligibleResurfaceLinks(now: Date): Promise<Link[]> {
        AND next_resurface_at <= ?
      ORDER BY created_at DESC`,
     [nowIso]
+  );
+  return rows.map(rowToLink).filter(link => {
+    if (link.status === 'dead' && !link.ignored) return false;
+    return true;
+  });
+}
+
+export async function getLinksWithPendingResurface(now: string): Promise<Link[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<Record<string, unknown>>(
+    `SELECT * FROM links
+     WHERE resurface_enabled = 1
+       AND skip_resurface = 0
+       AND state != 'archived'
+       AND next_resurface_at > ?
+       AND notification_id IS NULL
+     ORDER BY next_resurface_at ASC`,
+    [now]
   );
   return rows.map(rowToLink).filter(link => {
     if (link.status === 'dead' && !link.ignored) return false;
