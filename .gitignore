@@ -54,7 +54,5 @@ __tests__/
 .env.local
 
 .env.local
-.superpowers/brainstorm/17132-1779096950/state/server-stopped
-.gitignore
 .superpowers/brainstorm/17132-1779096950/state/server.log
-.superpowers/brainstorm/17132-1779096950/state/server.pid
+
