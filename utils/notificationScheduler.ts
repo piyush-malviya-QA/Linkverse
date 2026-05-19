@@ -16,7 +16,10 @@ export async function scheduleLinkReminder(link: Link): Promise<string | null> {
           : link.title,
         data: { type: 'reminder', linkId: link.id },
       },
-      trigger: { date: new Date(link.nextResurfaceAt) } as any,
+      trigger: {
+        type: 'date' as any,
+        date: new Date(link.nextResurfaceAt),
+      },
     });
 
     if (link.id) {

@@ -1,12 +1,10 @@
 import { Tabs, router } from 'expo-router';
-import { useColorScheme, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useColorScheme, StyleSheet, Text, TouchableOpacity, View, Animated } from 'react-native';
 import { Provider as PaperProvider } from 'react-native-paper';
-import { lightTheme, darkTheme } from '../../constants/theme';
-import { N } from '../../constants/theme';
+import { lightTheme, darkTheme, N } from '../../constants/theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated } from 'react-native';
 
 const DRAWER_WIDTH = 280;
 

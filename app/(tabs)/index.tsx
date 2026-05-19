@@ -18,7 +18,7 @@ import { LinkCard, getSavedDay } from '../../components/LinkCard';
 import { Link as LinkType } from '../../interfaces/interfaces';
 import { N } from '../../constants/theme';
 import { useResponsiveSize } from '../../utils/responsive';
-import { getTodaysPicks } from '../../utils/resurfaceEngine';
+
 import { TabView } from 'react-native-tab-view';
 import { Button } from '../../components/Button';
 import { checkStaleLinks } from '../../utils/linkCheckerScheduler';
@@ -142,7 +142,6 @@ function TabScene({ tab, links, onTogglePin, insets }: TabSceneProps) {
 export default function Index() {
   const [tabIndex, setTabIndex] = useState(0);
   const [links, setLinks] = useState<LinkType[]>([]);
-  const [todaysCount, setTodaysCount] = useState(0);
   const { insets } = useResponsiveSize();
   const isFocused = useIsFocused();
   const { width } = useWindowDimensions();
@@ -153,10 +152,8 @@ export default function Index() {
     try {
       const data = await getLinks();
       setLinks(data);
-      setTodaysCount(getTodaysPicks(data).length);
     } catch {
       setLinks([]);
-      setTodaysCount(0);
     }
   };
 

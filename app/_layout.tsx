@@ -9,10 +9,9 @@ import * as BackgroundTask from 'expo-background-task';
 import '../utils/polyfills';
 import './quicksaveEntry';
 import { setupDeepLinking, setupShareIntents } from '../utils/shareHandler';
-import { initDb } from '../utils/db';
+import { initDb, getLinksWithPendingResurface } from '../utils/db';
 import { registerBackgroundTask } from '../utils/backgroundLinkChecker';
 import { scheduleCatchupForExistingLinks } from '../utils/notificationScheduler';
-import { getLinksWithPendingResurface } from '../utils/db';
 import * as Sentry from '@sentry/react-native';
 import { Button } from '../components/Button';
 
