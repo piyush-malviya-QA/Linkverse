@@ -14,12 +14,11 @@ import ShareModule from '../modules/share-module';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import validator from 'validator';
-import { getLinkPreview } from 'link-preview-js';
+import { fetchLinkMetadata } from '../utils/linkPreview';
 import { Link } from '../interfaces/interfaces';
 import { generateLinkId } from '../utils/idGenerator';
 import { resolveUrl } from '../utils/urlResolver';
 import { checkLinkStatus } from '../utils/linkChecker';
-import { resolveDNSHost } from '../utils/dnsResolver';
 import { fetchOEmbed } from '../utils/oEmbed';
 import { getPlatform } from '../utils/getPlatform';
 import { saveLinkWithDuplicateCheck, getDistinctTags, waitForDb, getCollectionById, findByUrl } from '../utils/db';
@@ -121,33 +120,16 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
         pTitle = oEmbed.title || 'Link';
         pImage = oEmbed.thumbnail;
       } else {
-        console.log('[quicksave analyze] oEmbed → no provider matched, falling back to link-preview-js');
+        console.log('[quicksave analyze] oEmbed → no provider matched, falling back to streaming parser');
         try {
-          const result = await Promise.race([
-            getLinkPreview(resolvedUrl, {
-              timeout: 15000,
-              headers: {
-                'User-Agent': 'Mozilla/5.0 (compatible; LinkBot/1.0)',
-                Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-              },
-              followRedirects: 'follow',
-              resolveDNSHost,
-            }),
-            new Promise<never>((_, reject) =>
-              setTimeout(() => reject(new Error('timeout')), 15000)
-            ),
-          ]);
-          if ('title' in result) {
-            console.log('[quicksave analyze] link-preview-js → title:', result.title, '| description:', result.description, '| images:', result.images, '| favicons:', result.favicons);
-            pTitle = result.title || 'Link';
-            pDesc = result.description || '';
-            pImage = result.images?.[0] || null;
-            favicon = result.favicons?.[0] || null;
-          } else {
-            console.log('[quicksave analyze] link-preview-js → no title in result:', JSON.stringify(result));
-          }
+          const result = await fetchLinkMetadata(resolvedUrl);
+          console.log('[quicksave analyze] linkPreview → title:', result.title, '| description:', result.description, '| images:', result.images, '| favicons:', result.favicons);
+          pTitle = result.title || 'Link';
+          pDesc = result.description || '';
+          pImage = result.images?.[0] || null;
+          favicon = result.favicons?.[0] || null;
         } catch (e) {
-          console.warn('[quicksave analyze] link-preview-js failed:', e);
+          console.warn('[quicksave analyze] linkPreview failed:', e);
         }
       }
 

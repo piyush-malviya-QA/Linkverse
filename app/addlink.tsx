@@ -19,10 +19,9 @@ import { Ionicons } from '@expo/vector-icons';
 import validator from 'validator';
 import { Link } from '../interfaces/interfaces';
 import { generateLinkId } from '../utils/idGenerator';
-import { getLinkPreview } from 'link-preview-js';
+import { fetchLinkMetadata } from '../utils/linkPreview';
 import { resolveUrl } from '../utils/urlResolver';
 import { checkLinkStatus } from '../utils/linkChecker';
-import { resolveDNSHost } from '../utils/dnsResolver';
 import { fetchOEmbed } from '../utils/oEmbed';
 import { getPlatform } from '../utils/getPlatform';
 import { N } from '../constants/theme';
@@ -169,38 +168,20 @@ export default function AddLink() {
           image: oEmbed.thumbnail,
         };
       } else {
-        console.log('[oEmbed] ✗ no provider matched — falling back to link-preview-js');
+        console.log('[oEmbed] ✗ no provider matched — falling back to streaming parser');
         try {
-          const previewTimeout = new Promise<never>((_, reject) =>
-            setTimeout(() => reject(new Error('preview timeout')), 15000)
-          );
-          const result = await Promise.race([
-            getLinkPreview(resolvedUrl, {
-              timeout: 15000,
-              headers: {
-                'User-Agent': 'Mozilla/5.0 (compatible; LinkBot/1.0)',
-                Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-              },
-              followRedirects: 'follow',
-              resolveDNSHost,
-            }),
-            previewTimeout,
-          ]);
-          if ('title' in result) {
-            console.log('[link-preview-js] ✓ title:', result.title, '| description:', result.description, '| images:', result.images, '| favicons:', result.favicons);
-            const isSubstackNote = /substack\.com\/@[^/]+\/note\//.test(resolvedUrl);
-            const firstDescLine = result.description?.split('\n').find(l => l.trim()) || '';
-            preview = {
-              title: isSubstackNote && firstDescLine ? firstDescLine : (result.title || 'Link'),
-              description: result.description || '',
-              image: result.images?.[0] || null,
-            };
-            favicon = result.favicons?.[0] || null;
-          } else {
-            console.log('[link-preview-js] result has no title:', JSON.stringify(result));
-          }
+          const result = await fetchLinkMetadata(resolvedUrl);
+          console.log('[linkPreview] ✓ title:', result.title, '| description:', result.description, '| images:', result.images, '| favicons:', result.favicons);
+          const isSubstackNote = /substack\.com\/@[^/]+\/note\//.test(resolvedUrl);
+          const firstDescLine = result.description?.split('\n').find(l => l.trim()) || '';
+          preview = {
+            title: isSubstackNote && firstDescLine ? firstDescLine : (result.title || 'Link'),
+            description: result.description || '',
+            image: result.images?.[0] || null,
+          };
+          favicon = result.favicons?.[0] || null;
         } catch (e) {
-          console.warn('[link-preview-js] ✗ failed:', e);
+          console.warn('[linkPreview] ✗ failed:', e);
         }
       }
 

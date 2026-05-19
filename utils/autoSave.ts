@@ -1,8 +1,7 @@
 import * as Notifications from 'expo-notifications';
-import { getLinkPreview } from 'link-preview-js';
+import { fetchLinkMetadata as fetchLinkPreview } from './linkPreview';
 import { resolveUrl } from './urlResolver';
 import { checkLinkStatus } from './linkChecker';
-import { resolveDNSHost } from './dnsResolver';
 import { fetchOEmbed } from './oEmbed';
 import { getPlatform } from './getPlatform';
 import { generateLinkId } from './idGenerator';
@@ -51,26 +50,11 @@ export async function fetchLinkMetadata(
     image = oEmbed.thumbnail;
   } else {
     try {
-      const result = await Promise.race([
-        getLinkPreview(resolvedUrl, {
-          timeout: 9000,
-          headers: {
-            'User-Agent': 'Mozilla/5.0 (compatible; LinkBot/1.0)',
-            Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-          },
-          followRedirects: 'follow',
-          resolveDNSHost,
-        }),
-        new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error('timeout')), 10000)
-        ),
-      ]);
-      if ('title' in result) {
-        title = result.title || 'Link';
-        description = result.description || '';
-        image = result.images?.[0] || null;
-        favicon = result.favicons?.[0] || null;
-      }
+      const result = await fetchLinkPreview(resolvedUrl);
+      title = result.title || 'Link';
+      description = result.description || '';
+      image = result.images?.[0] || null;
+      favicon = result.favicons?.[0] || null;
     } catch {
       // Proceed with defaults
     }
