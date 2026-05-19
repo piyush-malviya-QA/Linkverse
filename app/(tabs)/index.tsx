@@ -12,7 +12,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinkCard, getSavedDay } from '../../components/LinkCard';
 import { Link as LinkType } from '../../interfaces/interfaces';
@@ -22,7 +22,7 @@ import { useResponsiveSize } from '../../utils/responsive';
 import { TabView } from 'react-native-tab-view';
 import { Button } from '../../components/Button';
 import { checkStaleLinks } from '../../utils/linkCheckerScheduler';
-import { openDrawer } from './_layout';
+import { Drawer } from 'react-native-drawer-layout';
 
 type TabId = 'all' | 'pinned' | 'archive';
 
@@ -139,9 +139,25 @@ function TabScene({ tab, links, onTogglePin, insets }: TabSceneProps) {
   );
 }
 
+type DrawerItemDef = {
+  icon: keyof typeof Ionicons.glyphMap;
+  label: string;
+  route: string;
+};
+
+const DRAWER_ITEMS: DrawerItemDef[] = [
+  { icon: 'home-outline', label: 'Home', route: '/(tabs)' },
+  { icon: 'sparkles-outline', label: 'Resurface', route: '/resurface' },
+  { icon: 'skull-outline', label: 'Dead Links', route: '/deadlinks' },
+  null as any,
+  { icon: 'settings-outline', label: 'Settings', route: '/settings' },
+];
+
 export default function Index() {
   const [tabIndex, setTabIndex] = useState(0);
   const [links, setLinks] = useState<LinkType[]>([]);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const safeInsets = useSafeAreaInsets();
   const { insets } = useResponsiveSize();
   const isFocused = useIsFocused();
   const { width } = useWindowDimensions();
@@ -179,9 +195,6 @@ export default function Index() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isFocused]);
 
-  // Refetch when the app returns to foreground. ShareDialogActivity writes to
-  // SQLite from a separate Android Activity, but useIsFocused only tracks
-  // navigation focus — it doesn't fire on Activity background→foreground.
   useEffect(() => {
     const sub = AppState.addEventListener('change', state => {
       if (state === 'active') fetchLinks();
@@ -201,60 +214,182 @@ export default function Index() {
     />
   );
 
+  const navigateTo = (route: string) => {
+    setDrawerOpen(false);
+    setTimeout(() => {
+      if (route === '/(tabs)') {
+        router.replace('/(tabs)');
+      } else {
+        router.push(route as any);
+      }
+    }, 200);
+  };
+
+  const renderDrawerContent = () => (
+     <View style={[styles.drawerPanel, { paddingTop: 5, paddingBottom: safeInsets.bottom }]}>
+      <View style={styles.drawerHeader}>
+        <Text style={styles.drawerTitle}>LinkVerse</Text>
+        <TouchableOpacity
+          style={styles.closeBtn}
+          onPress={() => {
+            console.log('[DRAWER] close button tapped');
+            setDrawerOpen(false);
+          }}
+          hitSlop={8}
+        >
+          <Ionicons name="close" size={22} color={N.ink} />
+        </TouchableOpacity>
+      </View>
+
+      {DRAWER_ITEMS.map((item) => {
+        if (!item) {
+          return <View key="sep" style={styles.drawerSeparator} />;
+        }
+        return (
+          <TouchableOpacity
+            key={item.route}
+            style={styles.drawerItem}
+            onPress={() => {
+              console.log('[DRAWER] navigating to:', item.route);
+              navigateTo(item.route);
+            }}
+            activeOpacity={0.7}
+          >
+            <Ionicons name={item.icon} size={20} color={N.inkMuted} />
+            <Text style={styles.drawerItemLabel}>{item.label}</Text>
+          </TouchableOpacity>
+        );
+      })}
+    </View>
+  );
+
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      {/* Compact header */}
-      <View style={styles.headerSection}>
-        <View style={styles.compactHeader}>
-          <Text style={styles.compactTitle}>Linkverse</Text>
-          <View style={styles.headerActions}>
-              <TouchableOpacity onPress={() => openDrawer()} style={styles.hamburgerBtn}>
-                <Ionicons name="menu" size={22} color={N.ink} />
-              </TouchableOpacity>
-            </View>
+    <Drawer
+      open={drawerOpen}
+      onOpen={() => {
+        console.log('[DRAWER] opened');
+        setDrawerOpen(true);
+      }}
+      onClose={() => {
+        console.log('[DRAWER] closed');
+        setDrawerOpen(false);
+      }}
+      drawerPosition="left"
+      drawerType="front"
+        drawerStyle={[styles.drawerStyle, { top: safeInsets.top, bottom: safeInsets.bottom }]}
+        overlayStyle={{ backgroundColor: 'transparent' }}
+        renderDrawerContent={renderDrawerContent}
+    >
+      <View style={[styles.container, { paddingTop: safeInsets.top, paddingBottom: safeInsets.bottom }]}>
+        {/* Compact header */}
+        <View style={styles.headerSection}>
+          <View style={styles.compactHeader}>
+            <TouchableOpacity onPress={() => {
+              console.log('[DRAWER] hamburger button pressed');
+              setDrawerOpen(true);
+            }} style={styles.hamburgerBtn}>
+              <Ionicons name="menu" size={22} color={N.ink} />
+            </TouchableOpacity>
+            <Text style={styles.compactTitle}>Linkverse</Text>
+            <View style={styles.headerActions} />
+          </View>
+
+          {/* Tab bar */}
+          <View style={styles.tabsContainer}>
+            {TABS.map((tab, i) => {
+              const count =
+                tab.id === 'all' ? nonArchived.length :
+                tab.id === 'archive' ? links.filter(l => l.state === 'archived').length :
+                null;
+              return (
+                <TouchableOpacity
+                  key={tab.id}
+                  onPress={() => setTabIndex(i)}
+                  style={[styles.tab, activeTab === tab.id && styles.tabActive]}
+                >
+                  <Text style={[styles.tabLabel, activeTab === tab.id && styles.tabLabelActive]}>
+                    {tab.label}{count !== null ? ` (${count})` : ''}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
         </View>
 
-        {/* Tab bar */}
-        <View style={styles.tabsContainer}>
-          {TABS.map((tab, i) => {
-            const count =
-              tab.id === 'all' ? nonArchived.length :
-              tab.id === 'archive' ? links.filter(l => l.state === 'archived').length :
-              null;
-            return (
-              <TouchableOpacity
-                key={tab.id}
-                onPress={() => setTabIndex(i)}
-                style={[styles.tab, activeTab === tab.id && styles.tabActive]}
-              >
-                <Text style={[styles.tabLabel, activeTab === tab.id && styles.tabLabelActive]}>
-                  {tab.label}{count !== null ? ` (${count})` : ''}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
+        {/* Swipeable tab content */}
+        <TabView
+          navigationState={{ index: tabIndex, routes: TAB_ROUTES }}
+          renderScene={renderScene}
+          onIndexChange={setTabIndex}
+          renderTabBar={() => null}
+          initialLayout={{ width }}
+        />
+
+        {/* FAB */}
+        <View style={{ position: 'absolute', right: 16, bottom: 16 + insets.bottom }}>
+          <Button label="New Link" variant="primary" onPress={() => router.push('/addlink')} style={styles.fab} />
         </View>
       </View>
-
-      {/* Swipeable tab content */}
-      <TabView
-        navigationState={{ index: tabIndex, routes: TAB_ROUTES }}
-        renderScene={renderScene}
-        onIndexChange={setTabIndex}
-        renderTabBar={() => null}
-        initialLayout={{ width }}
-      />
-
-      {/* FAB */}
-      <View style={{ position: 'absolute', right: 16, bottom: 16 + insets.bottom }}>
-        <Button label="New Link" variant="primary" onPress={() => router.push('/addlink')} style={styles.fab} />
-      </View>
-    </SafeAreaView>
+    </Drawer>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: N.surface },
+
+  drawerStyle: {
+    width: 280,
+  },
+
+  drawerPanel: {
+    flex: 1,
+    backgroundColor: N.surface,
+  },
+
+  drawerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingVertical: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: N.rule,
+  },
+
+  drawerTitle: {
+    fontSize: 22,
+    fontWeight: '700',
+    color: N.ink,
+  },
+
+  closeBtn: {
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 8,
+  },
+
+  drawerItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    gap: 12,
+  },
+
+  drawerItemLabel: {
+    fontSize: 16,
+    fontWeight: '500',
+    color: N.ink,
+  },
+
+  drawerSeparator: {
+    height: 1,
+    backgroundColor: N.rule,
+    marginVertical: 8,
+    marginHorizontal: 20,
+  },
 
   // Header
   headerSection: { backgroundColor: N.bg, borderBottomWidth: 1, borderBottomColor: N.rule },
