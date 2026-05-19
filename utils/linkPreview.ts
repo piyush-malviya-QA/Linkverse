@@ -42,12 +42,28 @@ async function fetchHeadOnly(url: string): Promise<string> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT);
 
+  const defaultHeaders = {
+    'User-Agent': 'Mozilla/5.0 (compatible; LinkBot/1.0)',
+    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+    'Accept-Encoding': 'identity',
+  };
+
   try {
-    const response = await fetch(url, {
+    let response = await fetch(url, {
       signal: controller.signal,
-      headers: getHeadersWithUserAgent(),
+      headers: defaultHeaders,
       redirect: 'follow',
     });
+
+    if (!response.ok) {
+      const rotatedHeaders = getHeadersWithUserAgent();
+      rotatedHeaders['Accept-Encoding'] = 'identity';
+      response = await fetch(url, {
+        signal: controller.signal,
+        headers: rotatedHeaders,
+        redirect: 'follow',
+      });
+    }
 
     // If response.body is not available (older RN), fall back to text()
     if (!response.body) {
