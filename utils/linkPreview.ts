@@ -1,6 +1,7 @@
 import { load } from 'cheerio';
 import { resolveDNSHost } from './dnsResolver';
 import { getHeadersWithUserAgent } from './userAgentManager';
+import { decodeHtmlEntities } from './sanitizeText';
 
 const HEAD_END_RE = /<\/head\s*>/i;
 const BUFFER_LIMIT = 65536; // 64KB safety cap
@@ -103,22 +104,22 @@ function extractWithRegex(head: string, url: string): LinkPreviewResult {
   let title = '';
   const ogTitle = head.match(OG_TITLE_RE);
   if (ogTitle && ogTitle[1]?.trim()) {
-    title = ogTitle[1].trim();
+    title = decodeHtmlEntities(ogTitle[1].trim());
   } else {
     const titleTag = head.match(TITLE_TAG_RE);
     if (titleTag && titleTag[1]?.trim()) {
-      title = titleTag[1].trim().replace(/\s+/g, ' ');
+      title = decodeHtmlEntities(titleTag[1].trim().replace(/\s+/g, ' '));
     }
   }
 
   let description = '';
   const ogDesc = head.match(OG_DESC_RE);
   if (ogDesc && ogDesc[1]?.trim()) {
-    description = ogDesc[1].trim();
+    description = decodeHtmlEntities(ogDesc[1].trim());
   } else {
     const metaDesc = head.match(META_DESC_RE);
     if (metaDesc && metaDesc[1]?.trim()) {
-      description = metaDesc[1].trim();
+      description = decodeHtmlEntities(metaDesc[1].trim());
     }
   }
 
