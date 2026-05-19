@@ -288,7 +288,7 @@ export default function Index() {
               console.log('[DRAWER] hamburger button pressed');
               setDrawerOpen(true);
             }} style={styles.hamburgerBtn}>
-              <Ionicons name="menu" size={22} color={N.ink} />
+              <Ionicons name="menu" size={22} color={N.inkMuted} />
             </TouchableOpacity>
             <Text style={styles.compactTitle}>Linkverse</Text>
             <View style={styles.headerActions}>
@@ -297,7 +297,7 @@ export default function Index() {
                 style={styles.searchBtn}
                 hitSlop={8}
               >
-                <Ionicons name="search-outline" size={22} color={N.ink} />
+                <Ionicons name="search-outline" size={22} color={N.inkMuted} />
               </TouchableOpacity>
             </View>
           </View>
@@ -400,18 +400,17 @@ const styles = StyleSheet.create({
   },
 
   // Header
-  headerSection: { backgroundColor: N.bg, borderBottomWidth: 1, borderBottomColor: N.rule },
+  headerSection: { borderBottomWidth: 1, borderBottomColor: N.rule },
   compactHeader: {
     flexDirection: 'row',
-    alignItems: 'baseline',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingTop: 14,
-    paddingBottom: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
   },
   compactTitle: {
-    fontSize: 22,
-    fontWeight: '700',
+    fontSize: 18,
+    fontWeight: '600',
     color: N.ink,
     letterSpacing: -0.3,
   },
@@ -433,10 +432,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 8,
-  },
-  compactMeta: {
-    fontSize: 13,
-    color: N.inkFaint,
   },
 
   // Tabs

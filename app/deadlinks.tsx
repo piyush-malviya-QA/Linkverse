@@ -122,10 +122,11 @@ export default function DeadLinks() {
     return (
       <SafeAreaView style={styles.container} edges={['top']}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.headerBack}>
-            <Ionicons name="chevron-back" size={15} color={N.inkMuted} />
-            <Text style={styles.headerBackText}>Linkverse</Text>
+          <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+            <Ionicons name="arrow-back" size={22} color={N.inkMuted} />
           </TouchableOpacity>
+          <Text style={styles.headerTitle}>Dead Links</Text>
+          <View style={styles.backBtn} />
         </View>
         <ScrollView style={styles.emptyScroll} contentContainerStyle={styles.emptyStateCenter} showsVerticalScrollIndicator={false}>
           <Text style={styles.emptyEmoji}>🎉</Text>
@@ -156,16 +157,13 @@ export default function DeadLinks() {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.headerBack}>
-          <Ionicons name="chevron-back" size={15} color={N.inkMuted} />
-          <Text style={styles.headerBackText}>Linkverse</Text>
+        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+          <Ionicons name="arrow-back" size={22} color={N.inkMuted} />
         </TouchableOpacity>
-        <Button label={allSelected ? 'Deselect All' : 'Select All'} variant="tertiary" onPress={toggleSelectAll} />
-      </View>
-
-      <View style={styles.subHeader}>
-        <Text style={styles.subHeaderTitle}>Dead Links</Text>
-        <Text style={styles.subHeaderCount}>{links.length}</Text>
+        <Text style={styles.headerTitle}>Dead Links</Text>
+        <TouchableOpacity onPress={toggleSelectAll} style={styles.backBtn}>
+          <Text style={styles.selectAllText}>{allSelected ? 'Deselect All' : 'Select All'}</Text>
+        </TouchableOpacity>
       </View>
 
       <FlatList
@@ -191,23 +189,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     borderBottomWidth: 1,
     borderBottomColor: N.rule,
   },
-  headerBack: { flexDirection: 'row', alignItems: 'center', gap: 4, padding: 6, borderRadius: 6 },
-  headerBackText: { fontSize: 15, color: N.inkMuted, fontWeight: '500' },
-  subHeader: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 4,
-    gap: 8,
-  },
-  subHeaderTitle: { fontSize: 22, fontWeight: '700', color: '#dc2626' },
-  subHeaderCount: { fontSize: 14, color: N.inkFaint, fontWeight: '500' },
+  backBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+  headerTitle: { fontSize: 18, fontWeight: '600', color: N.ink },
+  selectAllText: { fontSize: 14, color: N.accent, fontWeight: '500' },
   infoCard: {
     backgroundColor: '#eff6ff',
     borderRadius: 10,

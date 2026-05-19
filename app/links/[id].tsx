@@ -288,8 +288,7 @@ export default function LinkDetails() {
       {/* Sticky header */}
       <View style={styles.header}>
         <Pressable onPress={() => router.back()} style={styles.headerBack}>
-          <Ionicons name="chevron-back" size={15} color={N.inkMuted} />
-          <Text style={styles.headerBackText}>Linkverse</Text>
+          <Ionicons name="arrow-back" size={22} color={N.inkMuted} />
         </Pressable>
       </View>
 
@@ -502,14 +501,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     borderBottomWidth: 1,
     borderBottomColor: N.rule,
     backgroundColor: N.bg,
   },
-  headerBack: { flexDirection: 'row', alignItems: 'center', gap: 4, padding: 6, borderRadius: 6 },
-  headerBackText: { fontSize: 15, color: N.inkMuted, fontWeight: '500' },
+  headerBack: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
   headerActions: { flexDirection: 'row', gap: 0 },
   headerBtn: { padding: 6, borderRadius: 4 },
 

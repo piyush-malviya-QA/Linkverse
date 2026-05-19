@@ -82,12 +82,11 @@ export default function Resurface() {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.headerBack}>
-          <Ionicons name="chevron-back" size={15} color={N.inkMuted} />
-          <Text style={styles.headerBackText}>Linkverse</Text>
+        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+          <Ionicons name="arrow-back" size={22} color={N.inkMuted} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Resurface</Text>
-        <View style={styles.headerBack} />
+        <View style={styles.backBtn} />
       </View>
 
       <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: 40 + insets.bottom }]} showsVerticalScrollIndicator={false}>
@@ -145,15 +144,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     borderBottomWidth: 1,
     borderBottomColor: N.rule,
-    backgroundColor: N.bg,
   },
-  headerBack: { flexDirection: 'row', alignItems: 'center', gap: 4, padding: 6, borderRadius: 6, minWidth: 60 },
-  headerBackText: { fontSize: 15, color: N.inkMuted, fontWeight: '500' },
-  headerTitle: { fontSize: 17, fontWeight: '600', color: N.ink },
+  backBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+  headerTitle: { fontSize: 18, fontWeight: '600', color: N.ink },
 
   scrollContent: { paddingHorizontal: 12, paddingTop: 8 },
 

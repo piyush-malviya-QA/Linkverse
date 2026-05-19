@@ -165,10 +165,10 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     paddingHorizontal: 16, paddingVertical: 12,
-    borderBottomWidth: 1, borderBottomColor: N.rule, backgroundColor: N.bg,
+    borderBottomWidth: 1, borderBottomColor: N.rule,
   },
   backBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
-  headerTitle: { fontSize: 18, fontWeight: '700', color: N.ink },
+  headerTitle: { fontSize: 18, fontWeight: '600', color: N.ink },
   listContent: { paddingHorizontal: 12, paddingTop: 8 },
   loadingCenter: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   emptyState: { alignItems: 'center', paddingHorizontal: 32, paddingVertical: 60 },
