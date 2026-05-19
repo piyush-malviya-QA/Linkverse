@@ -29,6 +29,8 @@ import { minimizeApp } from '../utils/minimizeApp';
 import { prepareResurfaceOnSave } from '../utils/resurfaceEngine';
 import { CheckboxRow } from '../components/CheckboxRow';
 import { Button } from '../components/Button';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { scheduleLinkReminder } from '../utils/notificationScheduler';
 
 type Phase = 'idle' | 'analyzing' | 'ready' | 'saving';
 
@@ -50,6 +52,19 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
   const [ignored, setIgnored] = useState(false);
   const [error, setError] = useState('');
   const [snackMsg, setSnackMsg] = useState('');
+
+  useEffect(() => {
+    (async () => {
+      const defaultReminder = await AsyncStorage.getItem('settings_default_reminder');
+      if (defaultReminder === 'none') {
+        setResurfaceEnabled(false);
+        setReminderChoice('tomorrow');
+      } else if (defaultReminder === 'tomorrow' || defaultReminder === '1week' || defaultReminder === '1month') {
+        setResurfaceEnabled(true);
+        setReminderChoice(defaultReminder);
+      }
+    })();
+  }, []);
 
   const isMountedRef = useRef(true);
   const scrollRef = useRef<ScrollView>(null);
@@ -246,6 +261,9 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
       }
 
       showSnack('Link saved!');
+      if (resurfaceEnabled && linkToSave.resurfaceEnabled && linkToSave.nextResurfaceAt) {
+        scheduleLinkReminder(linkToSave).catch(() => {});
+      }
       setTimeout(() => {
         if (standalone && Platform.OS === 'android') {
           ShareModule.finishShare();
