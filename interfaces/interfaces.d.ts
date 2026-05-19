@@ -25,6 +25,7 @@ export interface Link {
   reminderChoice?: 'tomorrow' | '1week' | '1month';
   readAt?: string;
   skipResurface?: boolean;
+  notificationId?: string;
 }
 
 export interface Collection {
