@@ -185,7 +185,7 @@ export default function LinkDetails() {
       const current = link as LinkType;
       const { nextAt } = advanceInterval(current);
       if (nextAt && current.resurfaceEnabled && !current.skipResurface) {
-        const updated = { ...current, ...changes, nextResurfaceAt: null };
+        const updated = { ...current, ...changes, nextResurfaceAt: undefined };
         const notifId = await rescheduleOnIntervalAdvance(updated, nextAt);
         if (notifId) {
           await updateLink(current.id, { notificationId: notifId });
