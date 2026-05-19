@@ -35,3 +35,10 @@ export interface Collection {
   sortOrder?: number;
   createdAt: string;
 }
+
+export interface SearchFilters {
+  query?: string;
+  tag?: string;
+  collectionId?: string | null;
+  domain?: string;
+}

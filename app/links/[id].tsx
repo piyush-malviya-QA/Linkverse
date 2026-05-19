@@ -280,6 +280,8 @@ export default function LinkDetails() {
   const isArchived = link.state === 'archived';
   const platformLabel = link.platform || link.domain;
   const faviconServiceUri = `https://www.google.com/s2/favicons?domain=${link.domain}&sz=32`;
+  const isFallback = !link.title || link.title === 'Link';
+  const displayTitle = isFallback ? link.url : link.title;
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -293,14 +295,16 @@ export default function LinkDetails() {
 
       <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: 60 + insets.bottom }]} showsVerticalScrollIndicator={false}>
         {/* Cover */}
-        {hasImage ? (
+        {isFallback ? (
+          <View style={[styles.cover, { height: scale(180), backgroundColor: N.panel }]} />
+        ) : hasImage ? (
           <Image source={{ uri: link.image! }} style={[styles.cover, { height: scale(180) }]} resizeMode="cover" />
         ) : (
           <LinearGradient colors={[N.tagBlue, N.tagPurple]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.cover, { height: scale(180) }]} />
         )}
 
-        {/* Large emoji favicon — hidden when thumbnail image is present */}
-        {!hasImage && (
+        {/* Large emoji favicon — hidden when thumbnail image is present or fallback */}
+        {!hasImage && !isFallback && (
           <View style={[styles.emojiWrap, { width: scale(72), height: scale(72) }]}>
             <Text style={styles.emojiLarge}>
               {!isFaviconUrl ? (link.favicon || '🔗') : '🔗'}
@@ -310,7 +314,9 @@ export default function LinkDetails() {
 
         <View style={styles.body}>
           {/* Title */}
-          <Text style={styles.title}>{link.title}</Text>
+          <Text style={[styles.title, isFallback && styles.titleFallback]} numberOfLines={3}>
+            {displayTitle}
+          </Text>
 
           {/* Properties */}
           <View style={styles.props}>
@@ -401,7 +407,7 @@ export default function LinkDetails() {
           </View>
 
           {/* Description */}
-          {link.description ? (
+          {link.description && !isFallback ? (
             <>
               <Text style={styles.sectionLabel}>Description</Text>
               <View>
@@ -542,6 +548,12 @@ const styles = StyleSheet.create({
     letterSpacing: -0.3,
     lineHeight: 30,
     marginBottom: 0,
+  },
+  titleFallback: {
+    fontSize: 14,
+    color: N.accent,
+    fontWeight: '500',
+    lineHeight: 20,
   },
 
   // Properties

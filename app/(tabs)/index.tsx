@@ -291,7 +291,15 @@ export default function Index() {
               <Ionicons name="menu" size={22} color={N.ink} />
             </TouchableOpacity>
             <Text style={styles.compactTitle}>Linkverse</Text>
-            <View style={styles.headerActions} />
+            <View style={styles.headerActions}>
+              <TouchableOpacity
+                onPress={() => router.push('/search' as any)}
+                style={styles.searchBtn}
+                hitSlop={8}
+              >
+                <Ionicons name="search-outline" size={22} color={N.ink} />
+              </TouchableOpacity>
+            </View>
           </View>
 
           {/* Tab bar */}
@@ -411,6 +419,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+  },
+  searchBtn: {
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 8,
   },
   hamburgerBtn: {
     width: 36,

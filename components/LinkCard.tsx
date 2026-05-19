@@ -50,14 +50,36 @@ export function getSavedAtLabel(createdAt: string): string {
 export const LinkCard: React.FC<LinkRowProps> = ({ link, onOpen }) => {
   const { scale } = useResponsiveSize();
   const savedAt = getSavedAtLabel(link.createdAt);
-
-  const thumbnailUri = link.image || (link.favicon?.startsWith('http') ? link.favicon : null);
   const platformLabel = link.platform || link.domain;
   const faviconServiceUri = `https://www.google.com/s2/favicons?domain=${link.domain}&sz=28`;
 
+  const isFallback = !link.title || link.title === 'Link';
+  const displayUrl = link.url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/+$/, '');
+
+  if (isFallback) {
+    return (
+      <TouchableOpacity onPress={() => onOpen(link.id)} activeOpacity={0.75} style={styles.row}>
+        <View style={styles.fallbackContent}>
+          <Text style={styles.fallbackUrl} numberOfLines={2}>
+            {displayUrl}
+          </Text>
+          <View style={styles.metaRow}>
+            <Image source={{ uri: faviconServiceUri }} style={[styles.faviconIcon, { width: scale(14), height: scale(14) }]} />
+            <Text style={styles.meta} numberOfLines={1}>
+              {platformLabel}
+              <Text style={styles.dot}> · </Text>
+              {savedAt}
+            </Text>
+          </View>
+        </View>
+      </TouchableOpacity>
+    );
+  }
+
+  const thumbnailUri = link.image || (link.favicon?.startsWith('http') ? link.favicon : null);
+
   return (
     <TouchableOpacity onPress={() => onOpen(link.id)} activeOpacity={0.75} style={styles.row}>
-        {/* Thumbnail / favicon tile */}
         <View style={[styles.faviconTile, { width: scale(80), height: scale(80) }]}>
           {thumbnailUri ? (
             <Image source={{ uri: thumbnailUri }} style={[styles.faviconImg, { width: scale(80), height: scale(80) }]} resizeMode="cover" />
@@ -66,7 +88,6 @@ export const LinkCard: React.FC<LinkRowProps> = ({ link, onOpen }) => {
           )}
         </View>
 
-        {/* Content */}
         <View style={styles.content}>
           <View style={styles.titleRow}>
             {link.pinned && (
@@ -191,6 +212,17 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '500',
     lineHeight: 16,
+  },
+  fallbackContent: {
+    flex: 1,
+    minWidth: 0,
+    paddingVertical: 4,
+  },
+  fallbackUrl: {
+    fontSize: 14,
+    color: N.inkMuted,
+    lineHeight: 20,
+    marginBottom: 6,
   },
 });
 

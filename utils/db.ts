@@ -13,6 +13,7 @@ const MIGRATION_KEY_V5 = 'db_migrated_v5';
 const MIGRATION_KEY_V6 = 'db_migrated_v6';
 const MIGRATION_KEY_V7 = 'db_migrated_v7';
 const MIGRATION_KEY_V8 = 'db_migrated_v8';
+const MIGRATION_KEY_V9 = 'db_migrated_v9';
 const LEGACY_FILE_URI = FileSystem.documentDirectory + 'links.json';
 
 let _dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
@@ -72,6 +73,7 @@ export async function initDb(): Promise<boolean> {
   await runMigrationV6(db);
   await runMigrationV7(db);
   const justRanV8 = await runMigrationV8(db);
+  await runMigrationV9(db);
   return justRanV8;
   })();
   return _initPromise;
@@ -252,6 +254,52 @@ async function runMigrationV8(db: SQLite.SQLiteDatabase): Promise<boolean> {
 
   await AsyncStorage.setItem(MIGRATION_KEY_V8, 'true');
   return true;
+}
+
+async function runMigrationV9(db: SQLite.SQLiteDatabase): Promise<void> {
+  const already = await AsyncStorage.getItem(MIGRATION_KEY_V9);
+  if (already === 'true') return;
+
+  try {
+    await db.execAsync(`
+      CREATE VIRTUAL TABLE IF NOT EXISTS links_fts USING fts5(
+        title,
+        content='links',
+        content_rowid='rowid',
+        tokenize='unicode61 remove_diacritics 1'
+      )
+    `);
+
+    await db.execAsync(`
+      INSERT INTO links_fts(rowid, title)
+      SELECT rowid, title FROM links
+    `);
+
+    await db.execAsync(`
+      CREATE TRIGGER IF NOT EXISTS links_fts_insert AFTER INSERT ON links
+      BEGIN
+        INSERT INTO links_fts(rowid, title) VALUES (new.rowid, new.title);
+      END
+    `);
+
+    await db.execAsync(`
+      CREATE TRIGGER IF NOT EXISTS links_fts_delete AFTER DELETE ON links
+      BEGIN
+        DELETE FROM links_fts WHERE rowid = old.rowid;
+      END
+    `);
+
+    await db.execAsync(`
+      CREATE TRIGGER IF NOT EXISTS links_fts_update AFTER UPDATE ON links
+      BEGIN
+        UPDATE links_fts SET title = new.title WHERE rowid = old.rowid;
+      END
+    `);
+  } catch {
+    // FTS5 not supported — graceful fallback
+  }
+
+  await AsyncStorage.setItem(MIGRATION_KEY_V9, 'true');
 }
 
 function rowToLink(row: Record<string, unknown>): Link {
@@ -553,6 +601,39 @@ export async function getDistinctTags(): Promise<string[]> {
     }
   }
   return Array.from(tagSet).sort();
+}
+
+export async function searchLinks(query: string): Promise<Link[]> {
+  const db = await getDb();
+  const trimmed = query.trim();
+  if (!trimmed) return getLinks();
+
+  try {
+    const rows = await db.getAllAsync<Record<string, unknown>>(
+      `SELECT l.* FROM links l
+       INNER JOIN links_fts f ON f.rowid = l.rowid
+       WHERE links_fts MATCH ?
+       ORDER BY rank, l.created_at DESC`,
+      [trimmed]
+    );
+    if (rows.length > 0) return rows.map(rowToLink);
+  } catch {
+    // FTS5 not available, fall back to LIKE
+  }
+
+  const rows = await db.getAllAsync<Record<string, unknown>>(
+    `SELECT * FROM links WHERE title LIKE ? ORDER BY created_at DESC`,
+    [`%${trimmed}%`]
+  );
+  return rows.map(rowToLink);
+}
+
+export async function getDistinctDomains(): Promise<string[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<{ domain: string }>(
+    "SELECT DISTINCT domain FROM links WHERE domain IS NOT NULL AND domain != '' ORDER BY domain ASC"
+  );
+  return rows.map(r => r.domain).filter(Boolean);
 }
 
 export async function getEligibleResurfaceLinks(now: Date): Promise<Link[]> {
