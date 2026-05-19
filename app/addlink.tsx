@@ -1,5 +1,7 @@
 import { saveLinkWithDuplicateCheck, getDistinctTags, getCollectionById, findByUrl } from '../utils/db';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Clipboard from 'expo-clipboard';
+import { scheduleLinkReminder } from '../utils/notificationScheduler';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -73,6 +75,19 @@ export default function AddLink() {
   const [resurfaceEnabled, setResurfaceEnabled] = useState(true);
   const [reminderChoice, setReminderChoice] = useState<'tomorrow' | '1week' | '1month'>('tomorrow');
   const [headerHeight, setHeaderHeight] = useState(0);
+
+  useEffect(() => {
+    (async () => {
+      const defaultReminder = await AsyncStorage.getItem('settings_default_reminder');
+      if (defaultReminder === 'none') {
+        setResurfaceEnabled(false);
+        setReminderChoice('tomorrow');
+      } else if (defaultReminder === 'tomorrow' || defaultReminder === '1week' || defaultReminder === '1month') {
+        setResurfaceEnabled(true);
+        setReminderChoice(defaultReminder);
+      }
+    })();
+  }, []);
   const { insets } = useResponsiveSize();
 
   const { sharedUrl } = useLocalSearchParams();
@@ -271,6 +286,9 @@ export default function AddLink() {
       }
 
       showSnack('Link saved!');
+      if (resurfaceEnabled && linkToSave.resurfaceEnabled && linkToSave.nextResurfaceAt) {
+        scheduleLinkReminder(linkToSave).catch(() => {});
+      }
       clearAll();
       router.back();
     } catch (err) {
