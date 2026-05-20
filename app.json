@@ -20,7 +20,6 @@
             ]
           }
         ],
-        "NSExtensionJavaScriptPreprocessingFile": "ShareExtension.js"
       }
     },
     "android": {
@@ -30,17 +29,6 @@
       },
       "package": "com.save.linkverse",
       "intentFilters": [
-        {
-          "action": "android.intent.action.SEND",
-          "category": [
-            "DEFAULT"
-          ],
-          "data": [
-            {
-              "mimeType": "text/plain"
-            }
-          ]
-        },
         {
           "action": "android.intent.action.VIEW",
           "autoVerify": true,
@@ -81,7 +69,21 @@
           "organization": "self-44j"
         }
       ],
-      "expo-sharing"
+      [
+        "expo-sharing",
+        {
+          "ios": {
+            "enabled": true,
+            "activationRule": {
+              "supportsText": true,
+              "supportsWebUrlWithMaxCount": 1
+            }
+          }
+        }
+      ],
+      "./plugins/withShareIntentFix",
+      "./plugins/withShareDialogActivity",
+      "./plugins/withNativeShareFix"
     ],
     "experiments": {
       "typedRoutes": true

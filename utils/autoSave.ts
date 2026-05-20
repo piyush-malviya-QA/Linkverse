@@ -1,13 +1,13 @@
 import * as Notifications from 'expo-notifications';
 import { getLinkPreview } from 'link-preview-js';
 import { resolveUrl } from './urlResolver';
-import { checkLinkStatus } from './linkChecker';
 import { resolveDNSHost } from './dnsResolver';
 import { fetchOEmbed } from './oEmbed';
 import { getPlatform } from './getPlatform';
 import { generateLinkId } from './idGenerator';
-import { findByUrl, saveLink } from './db';
+import { findByUrl, saveLinkWithDuplicateCheck } from './db';
 import { Link } from '../interfaces/interfaces';
+import { isSvgUrl, getFallbackThumbnail } from './imageValidator';
 
 async function notify(
   title: string,
@@ -34,8 +34,7 @@ export interface LinkMetadata {
 export async function fetchLinkMetadata(
   urlToResolve: string
 ): Promise<{ metadata: LinkMetadata; resolvedUrl: string; originalUrl: string; status: 'ok' | 'dead' | 'unknown'; isAuthGated: boolean }> {
-  const { resolvedUrl, originalUrl } = await resolveUrl(urlToResolve);
-  const { status, isAuthGated } = await checkLinkStatus(resolvedUrl);
+  const { resolvedUrl, originalUrl, status, isAuthGated } = await resolveUrl(urlToResolve);
 
   let title = 'Link';
   let description = '';
@@ -84,7 +83,7 @@ export async function fetchLinkMetadata(
       title,
       description,
       image,
-      favicon: favicon || `https://icons.duckduckgo.com/ip3/${domain}.ico`,
+      favicon: (favicon && !isSvgUrl(favicon)) ? favicon : getFallbackThumbnail(domain),
       domain,
       platform: platformInfo?.name,
       platformIcon: platformInfo?.icon,
@@ -103,17 +102,17 @@ export async function autoSave(
 ): Promise<void> {
   notify('Saving link…', '', { type: 'saving' }).catch(() => {});
   try {
-    // Duplicate check on raw shared URL
-    const existingByShared = await findByUrl(sharedUrl);
+    const normalizedUrl = sharedUrl.trim().startsWith('http') ? sharedUrl.trim() : `https://${sharedUrl.trim()}`;
+
+    const existingByShared = await findByUrl(normalizedUrl);
     if (existingByShared) {
       await notify('Already saved', '', { type: 'duplicate', linkId: existingByShared.id });
       return;
     }
 
-    // Fetch metadata (resolves URL, checks health, fetches preview)
     let meta;
     try {
-      meta = await fetchLinkMetadata(sharedUrl);
+      meta = await fetchLinkMetadata(normalizedUrl);
     } catch {
       await notify('Failed to save', 'Could not resolve URL', {
         type: 'failure',
@@ -122,14 +121,12 @@ export async function autoSave(
       return;
     }
 
-    // Duplicate check on resolved URL
     const existingByResolved = await findByUrl(meta.resolvedUrl);
     if (existingByResolved) {
       await notify('Already saved', '', { type: 'duplicate', linkId: existingByResolved.id });
       return;
     }
 
-    // Dead link check
     if (meta.status === 'dead') {
       await notify('Failed to save', 'Link appears to be dead', {
         type: 'failure',
@@ -155,9 +152,25 @@ export async function autoSave(
       pinned: false,
       tags: options?.tags ?? [],
       collectionId: options?.collectionId,
+      ignored: false,
+      resurfaceEnabled: false,
+      resurfaceIntervalIdx: -1,
+      lastSurfacedAt: undefined,
+      nextResurfaceAt: undefined,
+      reminderChoice: undefined,
+      readAt: undefined,
+      skipResurface: false,
     };
 
-    await saveLink(link);
+    const result = await saveLinkWithDuplicateCheck(link);
+    if (result.duplicate) {
+      await notify('Already saved', '', { type: 'duplicate', linkId: link.id });
+      return;
+    }
+    if (!result.success) {
+      await notify('Failed to save', 'Could not save link', { type: 'failure', sharedUrl });
+      return;
+    }
     await notify('✓ Link saved', '', { type: 'success' });
   } catch {
     await notify('Failed to save', 'Something went wrong', {

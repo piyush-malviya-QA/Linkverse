@@ -4,6 +4,12 @@ module.exports = {
   content: ["./app/**/*.{js,jsx,ts,tsx}", "./components/**/*.{js,jsx,ts,tsx}"],
   presets: [require("nativewind/preset")],
   theme: {
+    screens: {
+      sm: '360',
+      md: '375',
+      lg: '414',
+      xl: '768',
+    },
     extend: {
       colors: {
         beige: '#FBD8A0',

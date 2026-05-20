@@ -1,12 +1,6 @@
 import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
-
-let ReceiveSharingIntent: any = null;
-try {
-  ReceiveSharingIntent = require('react-native-receive-sharing-intent').default;
-} catch {
-  ReceiveSharingIntent = null;
-}
+import { Platform } from 'react-native';
 
 let shareIntentsInitialized = false;
 
@@ -39,24 +33,37 @@ const navigateToQuickSave = (url: string): void => {
 };
 
 export const setupShareIntents = () => {
-  if (!ReceiveSharingIntent || shareIntentsInitialized) return;
+  if (shareIntentsInitialized) return;
   shareIntentsInitialized = true;
 
-  try {
-    ReceiveSharingIntent.getReceivedFiles(
-      (files: any[]) => {
-        if (!files?.length) return;
-        const file = files[0];
-        const raw = file?.weblink || file?.text || file?.subject || '';
-        const url = extractUrl(raw);
-        if (url) navigateToQuickSave(url);
-      },
-      () => {},
-      'text',
-    );
-  } catch {
-    // unavailable in Expo Go / web
+  if (Platform.OS === 'ios') {
+    let ReceiveSharingIntent: any = null;
+    try {
+      ReceiveSharingIntent = require('react-native-receive-sharing-intent').default;
+    } catch {
+      ReceiveSharingIntent = null;
+    }
+    if (!ReceiveSharingIntent) return;
+    try {
+      ReceiveSharingIntent.getReceivedFiles(
+        (files: any[]) => {
+          if (!files?.length) return;
+          const file = files[0];
+          const raw = file?.weblink || file?.text || file?.subject || '';
+          const url = extractUrl(raw);
+          if (url) navigateToQuickSave(url);
+        },
+        () => {},
+        'text',
+      );
+    } catch {
+      // unavailable in Expo Go / web
+    }
+    return;
   }
+
+  // Android: share intents are handled natively by ShareDialogActivity.
+  // No JS-side intent processing needed.
 };
 
 export const setupDeepLinking = () => {
@@ -69,7 +76,7 @@ export const setupDeepLinking = () => {
           try {
             router.replace('/(tabs)');
             setTimeout(() => {
-              router.push({ pathname: '/(tabs)/addlink', params: { sharedUrl } });
+              router.push({ pathname: '/addlink', params: { sharedUrl } });
             }, 100);
           } catch {
             // navigation not yet ready

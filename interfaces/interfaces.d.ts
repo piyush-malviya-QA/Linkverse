@@ -18,6 +18,14 @@ export interface Link {
   author?: string;
   ignored?: boolean;
   collectionId?: string;
+  resurfaceEnabled?: boolean;
+  resurfaceIntervalIdx?: number;
+  lastSurfacedAt?: string;
+  nextResurfaceAt?: string;
+  reminderChoice?: 'tomorrow' | '1week' | '1month';
+  readAt?: string;
+  skipResurface?: boolean;
+  notificationId?: string;
 }
 
 export interface Collection {
@@ -26,4 +34,11 @@ export interface Collection {
   color?: string;
   sortOrder?: number;
   createdAt: string;
+}
+
+export interface SearchFilters {
+  query?: string;
+  tag?: string;
+  collectionId?: string | null;
+  domain?: string;
 }

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Snackbar, useTheme } from 'react-native-paper';
 import { StyleSheet } from 'react-native';
+import { useSafeInsets } from '../utils/responsive';
 
 interface CustomSnackbarProps {
   visible: boolean;
@@ -23,6 +24,7 @@ export const CustomSnackbar: React.FC<CustomSnackbarProps> = ({
   duration = 4000,
 }) => {
   const theme = useTheme();
+  const { bottom } = useSafeInsets();
 
   const getBackgroundColor = () => {
     switch (type) {
@@ -68,7 +70,7 @@ export const CustomSnackbar: React.FC<CustomSnackbarProps> = ({
       duration={duration}
       style={[
         styles.snackbar,
-        { backgroundColor: getBackgroundColor() }
+        { backgroundColor: getBackgroundColor(), marginBottom: 20 + bottom }
       ]}
       action={action ? {
         label: action.label,
@@ -83,7 +85,6 @@ export const CustomSnackbar: React.FC<CustomSnackbarProps> = ({
 
 const styles = StyleSheet.create({
   snackbar: {
-    marginBottom: 80, // Account for bottom tab bar
     marginHorizontal: 16,
     borderRadius: 12,
     elevation: 6,

@@ -2,6 +2,7 @@ package com.save.linkverse
 
 import android.app.Application
 import android.content.res.Configuration
+import android.util.Log
 
 import com.facebook.react.PackageList
 import com.facebook.react.ReactApplication
@@ -17,14 +18,11 @@ import expo.modules.ExpoReactHostFactory
 class MainApplication : Application(), ReactApplication {
 
   override val reactHost: ReactHost by lazy {
+    val packages = PackageList(this).packages
+    Log.d("MainApplication", "ReactHost init: ${packages.size} packages")
     ExpoReactHostFactory.getDefaultReactHost(
       context = applicationContext,
-      packageList =
-        PackageList(this).packages.apply {
-          // Packages that cannot be autolinked yet can be added manually here, for example:
-          // add(MyReactNativePackage())
-          add(MinimizeAppPackage())
-        }
+      packageList = packages
     )
   }
 
@@ -36,6 +34,8 @@ class MainApplication : Application(), ReactApplication {
       ReleaseLevel.STABLE
     }
     loadReactNative(this)
+    // Pre-warm the React runtime so ShareDialogActivity launches with a hot bundle.
+    reactHost.start()
     ApplicationLifecycleDispatcher.onApplicationCreate(this)
   }
 

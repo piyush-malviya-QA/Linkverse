@@ -3,6 +3,11 @@
 # dependencies
 node_modules/
 
+# Local Expo modules — build artifacts only
+modules/*/android/build/
+modules/*/android/.cxx/
+modules/*/ios/build/
+
 # Expo
 .expo/
 dist/
@@ -42,7 +47,13 @@ app-example
 .planning/
 docs/
 IMPLEMENTATION_PLAN.md
+graphify-input-saveforget/
+graphify-out/
+__tests__/
 
 .env.local
-
-.env.local
+.superpowers/
+.opencode/skills/goal-driven-execution/SKILL.md
+.opencode/skills/simplicity-first/SKILL.md
+.opencode/skills/surgical-changes/SKILL.md
+.opencode/skills/think-before-coding/SKILL.md

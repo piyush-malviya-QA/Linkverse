@@ -11,9 +11,13 @@ const MIGRATION_KEY_V3 = 'db_migrated_v3';
 const MIGRATION_KEY_V4 = 'db_migrated_v4';
 const MIGRATION_KEY_V5 = 'db_migrated_v5';
 const MIGRATION_KEY_V6 = 'db_migrated_v6';
+const MIGRATION_KEY_V7 = 'db_migrated_v7';
+const MIGRATION_KEY_V8 = 'db_migrated_v8';
+const MIGRATION_KEY_V9 = 'db_migrated_v9';
 const LEGACY_FILE_URI = FileSystem.documentDirectory + 'links.json';
 
 let _dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
+let _initPromise: Promise<boolean> | null = null;
 
 function getDb(): Promise<SQLite.SQLiteDatabase> {
   if (!_dbPromise) {
@@ -25,7 +29,19 @@ function getDb(): Promise<SQLite.SQLiteDatabase> {
   return _dbPromise;
 }
 
-export async function initDb(): Promise<void> {
+export async function waitForDb(): Promise<void> {
+  if (_initPromise) {
+    await _initPromise;
+  } else {
+    await getDb();
+  }
+}
+
+export async function initDb(): Promise<boolean> {
+  if (_initPromise) {
+    return _initPromise;
+  }
+  _initPromise = (async () => {
   const db = await getDb();
 
   await db.execAsync(`
@@ -55,6 +71,12 @@ export async function initDb(): Promise<void> {
   await runMigrationV4(db);
   await runMigrationV5(db);
   await runMigrationV6(db);
+  await runMigrationV7(db);
+  const justRanV8 = await runMigrationV8(db);
+  await runMigrationV9(db);
+  return justRanV8;
+  })();
+  return _initPromise;
 }
 
 async function runMigration(db: SQLite.SQLiteDatabase): Promise<void> {
@@ -195,6 +217,91 @@ async function runMigrationV6(db: SQLite.SQLiteDatabase): Promise<void> {
   await AsyncStorage.setItem(MIGRATION_KEY_V6, 'true');
 }
 
+async function runMigrationV7(db: SQLite.SQLiteDatabase): Promise<void> {
+  const already = await AsyncStorage.getItem(MIGRATION_KEY_V7);
+  if (already === 'true') return;
+
+  const columns = [
+    'ALTER TABLE links ADD COLUMN resurface_enabled INTEGER NOT NULL DEFAULT 0',
+    'ALTER TABLE links ADD COLUMN resurface_interval_idx INTEGER NOT NULL DEFAULT -1',
+    'ALTER TABLE links ADD COLUMN last_surfaced_at TEXT',
+    'ALTER TABLE links ADD COLUMN next_resurface_at TEXT',
+    'ALTER TABLE links ADD COLUMN reminder_choice TEXT',
+    'ALTER TABLE links ADD COLUMN read_at TEXT',
+    'ALTER TABLE links ADD COLUMN skip_resurface INTEGER NOT NULL DEFAULT 0',
+  ];
+
+  for (const sql of columns) {
+    try {
+      await db.execAsync(sql);
+    } catch {
+      // Column already exists — safe to ignore
+    }
+  }
+
+  await AsyncStorage.setItem(MIGRATION_KEY_V7, 'true');
+}
+
+async function runMigrationV8(db: SQLite.SQLiteDatabase): Promise<boolean> {
+  const already = await AsyncStorage.getItem(MIGRATION_KEY_V8);
+  if (already === 'true') return false;
+
+  try {
+    await db.execAsync('ALTER TABLE links ADD COLUMN notification_id TEXT;');
+  } catch {
+    // Column already exists — safe to ignore
+  }
+
+  await AsyncStorage.setItem(MIGRATION_KEY_V8, 'true');
+  return true;
+}
+
+async function runMigrationV9(db: SQLite.SQLiteDatabase): Promise<void> {
+  const already = await AsyncStorage.getItem(MIGRATION_KEY_V9);
+  if (already === 'true') return;
+
+  try {
+    await db.execAsync(`
+      CREATE VIRTUAL TABLE IF NOT EXISTS links_fts USING fts5(
+        title,
+        content='links',
+        content_rowid='rowid',
+        tokenize='unicode61 remove_diacritics 1'
+      )
+    `);
+
+    await db.execAsync(`
+      INSERT INTO links_fts(rowid, title)
+      SELECT rowid, title FROM links
+    `);
+
+    await db.execAsync(`
+      CREATE TRIGGER IF NOT EXISTS links_fts_insert AFTER INSERT ON links
+      BEGIN
+        INSERT INTO links_fts(rowid, title) VALUES (new.rowid, new.title);
+      END
+    `);
+
+    await db.execAsync(`
+      CREATE TRIGGER IF NOT EXISTS links_fts_delete AFTER DELETE ON links
+      BEGIN
+        DELETE FROM links_fts WHERE rowid = old.rowid;
+      END
+    `);
+
+    await db.execAsync(`
+      CREATE TRIGGER IF NOT EXISTS links_fts_update AFTER UPDATE ON links
+      BEGIN
+        UPDATE links_fts SET title = new.title WHERE rowid = old.rowid;
+      END
+    `);
+  } catch {
+    // FTS5 not supported — graceful fallback
+  }
+
+  await AsyncStorage.setItem(MIGRATION_KEY_V9, 'true');
+}
+
 function rowToLink(row: Record<string, unknown>): Link {
   return {
     id: row.id as string,
@@ -216,6 +323,14 @@ function rowToLink(row: Record<string, unknown>): Link {
     author: (row.author as string) ?? undefined,
     ignored: row.ignored === 1,
     collectionId: (row.collection_id as string) ?? undefined,
+    resurfaceEnabled: row.resurface_enabled === 1,
+    resurfaceIntervalIdx: row.resurface_interval_idx as number,
+    lastSurfacedAt: (row.last_surfaced_at as string) ?? undefined,
+    nextResurfaceAt: (row.next_resurface_at as string) ?? undefined,
+    reminderChoice: (row.reminder_choice as Link['reminderChoice']) ?? undefined,
+    readAt: (row.read_at as string) ?? undefined,
+    skipResurface: row.skip_resurface === 1,
+    notificationId: (row.notification_id as string) ?? undefined,
   };
 }
 
@@ -237,21 +352,25 @@ export async function getLinkById(id: string): Promise<Link | null> {
 }
 
 export async function findByUrl(url: string): Promise<Link | null> {
+  console.log('[findByUrl] ▶ querying:', url);
   const db = await getDb();
   const row = await db.getFirstAsync<Record<string, unknown>>(
     'SELECT * FROM links WHERE url = ? OR original_url = ?',
     [url, url]
   );
-  return row ? rowToLink(row) : null;
+  const result = row ? rowToLink(row) : null;
+  console.log('[findByUrl] ◀', result ? 'found: ' + result.id : 'not found');
+  return result;
 }
 
-export async function saveLink(link: Link): Promise<void> {
+export async function saveLink(link: Link): Promise<boolean> {
   const db = await getDb();
-  await db.runAsync(
+  const result = await db.runAsync(
     `INSERT OR IGNORE INTO links
       (id, url, original_url, status, title, description, domain,
-       platform, platform_icon, image, favicon, created_at, pinned, state, tags, author, ignored, collection_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       platform, platform_icon, image, favicon, created_at, pinned, state, tags, author, ignored, collection_id,
+       resurface_enabled, resurface_interval_idx, reminder_choice, next_resurface_at, skip_resurface, notification_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       link.id,
       link.url,
@@ -271,8 +390,68 @@ export async function saveLink(link: Link): Promise<void> {
       link.author ?? null,
       link.ignored ? 1 : 0,
       link.collectionId ?? null,
+      link.resurfaceEnabled ? 1 : 0,
+      link.resurfaceIntervalIdx ?? -1,
+      link.reminderChoice ?? null,
+      link.nextResurfaceAt ?? null,
+      link.skipResurface ? 1 : 0,
+      link.notificationId ?? null,
     ]
   );
+  return (result.changes ?? 0) > 0;
+}
+
+export async function saveLinkWithDuplicateCheck(link: Link): Promise<{ success: boolean; duplicate: boolean }> {
+  console.log('[saveLinkWithDuplicateCheck] ▶ saving:', link.url, '| id:', link.id);
+  const db = await getDb();
+  let outcome: { success: boolean; duplicate: boolean } = { success: false, duplicate: false };
+  await db.withTransactionAsync(async () => {
+    const existing = await db.getFirstAsync<{ id: string }>(
+      'SELECT id FROM links WHERE url = ? OR original_url = ?',
+      [link.url, link.url]
+    );
+    if (existing) {
+      console.log('[saveLinkWithDuplicateCheck] ✗ duplicate found:', existing.id);
+      outcome = { success: false, duplicate: true };
+      return;
+    }
+    const result = await db.runAsync(
+      `INSERT INTO links
+        (id, url, original_url, status, title, description, domain,
+         platform, platform_icon, image, favicon, created_at, pinned, state, tags, author, ignored, collection_id,
+          resurface_enabled, resurface_interval_idx, reminder_choice, next_resurface_at, skip_resurface, notification_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        link.id,
+        link.url,
+        link.originalUrl ?? null,
+        link.status,
+        link.title,
+        link.description,
+        link.domain,
+        link.platform ?? null,
+        link.platformIcon ?? null,
+        link.image ?? null,
+        link.favicon ?? null,
+        link.createdAt,
+        link.pinned ? 1 : 0,
+        link.state ?? 'unread',
+        JSON.stringify(link.tags ?? []),
+        link.author ?? null,
+        link.ignored ? 1 : 0,
+        link.collectionId ?? null,
+        link.resurfaceEnabled ? 1 : 0,
+        link.resurfaceIntervalIdx ?? -1,
+        link.reminderChoice ?? null,
+        link.nextResurfaceAt ?? null,
+        link.skipResurface ? 1 : 0,
+        link.notificationId ?? null,
+      ]
+    );
+    outcome = { success: (result.changes ?? 0) > 0, duplicate: false };
+    console.log('[saveLinkWithDuplicateCheck] ✓ saved, changes:', result.changes);
+  });
+  return outcome;
 }
 
 export async function updateLink(id: string, changes: Partial<Link>): Promise<void> {
@@ -295,6 +474,14 @@ export async function updateLink(id: string, changes: Partial<Link>): Promise<vo
     author: 'author',
     ignored: 'ignored',
     collectionId: 'collection_id',
+    resurfaceEnabled: 'resurface_enabled',
+    resurfaceIntervalIdx: 'resurface_interval_idx',
+    lastSurfacedAt: 'last_surfaced_at',
+    nextResurfaceAt: 'next_resurface_at',
+    reminderChoice: 'reminder_choice',
+    readAt: 'read_at',
+    skipResurface: 'skip_resurface',
+    notificationId: 'notification_id',
   };
 
   const setClauses: string[] = [];
@@ -304,10 +491,12 @@ export async function updateLink(id: string, changes: Partial<Link>): Promise<vo
     if (key in changes) {
       setClauses.push(`${col} = ?`);
       const val = changes[key as keyof Link];
-      if (key === 'pinned' || key === 'ignored') {
+      if (key === 'pinned' || key === 'ignored' || key === 'resurfaceEnabled' || key === 'skipResurface') {
         values.push(val ? 1 : 0);
       } else if (key === 'tags') {
         values.push(JSON.stringify(val ?? []));
+      } else if (key === 'resurfaceIntervalIdx') {
+        values.push((val as number) ?? -1);
       } else {
         values.push((val ?? null) as SQLiteBindValue);
       }
@@ -418,4 +607,91 @@ export async function getDistinctTags(): Promise<string[]> {
     }
   }
   return Array.from(tagSet).sort();
+}
+
+export async function searchLinks(query: string): Promise<Link[]> {
+  const db = await getDb();
+  const trimmed = query.trim();
+  if (!trimmed) return getLinks();
+
+  try {
+    const rows = await db.getAllAsync<Record<string, unknown>>(
+      `SELECT l.* FROM links l
+       INNER JOIN links_fts f ON f.rowid = l.rowid
+       WHERE links_fts MATCH ?
+       ORDER BY rank, l.created_at DESC`,
+      [trimmed]
+    );
+    if (rows.length > 0) return rows.map(rowToLink);
+  } catch {
+    // FTS5 not available, fall back to LIKE
+  }
+
+  const rows = await db.getAllAsync<Record<string, unknown>>(
+    `SELECT * FROM links WHERE title LIKE ? ORDER BY created_at DESC`,
+    [`%${trimmed}%`]
+  );
+  return rows.map(rowToLink);
+}
+
+export async function getDistinctDomains(): Promise<string[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<{ domain: string }>(
+    "SELECT DISTINCT domain FROM links WHERE domain IS NOT NULL AND domain != '' ORDER BY domain ASC"
+  );
+  return rows.map(r => r.domain).filter(Boolean);
+}
+
+export async function getEligibleResurfaceLinks(now: Date): Promise<Link[]> {
+  const db = await getDb();
+  const nowIso = now.toISOString();
+  const rows = await db.getAllAsync<Record<string, unknown>>(
+    `SELECT * FROM links
+     WHERE resurface_enabled = 1
+       AND skip_resurface = 0
+       AND state != 'archived'
+       AND read_at IS NULL
+       AND next_resurface_at IS NOT NULL
+       AND next_resurface_at <= ?
+     ORDER BY created_at DESC`,
+    [nowIso]
+  );
+  return rows.map(rowToLink).filter(link => {
+    if (link.status === 'dead' && !link.ignored) return false;
+    return true;
+  });
+}
+
+export async function getLinksWithPendingResurface(now: string): Promise<Link[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<Record<string, unknown>>(
+    `SELECT * FROM links
+     WHERE resurface_enabled = 1
+       AND skip_resurface = 0
+       AND state != 'archived'
+       AND next_resurface_at > ?
+       AND notification_id IS NULL
+     ORDER BY next_resurface_at ASC`,
+    [now]
+  );
+  return rows.map(rowToLink).filter(link => {
+    if (link.status === 'dead' && !link.ignored) return false;
+    return true;
+  });
+}
+
+export async function getLinksSavedOnDay(targetDate: Date): Promise<Link[]> {
+  const db = await getDb();
+  const targetDay = targetDate.toISOString().split('T')[0];
+  const rows = await db.getAllAsync<Record<string, unknown>>(
+    `SELECT * FROM links
+     WHERE DATE(created_at) = ?
+       AND state != 'archived'
+     ORDER BY created_at DESC`,
+    [targetDay]
+  );
+  return rows.map(rowToLink).filter(link => {
+    if (link.status === 'dead' && !link.ignored) return false;
+    return true;
+  });
 }

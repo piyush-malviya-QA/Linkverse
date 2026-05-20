@@ -13,9 +13,11 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { Button } from './Button';
 import { N } from '../constants/theme';
 import { Collection } from '../interfaces/interfaces';
 import { getCollections, createCollection } from '../utils/db';
+import { useSafeInsets } from '../utils/responsive';
 
 const COLLECTION_ICONS = ['📚', '🧪', '🎨', '📥', '📁', '🗂️', '🔖', '💡', '🎯', '📦'];
 
@@ -31,6 +33,7 @@ export function CollectionPicker({ selectedId, onSelect }: CollectionPickerProps
   const [newName, setNewName] = useState('');
   const [creating, setCreating] = useState(false);
   const [showNewInput, setShowNewInput] = useState(false);
+  const { bottom } = useSafeInsets();
 
   const fetchCollections = async () => {
     setLoading(true);
@@ -115,7 +118,7 @@ export function CollectionPicker({ selectedId, onSelect }: CollectionPickerProps
 
           <KeyboardAvoidingView
             behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-            style={styles.sheetContainer}
+            style={[styles.sheetContainer, { paddingBottom: Math.max(20, bottom) }]}
           >
             <View style={styles.sheet}>
               {/* Handle */}
@@ -149,19 +152,7 @@ export function CollectionPicker({ selectedId, onSelect }: CollectionPickerProps
                     style={styles.newInput}
                     editable={!creating}
                   />
-                  <TouchableOpacity
-                    onPress={handleCreate}
-                    disabled={creating || !newName.trim()}
-                    style={[
-                      styles.createBtn,
-                      (!newName.trim() || creating) && styles.createBtnDisabled,
-                    ]}
-                    activeOpacity={0.7}
-                  >
-                    <Text style={styles.createBtnText}>
-                      {creating ? '…' : 'Create'}
-                    </Text>
-                  </TouchableOpacity>
+                  <Button label={creating ? 'Creating…' : 'Create'} variant="primary" disabled={creating || !newName.trim()} loading={creating} onPress={handleCreate} />
                   <TouchableOpacity
                     onPress={() => {
                       setShowNewInput(false);
@@ -281,7 +272,7 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(15,15,15,0.4)',
+    //backgroundColor: 'rgba(15,15,15,0.4)', (intentional)
   },
   sheetContainer: {
     width: '100%',
@@ -294,7 +285,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 12,
     borderTopRightRadius: 12,
     paddingHorizontal: 16,
-    paddingBottom: Platform.OS === 'ios' ? 36 : 20,
+    paddingBottom: 20,
     maxHeight: '75%',
   },
 
@@ -354,20 +345,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 7,
     backgroundColor: N.bg,
-  },
-  createBtn: {
-    backgroundColor: N.accent,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 4,
-  },
-  createBtnDisabled: {
-    backgroundColor: N.ruleStrong,
-  },
-  createBtnText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#fff',
   },
   cancelNewBtn: {
     paddingHorizontal: 4,

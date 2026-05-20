@@ -4,61 +4,29 @@ import { useEffect, useState } from 'react';
 import { getLinks, updateLink } from '../../utils/db';
 import {
   Alert,
+  AppState,
   FlatList,
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import * as Notifications from 'expo-notifications';
 import { LinkCard, getSavedDay } from '../../components/LinkCard';
 import { Link as LinkType } from '../../interfaces/interfaces';
-import { checkLinkStatus } from '../../utils/linkChecker';
 import { N } from '../../constants/theme';
+import { useResponsiveSize } from '../../utils/responsive';
 
-const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
-const DEADLINE_OFFSET_MS = 25_000;
-
-async function repingStaleLinks(links: LinkType[]): Promise<number> {
-  const now = Date.now();
-  const stale = links.filter(link => {
-    if (link.ignored) return false;
-    const lastChecked = link.lastCheckedAt ? new Date(link.lastCheckedAt).getTime() : 0;
-    return now - lastChecked > SEVEN_DAYS_MS;
-  });
-  if (stale.length === 0) return 0;
-
-  const BATCH_SIZE = 5;
-  const DELAY_MS = 1000;
-  const deadline = now + DEADLINE_OFFSET_MS;
-
-  let newDeadCount = 0;
-
-  for (let i = 0; i < stale.length; i += BATCH_SIZE) {
-    if (Date.now() > deadline) break;
-
-    const batch = stale.slice(i, i + BATCH_SIZE);
-    await Promise.all(
-      batch.map(async link => {
-        const { status } = await checkLinkStatus(link.url);
-        const lastCheckedAt = new Date().toISOString();
-        const changes: Partial<LinkType> = { lastCheckedAt };
-        if ((link.status ?? 'unknown') !== status) changes.status = status;
-        if (status === 'dead' && link.status !== 'dead') newDeadCount++;
-        await updateLink(link.id, changes);
-      })
-    );
-    if (i + BATCH_SIZE < stale.length) {
-      await new Promise(resolve => setTimeout(resolve, DELAY_MS));
-    }
-  }
-
-  return newDeadCount;
-}
+import { TabView } from 'react-native-tab-view';
+import { Button } from '../../components/Button';
+import { checkStaleLinks } from '../../utils/linkCheckerScheduler';
+import { Drawer } from 'react-native-drawer-layout';
 
 type TabId = 'all' | 'pinned' | 'archive';
+
+const TAB_KEYS: TabId[] = ['all', 'pinned', 'archive'];
 
 const TABS: { id: TabId; label: string }[] = [
   { id: 'all', label: 'All' },
@@ -66,12 +34,46 @@ const TABS: { id: TabId; label: string }[] = [
   { id: 'archive', label: 'Archive' },
 ];
 
+const TAB_ROUTES = TAB_KEYS.map(key => ({ key }));
+
 const DAY_GROUPS = [
   { id: 'today' as const, label: 'Today' },
   { id: 'yesterday' as const, label: 'Yesterday' },
   { id: 'week' as const, label: 'This week' },
   { id: 'older' as const, label: 'Earlier' },
 ];
+
+type ListItem =
+  | { type: 'header'; label: string; count: number }
+  | { type: 'link'; link: LinkType };
+
+function buildListItems(links: LinkType[], tab: TabId): ListItem[] {
+  let visible: LinkType[];
+  switch (tab) {
+    case 'pinned':
+      visible = links.filter(l => l.pinned);
+      break;
+    case 'archive':
+      visible = links.filter(l => l.state === 'archived');
+      break;
+    default:
+      visible = links.filter(l => l.state !== 'archived');
+  }
+
+  const groups = DAY_GROUPS.map(g => ({
+    label: g.label,
+    items: visible.filter(l => getSavedDay(l.createdAt) === g.id),
+  })).filter(g => g.items.length > 0);
+
+  const items: ListItem[] = [];
+  for (const group of groups) {
+    items.push({ type: 'header', label: group.label, count: group.items.length });
+    for (const link of group.items) {
+      items.push({ type: 'link', link });
+    }
+  }
+  return items;
+}
 
 function EmptyState({ tab }: { tab: TabId }) {
   const messages: Record<TabId, string> = {
@@ -88,10 +90,79 @@ function EmptyState({ tab }: { tab: TabId }) {
   );
 }
 
+type TabSceneProps = {
+  tab: TabId;
+  links: LinkType[];
+  onTogglePin: (id: string) => void;
+  insets: { bottom: number };
+};
+
+function TabScene({ tab, links, onTogglePin, insets }: TabSceneProps) {
+  const listItems = buildListItems(links, tab);
+
+  const renderItem = ({ item }: { item: ListItem }) => {
+    if (item.type === 'header') {
+      return (
+        <View style={styles.groupHeader}>
+          <Text style={styles.groupLabel}>{item.label}</Text>
+          <Text style={styles.groupCount}>{item.count}</Text>
+        </View>
+      );
+    }
+    return (
+      <LinkCard
+        link={item.link}
+        onOpen={id => router.push(`/links/${id}`)}
+        onTogglePin={onTogglePin}
+      />
+    );
+  };
+
+  return (
+    <FlatList
+      data={listItems.length === 0 ? [] : listItems}
+      renderItem={renderItem}
+      keyExtractor={(item, idx) =>
+        item.type === 'header' ? `header-${item.label}` : `link-${item.link.id}-${idx}`
+      }
+      ListEmptyComponent={
+        <View style={styles.emptyWrapper}>
+          <EmptyState tab={tab} />
+        </View>
+      }
+      contentContainerStyle={[styles.listContent, { paddingBottom: 80 + insets.bottom }]}
+      removeClippedSubviews={false}
+      maxToRenderPerBatch={20}
+      windowSize={21}
+      initialNumToRender={10}
+    />
+  );
+}
+
+type DrawerItemDef = {
+  icon: keyof typeof Ionicons.glyphMap;
+  label: string;
+  route: string;
+};
+
+const DRAWER_ITEMS: DrawerItemDef[] = [
+  { icon: 'home-outline', label: 'Home', route: '/(tabs)' },
+  { icon: 'sparkles-outline', label: 'Resurface', route: '/resurface' },
+  { icon: 'skull-outline', label: 'Dead Links', route: '/deadlinks' },
+  null as any,
+  { icon: 'settings-outline', label: 'Settings', route: '/settings' },
+];
+
 export default function Index() {
-  const [activeTab, setActiveTab] = useState<TabId>('all');
+  const [tabIndex, setTabIndex] = useState(0);
   const [links, setLinks] = useState<LinkType[]>([]);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const safeInsets = useSafeAreaInsets();
+  const { insets } = useResponsiveSize();
   const isFocused = useIsFocused();
+  const { width } = useWindowDimensions();
+
+  const activeTab = TAB_KEYS[tabIndex];
 
   const fetchLinks = async () => {
     try {
@@ -117,190 +188,250 @@ export default function Index() {
   useEffect(() => {
     if (isFocused) {
       fetchLinks();
-      getLinks()
-        .then(async loaded => {
-          const deadCount = await repingStaleLinks(loaded);
-          if (deadCount > 0) {
-            await Notifications.scheduleNotificationAsync({
-              content: {
-                title: 'Links went dead',
-                body: `${deadCount} link${deadCount > 1 ? 's' : ''} you saved ${deadCount > 1 ? 'are' : 'is'} no longer reachable.`,
-                data: { type: 'deadLinks', count: deadCount },
-              },
-              trigger: null,
-            });
-          }
-        })
+      checkStaleLinks({ now: new Date(), deadlineMs: 25_000, notifyOnDead: true })
         .then(() => fetchLinks())
         .catch(() => {});
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isFocused]);
 
-  const getVisible = (): LinkType[] => {
-    switch (activeTab) {
-      case 'pinned':
-        return links.filter(l => l.pinned);
-      case 'archive':
-        return links.filter(l => l.state === 'archived');
-      default:
-        return links.filter(l => l.state !== 'archived');
-    }
-  };
-
-  const visible = getVisible();
-
-  const groups = DAY_GROUPS.map(g => ({
-    label: g.label,
-    dayId: g.id,
-    items: visible.filter(l => getSavedDay(l.createdAt) === g.id),
-  })).filter(g => g.items.length > 0);
-
-  // Build flat list items for FlatList
-  type ListItem =
-    | { type: 'header'; label: string; count: number }
-    | { type: 'link'; link: LinkType };
-
-  const listItems: ListItem[] = [];
-  for (const group of groups) {
-    listItems.push({ type: 'header', label: group.label, count: group.items.length });
-    for (const link of group.items) {
-      listItems.push({ type: 'link', link });
-    }
-  }
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', state => {
+      if (state === 'active') fetchLinks();
+    });
+    return () => sub.remove();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const nonArchived = links.filter(l => l.state !== 'archived');
-  const deadCount = links.filter(l => l.status === 'dead' && !l.ignored).length;
 
-  const renderItem = ({ item }: { item: ListItem }) => {
-    if (item.type === 'header') {
-      return (
-        <View style={styles.groupHeader}>
-          <Text style={styles.groupLabel}>{item.label}</Text>
-          <Text style={styles.groupCount}>{item.count}</Text>
-        </View>
-      );
-    }
-    return (
-      <LinkCard
-        link={item.link}
-        onOpen={id => router.push(`/links/${id}`)}
-        onTogglePin={handleTogglePin}
-      />
-    );
+  const renderScene = ({ route }: { route: { key: string } }) => (
+    <TabScene
+      tab={route.key as TabId}
+      links={links}
+      onTogglePin={handleTogglePin}
+      insets={insets}
+    />
+  );
+
+  const navigateTo = (route: string) => {
+    setDrawerOpen(false);
+    setTimeout(() => {
+      if (route === '/(tabs)') {
+        router.replace('/(tabs)');
+      } else {
+        router.push(route as any);
+      }
+    }, 200);
   };
 
-  const ListHeader = () => (
-    <View style={styles.headerSection}>
-      {/* Compact single-row header */}
-      <View style={styles.compactHeader}>
-        <Text style={styles.compactTitle}>🔖 Linkverse</Text>
-        <TouchableOpacity onPress={() => router.push('/deadlinks')} style={styles.deadPill}>
-          <Text style={styles.deadPillText}>Dead links</Text>
-          {deadCount > 0 && (
-            <View style={styles.deadPillBadge}>
-              <Text style={styles.deadPillBadgeText}>{deadCount}</Text>
-            </View>
-          )}
+  const renderDrawerContent = () => (
+     <View style={[styles.drawerPanel, { paddingTop: 5, paddingBottom: safeInsets.bottom }]}>
+      <View style={styles.drawerHeader}>
+        <Text style={styles.drawerTitle}>LinkVerse</Text>
+        <TouchableOpacity
+          style={styles.closeBtn}
+          onPress={() => {
+            console.log('[DRAWER] close button tapped');
+            setDrawerOpen(false);
+          }}
+          hitSlop={8}
+        >
+          <Ionicons name="close" size={22} color={N.ink} />
         </TouchableOpacity>
       </View>
 
-      {/* Tabs */}
-      <View style={styles.tabsContainer}>
-        {TABS.map(tab => {
-          const count =
-            tab.id === 'all' ? nonArchived.length :
-            tab.id === 'archive' ? links.filter(l => l.state === 'archived').length :
-            null;
-          return (
-            <TouchableOpacity
-              key={tab.id}
-              onPress={() => setActiveTab(tab.id)}
-              style={[styles.tab, activeTab === tab.id && styles.tabActive]}
-            >
-              <Text style={[styles.tabLabel, activeTab === tab.id && styles.tabLabelActive]}>
-                {tab.label}{count !== null ? ` (${count})` : ''}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
+      {DRAWER_ITEMS.map((item) => {
+        if (!item) {
+          return <View key="sep" style={styles.drawerSeparator} />;
+        }
+        return (
+          <TouchableOpacity
+            key={item.route}
+            style={styles.drawerItem}
+            onPress={() => {
+              console.log('[DRAWER] navigating to:', item.route);
+              navigateTo(item.route);
+            }}
+            activeOpacity={0.7}
+          >
+            <Ionicons name={item.icon} size={20} color={N.inkMuted} />
+            <Text style={styles.drawerItemLabel}>{item.label}</Text>
+          </TouchableOpacity>
+        );
+      })}
     </View>
   );
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      <FlatList
-        data={visible.length === 0 ? [] : listItems}
-        renderItem={renderItem}
-        keyExtractor={(item, idx) =>
-          item.type === 'header' ? `header-${item.label}` : `link-${item.link.id}-${idx}`
-        }
-        ListHeaderComponent={ListHeader}
-        ListEmptyComponent={
-          <View style={styles.emptyWrapper}>
-            <EmptyState tab={activeTab} />
+    <Drawer
+      open={drawerOpen}
+      onOpen={() => {
+        console.log('[DRAWER] opened');
+        setDrawerOpen(true);
+      }}
+      onClose={() => {
+        console.log('[DRAWER] closed');
+        setDrawerOpen(false);
+      }}
+      drawerPosition="left"
+      drawerType="front"
+        drawerStyle={[styles.drawerStyle, { top: safeInsets.top, bottom: safeInsets.bottom }]}
+        overlayStyle={{ backgroundColor: 'transparent' }}
+        renderDrawerContent={renderDrawerContent}
+    >
+      <View style={[styles.container, { paddingTop: safeInsets.top, paddingBottom: safeInsets.bottom }]}>
+        {/* Compact header */}
+        <View style={styles.headerSection}>
+          <View style={styles.compactHeader}>
+            <TouchableOpacity onPress={() => {
+              console.log('[DRAWER] hamburger button pressed');
+              setDrawerOpen(true);
+            }} style={styles.hamburgerBtn}>
+              <Ionicons name="menu" size={22} color={N.inkMuted} />
+            </TouchableOpacity>
+            <Text style={styles.compactTitle}>Linkverse</Text>
+            <View style={styles.headerActions}>
+              <TouchableOpacity
+                onPress={() => router.push('/search' as any)}
+                style={styles.searchBtn}
+                hitSlop={8}
+              >
+                <Ionicons name="search-outline" size={22} color={N.inkMuted} />
+              </TouchableOpacity>
+            </View>
           </View>
-        }
-        contentContainerStyle={styles.listContent}
-        removeClippedSubviews={false}
-        maxToRenderPerBatch={20}
-        windowSize={21}
-        initialNumToRender={10}
-      />
 
-      {/* FAB */}
-      <TouchableOpacity style={styles.fab} onPress={() => router.push('/addlink')} activeOpacity={0.85}>
-        <Ionicons name="add" size={18} color="#fff" />
-        <Text style={styles.fabLabel}>New link</Text>
-      </TouchableOpacity>
-    </SafeAreaView>
+          {/* Tab bar */}
+          <View style={styles.tabsContainer}>
+            {TABS.map((tab, i) => {
+              const count =
+                tab.id === 'all' ? nonArchived.length :
+                tab.id === 'archive' ? links.filter(l => l.state === 'archived').length :
+                null;
+              return (
+                <TouchableOpacity
+                  key={tab.id}
+                  onPress={() => setTabIndex(i)}
+                  style={[styles.tab, activeTab === tab.id && styles.tabActive]}
+                >
+                  <Text style={[styles.tabLabel, activeTab === tab.id && styles.tabLabelActive]}>
+                    {tab.label}{count !== null ? ` (${count})` : ''}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* Swipeable tab content */}
+        <TabView
+          navigationState={{ index: tabIndex, routes: TAB_ROUTES }}
+          renderScene={renderScene}
+          onIndexChange={setTabIndex}
+          renderTabBar={() => null}
+          initialLayout={{ width }}
+        />
+
+        {/* FAB */}
+        <View style={{ position: 'absolute', right: 16, bottom: 16 + insets.bottom }}>
+          <Button label="New Link" variant="primary" onPress={() => router.push('/addlink')} style={styles.fab} />
+        </View>
+      </View>
+    </Drawer>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f5f4f1' },
+  container: { flex: 1, backgroundColor: N.surface },
 
-  // Header
-  headerSection: { backgroundColor: '#ffffff', borderBottomWidth: 1, borderBottomColor: '#e8e7e3' },
-  compactHeader: {
+  drawerStyle: {
+    width: 280,
+  },
+
+  drawerPanel: {
+    flex: 1,
+    backgroundColor: N.surface,
+  },
+
+  drawerHeader: {
     flexDirection: 'row',
-    alignItems: 'baseline',
+    alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingTop: 14,
-    paddingBottom: 10,
+    paddingVertical: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: N.rule,
   },
-  compactTitle: {
+
+  drawerTitle: {
     fontSize: 22,
     fontWeight: '700',
-    color: '#2d2a26',
-    letterSpacing: -0.3,
+    color: N.ink,
   },
-  deadPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#fecaca',
-  },
-  deadPillText: { fontSize: 12, color: '#dc2626', fontWeight: '600' },
-  deadPillBadge: {
-    backgroundColor: '#dc2626',
-    minWidth: 16,
-    height: 16,
-    borderRadius: 8,
+
+  closeBtn: {
+    width: 36,
+    height: 36,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 4,
+    borderRadius: 8,
   },
-  deadPillBadgeText: { fontSize: 10, color: '#fff', fontWeight: '700' },
-  compactMeta: {
-    fontSize: 13,
-    color: '#9c9a94',
+
+  drawerItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    gap: 12,
+  },
+
+  drawerItemLabel: {
+    fontSize: 16,
+    fontWeight: '500',
+    color: N.ink,
+  },
+
+  drawerSeparator: {
+    height: 1,
+    backgroundColor: N.rule,
+    marginVertical: 8,
+    marginHorizontal: 20,
+  },
+
+  // Header
+  headerSection: { borderBottomWidth: 1, borderBottomColor: N.rule },
+  compactHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  compactTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: N.ink,
+    letterSpacing: -0.3,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  searchBtn: {
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 8,
+  },
+  hamburgerBtn: {
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 8,
   },
 
   // Tabs
@@ -312,9 +443,9 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 8,
   },
-  tabActive: { backgroundColor: '#2563eb' },
-  tabLabel: { fontSize: 14, color: '#767468', fontWeight: '500' },
-  tabLabelActive: { color: '#ffffff', fontWeight: '600' },
+  tabActive: { backgroundColor: N.accent },
+  tabLabel: { fontSize: 14, color: N.inkMuted, fontWeight: '500' },
+  tabLabelActive: { color: N.bg, fontWeight: '600' },
 
   // Groups
   groupHeader: {
@@ -327,40 +458,27 @@ const styles = StyleSheet.create({
   },
   groupLabel: {
     fontSize: 12,
-    color: '#767468',
+    color: N.inkMuted,
     fontWeight: '600',
     letterSpacing: 0.5,
     textTransform: 'uppercase',
   },
-  groupCount: { fontSize: 12, color: '#9c9a94', marginLeft: 2 },
+  groupCount: { fontSize: 12, color: N.inkFaint, marginLeft: 2 },
 
   // List
-  listContent: { paddingBottom: 100, paddingHorizontal: 12, paddingTop: 8 },
+  listContent: { paddingHorizontal: 12, paddingTop: 8 },
 
   // Empty
   emptyWrapper: { paddingTop: 60 },
   emptyState: { alignItems: 'center', paddingHorizontal: 32, paddingVertical: 20 },
   emptyEmoji: { fontSize: 48, marginBottom: 12 },
-  emptyTitle: { fontSize: 18, fontWeight: '600', color: '#2d2a26', marginBottom: 6 },
-  emptySubtitle: { fontSize: 15, color: '#767468', textAlign: 'center' },
+  emptyTitle: { fontSize: 18, fontWeight: '600', color: N.ink, marginBottom: 6 },
+  emptySubtitle: { fontSize: 15, color: N.inkMuted, textAlign: 'center' },
 
   // FAB
   fab: {
-    position: 'absolute',
-    right: 16,
-    bottom: 24,
-    backgroundColor: '#2563eb',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingVertical: 12,
-    paddingHorizontal: 18,
     borderRadius: 10,
-    shadowColor: '#2563eb',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
+    paddingHorizontal: 18,
+    paddingVertical: 12,
   },
-  fabLabel: { color: '#fff', fontSize: 16, fontWeight: '600' },
 });
