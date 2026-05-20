@@ -9,6 +9,7 @@ const CDN_EXPIRY_INDICATORS = [
     'st',
     'e',
     'policy',
+    'oe',
 ];
 
 const CDN_DOMAINS = [
@@ -20,6 +21,7 @@ const CDN_DOMAINS = [
     'akamaized.net',
     'edgekey.net',
     'edgesuite.net',
+    'fbcdn.net',
 ];
 
 function hasExpiryParams(url: URL): boolean {
@@ -50,6 +52,15 @@ function isCdnDomain(url: URL): boolean {
     return CDN_DOMAINS.some(domain => hostname.endsWith(domain) || hostname.includes(domain));
 }
 
+export function isSvgUrl(url: string): boolean {
+    try {
+        const path = new URL(url).pathname.toLowerCase();
+        return path.endsWith('.svg') || path.endsWith('.svgz');
+    } catch {
+        return false;
+    }
+}
+
 export function getValidThumbnail(imageUrl: string | null | undefined, domain: string): string | undefined {
     if (!imageUrl || typeof imageUrl !== 'string') {
         console.log('[imageValidator] no image URL provided, skipping');
@@ -57,6 +68,11 @@ export function getValidThumbnail(imageUrl: string | null | undefined, domain: s
     }
 
     console.log('[imageValidator] ▶ checking:', imageUrl);
+
+    if (isSvgUrl(imageUrl)) {
+        console.log('[imageValidator] ✗ SVG image rejected (not renderable on Android)');
+        return undefined;
+    }
 
     try {
         const parsed = new URL(imageUrl);

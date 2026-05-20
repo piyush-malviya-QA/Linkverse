@@ -34,7 +34,7 @@ import { useResponsiveSize } from '../utils/responsive';
 import { CheckboxRow } from '../components/CheckboxRow';
 import { Button } from '../components/Button';
 import { cleanUrl } from '../utils/urlCleaner';
-import { getValidThumbnail, getFallbackThumbnail } from '../utils/imageValidator';
+import { getValidThumbnail, getFallbackThumbnail, isSvgUrl } from '../utils/imageValidator';
 
 const validateUrl = (input: string): { isValid: boolean; url?: string; error?: string } => {
   if (!input?.trim()) return { isValid: false, error: 'Please enter a URL' };
@@ -217,7 +217,7 @@ export default function AddLink() {
 
       const validImage = getValidThumbnail(preview.image, domain);
       const finalImage = validImage || undefined;
-      const finalFavicon = favicon || getFallbackThumbnail(domain);
+      const finalFavicon = (favicon && !isSvgUrl(favicon)) ? favicon : getFallbackThumbnail(domain);
       console.log('[analyzeUrl] thumbnail → validImage:', validImage ?? 'none (using fallback)', '| favicon:', finalFavicon);
 
       const newLinkData: Partial<Link> = {

@@ -156,13 +156,13 @@ function extractWithRegex(head: string, url: string): LinkPreviewResult {
   const images: string[] = [];
   const ogImage = head.match(OG_IMAGE_RE);
   if (ogImage && ogImage[1]?.trim()) {
-    images.push(resolveUrlRelative(ogImage[1].trim(), url));
+    images.push(resolveUrlRelative(decodeHtmlEntities(ogImage[1].trim()), url));
   }
 
   const favicons: string[] = [];
   const favicon = head.match(FAVICON_RE) || head.match(FAVICON_RE_ALT);
   if (favicon && favicon[1]?.trim()) {
-    favicons.push(resolveUrlRelative(favicon[1].trim(), url));
+    favicons.push(resolveUrlRelative(decodeHtmlEntities(favicon[1].trim()), url));
   }
 
   return { title, description, images, favicons };
@@ -206,13 +206,19 @@ function parseHead(head: string, url: string): LinkPreviewResult {
   console.log('[parseHead] head length:', head.length);
   const regexResult = extractWithRegex(head, url);
 
-  if (regexResult.title) {
+  if (regexResult.title && regexResult.favicons.length > 0) {
     console.log('[parseHead] using regex path, title:', regexResult.title);
     return regexResult;
   }
 
-  console.log('[parseHead] regex found no title, falling back to cheerio');
-  return extractWithCheerio(head, url);
+  console.log('[parseHead] regex missing title or favicon, falling back to cheerio');
+  const cheerioResult = extractWithCheerio(head, url);
+  return {
+    title: regexResult.title || cheerioResult.title,
+    description: regexResult.description || cheerioResult.description,
+    images: regexResult.images.length ? regexResult.images : cheerioResult.images,
+    favicons: regexResult.favicons.length ? regexResult.favicons : cheerioResult.favicons,
+  };
 }
 
 // ── Public API ──────────────────────────────────────────────────────────────

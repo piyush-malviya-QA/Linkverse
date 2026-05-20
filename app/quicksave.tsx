@@ -32,7 +32,7 @@ import { Button } from '../components/Button';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { scheduleLinkReminder } from '../utils/notificationScheduler';
 import { cleanUrl } from '../utils/urlCleaner';
-import { getValidThumbnail, getFallbackThumbnail } from '../utils/imageValidator';
+import { getValidThumbnail, getFallbackThumbnail, isSvgUrl } from '../utils/imageValidator';
 
 type Phase = 'idle' | 'analyzing' | 'ready' | 'saving';
 
@@ -165,7 +165,7 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
 
       const validImage = getValidThumbnail(pImage, domain);
       const finalImage = validImage || undefined;
-      const finalFavicon = favicon || getFallbackThumbnail(domain);
+      const finalFavicon = (favicon && !isSvgUrl(favicon)) ? favicon : getFallbackThumbnail(domain);
       console.log('[quicksave analyze] thumbnail → validImage:', validImage ?? 'none (using fallback)', '| favicon:', finalFavicon);
 
       const previewData: Partial<Link> = {

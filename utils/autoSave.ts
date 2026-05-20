@@ -7,6 +7,7 @@ import { getPlatform } from './getPlatform';
 import { generateLinkId } from './idGenerator';
 import { findByUrl, saveLinkWithDuplicateCheck } from './db';
 import { Link } from '../interfaces/interfaces';
+import { isSvgUrl, getFallbackThumbnail } from './imageValidator';
 
 async function notify(
   title: string,
@@ -82,7 +83,7 @@ export async function fetchLinkMetadata(
       title,
       description,
       image,
-      favicon: favicon || `https://icons.duckduckgo.com/ip3/${domain}.ico`,
+      favicon: (favicon && !isSvgUrl(favicon)) ? favicon : getFallbackThumbnail(domain),
       domain,
       platform: platformInfo?.name,
       platformIcon: platformInfo?.icon,

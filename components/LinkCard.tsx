@@ -76,7 +76,9 @@ export const LinkCard: React.FC<LinkRowProps> = ({ link, onOpen }) => {
     );
   }
 
-  const thumbnailUri = link.image || (link.favicon?.startsWith('http') ? link.favicon : null);
+  const isSvg = (uri?: string | null) => !!uri && uri.toLowerCase().includes('.svg');
+  const thumbnailUri = (!isSvg(link.image) ? link.image : null)
+    || (link.favicon?.startsWith('http') && !isSvg(link.favicon) ? link.favicon : null);
 
   return (
     <TouchableOpacity onPress={() => onOpen(link.id)} activeOpacity={0.75} style={styles.row}>
