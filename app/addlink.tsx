@@ -33,6 +33,8 @@ import { extractUrl } from '../utils/urlExtractor';
 import { useResponsiveSize } from '../utils/responsive';
 import { CheckboxRow } from '../components/CheckboxRow';
 import { Button } from '../components/Button';
+import { cleanUrl } from '../utils/urlCleaner';
+import { getValidThumbnail, getFallbackThumbnail } from '../utils/imageValidator';
 
 const validateUrl = (input: string): { isValid: boolean; url?: string; error?: string } => {
   if (!input?.trim()) return { isValid: false, error: 'Please enter a URL' };
@@ -135,14 +137,20 @@ export default function AddLink() {
     try {
       console.log('[analyzeUrl] ▶ input:', validation.url);
 
-      const { resolvedUrl, originalUrl, isShortened, status, isAuthGated } = await resolveUrl(validation.url!);
+      const cleanedUrl = cleanUrl(validation.url!);
+      console.log('[analyzeUrl] cleanedUrl:', cleanedUrl);
+
+      const { resolvedUrl, originalUrl, isShortened, status, isAuthGated } = await resolveUrl(cleanedUrl);
       if (!isMountedRef.current) return;
       console.log('[analyzeUrl] resolveUrl → resolvedUrl:', resolvedUrl, '| originalUrl:', originalUrl, '| isShortened:', isShortened, '| status:', status, '| isAuthGated:', isAuthGated);
 
+      const cleanedResolved = cleanUrl(resolvedUrl);
+      console.log('[analyzeUrl] cleanedResolved:', cleanedResolved);
+
       const [existingByOriginal, existingByResolved, oEmbed] = await Promise.all([
-        findByUrl(validation.url!),
-        findByUrl(resolvedUrl),
-        fetchOEmbed(resolvedUrl),
+        findByUrl(cleanedUrl),
+        findByUrl(cleanedResolved),
+        fetchOEmbed(cleanedResolved),
       ]);
       if (existingByOriginal || existingByResolved) {
         setUrlError('This link already exists in your collection');
@@ -182,9 +190,9 @@ export default function AddLink() {
       } else {
         console.log('[oEmbed] ✗ no provider matched — falling back to streaming parser');
         try {
-          const result = await fetchLinkMetadata(resolvedUrl);
+          const result = await fetchLinkMetadata(cleanedResolved);
           console.log('[linkPreview] ✓ title:', result.title, '| description:', result.description, '| images:', result.images, '| favicons:', result.favicons);
-          const isSubstackNote = /substack\.com\/@[^/]+\/note\//.test(resolvedUrl);
+          const isSubstackNote = /substack\.com\/@[^/]+\/note\//.test(cleanedResolved);
           const firstDescLine = result.description?.split('\n').find(l => l.trim()) || '';
           preview = {
             title: isSubstackNote && firstDescLine ? firstDescLine : (result.title || 'Link'),
@@ -197,23 +205,34 @@ export default function AddLink() {
         }
       }
 
-      const domain = new URL(resolvedUrl).hostname.replace(/^www\./, '');
-      const platformInfo = getPlatform(resolvedUrl);
+      let domain = 'unknown';
+      try {
+        domain = new URL(cleanedResolved).hostname.replace(/^www\./, '');
+      } catch (e) {
+        console.warn('[analyzeUrl] failed to extract domain from:', cleanedResolved, e);
+        domain = new URL(cleanedUrl).hostname.replace(/^www\./, '');
+      }
+      const platformInfo = getPlatform(cleanedResolved);
       console.log('[platform] domain:', domain, '| platform:', platformInfo?.name ?? 'none');
+
+      const validImage = getValidThumbnail(preview.image, domain);
+      const finalImage = validImage || undefined;
+      const finalFavicon = favicon || getFallbackThumbnail(domain);
+      console.log('[analyzeUrl] thumbnail → validImage:', validImage ?? 'none (using fallback)', '| favicon:', finalFavicon);
 
       const newLinkData: Partial<Link> = {
         id: await generateLinkId(),
         title: preview.title,
         description: preview.description,
         author: oEmbedAuthor ?? undefined,
-        url: resolvedUrl,
-        originalUrl: originalUrl !== resolvedUrl ? originalUrl : undefined,
+        url: cleanedResolved,
+        originalUrl: originalUrl !== cleanedResolved ? originalUrl : undefined,
         status,
         domain,
         platform: platformInfo?.name,
         platformIcon: platformInfo?.icon,
-        image: preview.image || undefined,
-        favicon: favicon || `https://icons.duckduckgo.com/ip3/${domain}.ico`,
+        image: finalImage,
+        favicon: finalFavicon,
         createdAt: new Date().toISOString(),
         ignored,
       };

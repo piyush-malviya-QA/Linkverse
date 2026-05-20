@@ -352,12 +352,15 @@ export async function getLinkById(id: string): Promise<Link | null> {
 }
 
 export async function findByUrl(url: string): Promise<Link | null> {
+  console.log('[findByUrl] ▶ querying:', url);
   const db = await getDb();
   const row = await db.getFirstAsync<Record<string, unknown>>(
     'SELECT * FROM links WHERE url = ? OR original_url = ?',
     [url, url]
   );
-  return row ? rowToLink(row) : null;
+  const result = row ? rowToLink(row) : null;
+  console.log('[findByUrl] ◀', result ? 'found: ' + result.id : 'not found');
+  return result;
 }
 
 export async function saveLink(link: Link): Promise<boolean> {
@@ -399,6 +402,7 @@ export async function saveLink(link: Link): Promise<boolean> {
 }
 
 export async function saveLinkWithDuplicateCheck(link: Link): Promise<{ success: boolean; duplicate: boolean }> {
+  console.log('[saveLinkWithDuplicateCheck] ▶ saving:', link.url, '| id:', link.id);
   const db = await getDb();
   let outcome: { success: boolean; duplicate: boolean } = { success: false, duplicate: false };
   await db.withTransactionAsync(async () => {
@@ -407,6 +411,7 @@ export async function saveLinkWithDuplicateCheck(link: Link): Promise<{ success:
       [link.url, link.url]
     );
     if (existing) {
+      console.log('[saveLinkWithDuplicateCheck] ✗ duplicate found:', existing.id);
       outcome = { success: false, duplicate: true };
       return;
     }
@@ -444,6 +449,7 @@ export async function saveLinkWithDuplicateCheck(link: Link): Promise<{ success:
       ]
     );
     outcome = { success: (result.changes ?? 0) > 0, duplicate: false };
+    console.log('[saveLinkWithDuplicateCheck] ✓ saved, changes:', result.changes);
   });
   return outcome;
 }

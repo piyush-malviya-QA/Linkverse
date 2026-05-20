@@ -31,6 +31,8 @@ import { CheckboxRow } from '../components/CheckboxRow';
 import { Button } from '../components/Button';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { scheduleLinkReminder } from '../utils/notificationScheduler';
+import { cleanUrl } from '../utils/urlCleaner';
+import { getValidThumbnail, getFallbackThumbnail } from '../utils/imageValidator';
 
 type Phase = 'idle' | 'analyzing' | 'ready' | 'saving';
 
@@ -95,13 +97,19 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
         return;
       }
 
-      const { resolvedUrl, originalUrl, isShortened, status, httpStatus, isAuthGated } = await resolveUrl(formatted);
+      const cleanedUrl = cleanUrl(formatted);
+      console.log('[quicksave analyze] cleanedUrl:', cleanedUrl);
+
+      const { resolvedUrl, originalUrl, isShortened, status, httpStatus, isAuthGated } = await resolveUrl(cleanedUrl);
       console.log('[quicksave analyze] resolveUrl → resolvedUrl:', resolvedUrl, '| originalUrl:', originalUrl, '| isShortened:', isShortened, '| status:', status, '| httpStatus:', httpStatus, '| isAuthGated:', isAuthGated);
 
+      const cleanedResolved = cleanUrl(resolvedUrl);
+      console.log('[quicksave analyze] cleanedResolved:', cleanedResolved);
+
       const [existing, existingResolved, oEmbed] = await Promise.all([
-        findByUrl(formatted),
-        findByUrl(resolvedUrl),
-        fetchOEmbed(resolvedUrl),
+        findByUrl(cleanedUrl),
+        findByUrl(cleanedResolved),
+        fetchOEmbed(cleanedResolved),
       ]);
       console.log('[quicksave analyze] findByUrl(original) →', existing ? JSON.stringify(existing) : 'null');
       if (existing) {
@@ -132,7 +140,7 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
       } else {
         console.log('[quicksave analyze] oEmbed → no provider matched, falling back to streaming parser');
         try {
-          const result = await fetchLinkMetadata(resolvedUrl);
+          const result = await fetchLinkMetadata(cleanedResolved);
           console.log('[quicksave analyze] linkPreview → title:', result.title, '| description:', result.description, '| images:', result.images, '| favicons:', result.favicons);
           pTitle = result.title || 'Link';
           pDesc = result.description || '';
@@ -145,23 +153,34 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
 
       if (!isMountedRef.current) return;
 
-      const domain = new URL(resolvedUrl).hostname.replace(/^www\./, '');
-      const platformInfo = getPlatform(resolvedUrl);
+      let domain = 'unknown';
+      try {
+        domain = new URL(cleanedResolved).hostname.replace(/^www\./, '');
+      } catch (e) {
+        console.warn('[quicksave analyze] failed to extract domain from:', cleanedResolved, e);
+        domain = new URL(cleanedUrl).hostname.replace(/^www\./, '');
+      }
+      const platformInfo = getPlatform(cleanedResolved);
       console.log('[quicksave analyze] platform → domain:', domain, '| platform:', platformInfo?.name ?? 'none');
+
+      const validImage = getValidThumbnail(pImage, domain);
+      const finalImage = validImage || undefined;
+      const finalFavicon = favicon || getFallbackThumbnail(domain);
+      console.log('[quicksave analyze] thumbnail → validImage:', validImage ?? 'none (using fallback)', '| favicon:', finalFavicon);
 
       const previewData: Partial<Link> = {
         id: await generateLinkId(),
         title: pTitle,
         description: pDesc,
         author: oEmbedAuthor ?? undefined,
-        url: resolvedUrl,
-        originalUrl: originalUrl !== resolvedUrl ? originalUrl : undefined,
+        url: cleanedResolved,
+        originalUrl: originalUrl !== cleanedResolved ? originalUrl : undefined,
         status: isAuthGated ? 'unknown' : status,
         domain,
         platform: platformInfo?.name,
         platformIcon: platformInfo?.icon,
-        image: pImage || undefined,
-        favicon: favicon || `https://icons.duckduckgo.com/ip3/${domain}.ico`,
+        image: finalImage,
+        favicon: finalFavicon,
         createdAt: new Date().toISOString(),
       };
       console.log('[quicksave analyze] ◀ final data:', JSON.stringify(previewData, null, 2));

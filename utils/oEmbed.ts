@@ -94,8 +94,11 @@ const cache = new Map<string, OEmbedResult>();
 function findProvider(url: string): Provider | null {
     try {
         const hostname = new URL(url).hostname.toLowerCase().replace(/^www\./, '');
-        return PROVIDERS.find(p => p.domains.some(d => hostname === d || hostname.endsWith('.' + d))) ?? null;
-    } catch {
+        const provider = PROVIDERS.find(p => p.domains.some(d => hostname === d || hostname.endsWith('.' + d))) ?? null;
+        console.log('[findProvider] hostname:', hostname, '→ provider:', provider?.name ?? 'none');
+        return provider;
+    } catch (e) {
+        console.warn('[findProvider] ✗ failed to parse URL:', e);
         return null;
     }
 }

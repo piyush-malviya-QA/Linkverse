@@ -19,29 +19,11 @@ function isShortenerDomain(url: string): boolean {
     }
 }
 
-function getResolvedUrl(response: Response, originalUrl: string): string {
-    if (response.url && response.url !== originalUrl) {
-        return response.url;
-    }
-
-    const location = response.headers.get('location');
-    if (location) {
-        try {
-            return new URL(location, originalUrl).href;
-        } catch {
-            // fall through to originalUrl
-        }
-    }
-
-    return response.url || originalUrl;
-}
-
-function evaluateResponse(response: Response): {
+function evaluateStatus(code: number): {
     status: 'ok' | 'dead' | 'unknown';
     httpStatus: number;
     isAuthGated: boolean;
 } {
-    const code = response.status;
     if (code === 401 || code === 403 || code === 429) {
         return { status: 'unknown', httpStatus: code, isAuthGated: true };
     }
@@ -54,28 +36,49 @@ function evaluateResponse(response: Response): {
     return { status: 'unknown', httpStatus: code, isAuthGated: false };
 }
 
-async function doFetch(url: string, method: 'HEAD' | 'GET', timeoutMs: number): Promise<Response> {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-    try {
-        const response = await fetch(url, {
-            method,
-            redirect: 'follow',
-            signal: controller.signal,
-            headers: getHeadersWithUserAgent(),
+function doXHR(url: string, timeoutMs: number): Promise<{ status: number; responseURL: string }> {
+    return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+
+        const timer = setTimeout(() => {
+            xhr.abort();
+            reject(new Error('XHR timeout'));
+        }, timeoutMs);
+
+        xhr.onreadystatechange = () => {
+            if (xhr.readyState === XMLHttpRequest.HEADERS_RECEIVED) {
+                clearTimeout(timer);
+                xhr.abort();
+                resolve({
+                    status: xhr.status,
+                    responseURL: xhr.responseURL || url,
+                });
+            }
+        };
+
+        xhr.onerror = () => {
+            clearTimeout(timer);
+            resolve({ status: 0, responseURL: url });
+        };
+
+        xhr.ontimeout = () => {
+            clearTimeout(timer);
+            reject(new Error('XHR timeout'));
+        };
+
+        xhr.open('GET', url, true);
+        const headers = getHeadersWithUserAgent();
+        Object.entries(headers).forEach(([key, value]) => {
+            xhr.setRequestHeader(key, value);
         });
-        return response;
-    } finally {
-        clearTimeout(timer);
-    }
+        xhr.send();
+    });
 }
 
-async function fetchWithRetry(url: string, method: 'HEAD' | 'GET'): Promise<Response> {
-    try {
-        return await doFetch(url, method, FIRST_ATTEMPT_TIMEOUT_MS);
-    } catch {
-        return await doFetch(url, method, RETRY_TIMEOUT_MS);
-    }
+function xhrWithRetry(url: string): Promise<{ status: number; responseURL: string }> {
+    return doXHR(url, FIRST_ATTEMPT_TIMEOUT_MS).catch(() => {
+        return doXHR(url, RETRY_TIMEOUT_MS);
+    });
 }
 
 export async function resolveUrl(url: string): Promise<{
@@ -87,43 +90,32 @@ export async function resolveUrl(url: string): Promise<{
     isAuthGated: boolean;
 }> {
     console.log('[resolveUrl] ▶ input:', url);
+    console.log('[resolveUrl] input length:', url.length);
     const isShortened = isShortenerDomain(url);
+    console.log('[resolveUrl] isShortened:', isShortened);
 
     try {
-        let response = await fetchWithRetry(url, 'HEAD');
-        if (!response.ok && response.status !== 401 && response.status !== 403 && response.status !== 429) {
-            response = await fetchWithRetry(url, 'GET');
-        }
-        const evalResult = evaluateResponse(response);
-        console.log('[resolveUrl]', response.ok ? '✓' : '✗', 'status:', evalResult.status, 'httpStatus:', evalResult.httpStatus);
+        console.log('[resolveUrl] attempting XHR request...');
+        const result = await xhrWithRetry(url);
+        console.log('[resolveUrl] XHR response status:', result.status, 'responseURL:', result.responseURL);
+        const evalResult = evaluateStatus(result.status);
+        console.log('[resolveUrl]', result.status >= 200 && result.status < 400 ? '✓' : '✗', 'status:', evalResult.status, 'httpStatus:', evalResult.httpStatus, 'resolvedUrl:', result.responseURL);
         return {
-            resolvedUrl: getResolvedUrl(response, url),
+            resolvedUrl: result.responseURL,
             originalUrl: url,
             isShortened,
             ...evalResult,
         };
-    } catch {
-        try {
-            const response = await fetchWithRetry(url, 'GET');
-            const evalResult = evaluateResponse(response);
-            console.log('[resolveUrl] GET fallback →', evalResult.status, 'httpStatus:', evalResult.httpStatus);
-            return {
-                resolvedUrl: getResolvedUrl(response, url),
-                originalUrl: url,
-                isShortened,
-                ...evalResult,
-            };
-        } catch (e) {
-            console.warn('[resolveUrl] all attempts failed, returning unknown:', e);
-            return {
-                resolvedUrl: url,
-                originalUrl: url,
-                isShortened,
-                httpStatus: 0,
-                status: 'unknown',
-                isAuthGated: false,
-            };
-        }
+    } catch (e) {
+        console.warn('[resolveUrl] XHR attempt failed, error:', e);
+        return {
+            resolvedUrl: url,
+            originalUrl: url,
+            isShortened,
+            httpStatus: 0,
+            status: 'unknown',
+            isAuthGated: false,
+        };
     }
 }
 
@@ -133,17 +125,9 @@ export async function checkUrlStatus(url: string): Promise<{
     isAuthGated: boolean;
 }> {
     try {
-        let response = await fetchWithRetry(url, 'HEAD');
-        if (!response.ok && response.status !== 401 && response.status !== 403 && response.status !== 429) {
-            response = await fetchWithRetry(url, 'GET');
-        }
-        return evaluateResponse(response);
+        const result = await xhrWithRetry(url);
+        return evaluateStatus(result.status);
     } catch {
-        try {
-            const response = await fetchWithRetry(url, 'GET');
-            return evaluateResponse(response);
-        } catch {
-            return { status: 'unknown', httpStatus: 0, isAuthGated: false };
-        }
+        return { status: 'unknown', httpStatus: 0, isAuthGated: false };
     }
 }

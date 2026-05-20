@@ -48,12 +48,16 @@ async function fetchHeadOnly(url: string): Promise<string> {
     'Accept-Encoding': 'identity',
   };
 
+  console.log('[fetchHeadOnly] ▶ URL:', url);
+
   try {
     let response = await fetch(url, {
       signal: controller.signal,
       headers: defaultHeaders,
       redirect: 'follow',
     });
+
+    console.log('[fetchHeadOnly] first attempt status:', response.status);
 
     if (!response.ok) {
       const rotatedHeaders = getHeadersWithUserAgent();
@@ -63,15 +67,19 @@ async function fetchHeadOnly(url: string): Promise<string> {
         headers: rotatedHeaders,
         redirect: 'follow',
       });
+      console.log('[fetchHeadOnly] rotated UA attempt status:', response.status);
     }
 
     // If response.body is not available (older RN), fall back to text()
     if (!response.body) {
+      console.log('[fetchHeadOnly] no response.body, falling back to text()');
       const fullText = await response.text();
       const headMatch = fullText.match(HEAD_END_RE);
       if (headMatch) {
+        console.log('[fetchHeadOnly] found </head> at index:', headMatch.index);
         return fullText.substring(0, headMatch.index! + headMatch[0].length);
       }
+      console.log('[fetchHeadOnly] no </head> found, returning first', BUFFER_LIMIT, 'chars');
       return fullText.substring(0, BUFFER_LIMIT);
     }
 
@@ -88,11 +96,13 @@ async function fetchHeadOnly(url: string): Promise<string> {
 
         if (HEAD_END_RE.test(buffer)) {
           controller.abort();
+          console.log('[fetchHeadOnly] found </head>, buffer size:', buffer.length);
           return buffer;
         }
 
         if (buffer.length > BUFFER_LIMIT) {
           controller.abort();
+          console.log('[fetchHeadOnly] hit buffer limit, buffer size:', buffer.length);
           return buffer;
         }
       }
@@ -100,7 +110,11 @@ async function fetchHeadOnly(url: string): Promise<string> {
       reader.releaseLock();
     }
 
+    console.log('[fetchHeadOnly] stream ended naturally, buffer size:', buffer.length);
     return buffer;
+  } catch (e) {
+    console.warn('[fetchHeadOnly] ✗ error:', e);
+    throw e;
   } finally {
     clearTimeout(timer);
   }
@@ -189,26 +203,34 @@ function extractWithCheerio(head: string, url: string): LinkPreviewResult {
 // ── Parse pipeline ──────────────────────────────────────────────────────────
 
 function parseHead(head: string, url: string): LinkPreviewResult {
+  console.log('[parseHead] head length:', head.length);
   const regexResult = extractWithRegex(head, url);
 
   if (regexResult.title) {
+    console.log('[parseHead] using regex path, title:', regexResult.title);
     return regexResult;
   }
 
+  console.log('[parseHead] regex found no title, falling back to cheerio');
   return extractWithCheerio(head, url);
 }
 
 // ── Public API ──────────────────────────────────────────────────────────────
 
 export async function fetchLinkMetadata(url: string): Promise<LinkPreviewResult> {
+  console.log('[fetchLinkMetadata] ▶ URL:', url);
+
   const cached = cache.get(url);
   if (cached && cached.expires > Date.now()) {
+    console.log('[fetchLinkMetadata] cache hit');
     return cached.data;
   }
+  console.log('[fetchLinkMetadata] cache miss');
 
   try {
     await resolveDNSHost(url);
   } catch {
+    console.warn('[fetchLinkMetadata] DNS resolution failed, returning defaults');
     return { title: 'Link', description: '', images: [], favicons: [] };
   }
 
@@ -216,10 +238,12 @@ export async function fetchLinkMetadata(url: string): Promise<LinkPreviewResult>
   try {
     head = await fetchHeadOnly(url);
   } catch {
+    console.warn('[fetchLinkMetadata] fetchHeadOnly failed, returning defaults');
     return { title: 'Link', description: '', images: [], favicons: [] };
   }
 
   const result = parseHead(head, url);
+  console.log('[fetchLinkMetadata] ◀ title:', result.title, '| desc:', result.description?.slice(0, 80), '| images:', result.images.length, '| favicons:', result.favicons.length);
 
   cache.set(url, { data: result, expires: Date.now() + CACHE_TTL });
 

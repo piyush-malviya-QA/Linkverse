@@ -18,6 +18,7 @@ if (typeof global.structuredClone === 'undefined') {
 
 // Patch Response constructor to handle status 0 (from Response.error() or network failures)
 // Hermes throws RangeError when status is 0, which is outside [200, 599]
+// This protects linkPreview.ts and oEmbed.ts which still use fetch
 if (typeof global.Response !== 'undefined') {
   const OriginalResponse = global.Response;
   global.Response = function (body?: BodyInit | null, init?: ResponseInit) {
