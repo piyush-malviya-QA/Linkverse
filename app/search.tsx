@@ -7,6 +7,7 @@ import { LinkCard } from '../components/LinkCard';
 import { SearchBar } from '../components/SearchBar';
 import { FilterBar } from '../components/FilterBar';
 import { Link as LinkType, Collection } from '../interfaces/interfaces';
+import LargeTitle from '../components/LargeTitle';
 import { N } from '../constants/theme';
 import { getLinks, getDistinctTags, getCollections, getDistinctDomains } from '../utils/db';
 
@@ -96,6 +97,9 @@ export default function SearchScreen() {
   if (loading) {
     return (
       <View style={[styles.container, { paddingTop: insets.top }]}>
+              <LargeTitle
+                title="Search"
+              />
         <View style={styles.header}>
           <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
             <Ionicons name="arrow-back" size={22} color={N.ink} />
@@ -112,6 +116,9 @@ export default function SearchScreen() {
 
   return (
     <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+                    <LargeTitle
+                title="Search"
+              />
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={22} color={N.ink} />

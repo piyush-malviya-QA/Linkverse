@@ -1,12 +1,11 @@
 import { Pressable, View } from 'react-native';
-import { N } from '../constants/theme';
 
 interface Props {
   value: boolean;
   onValueChange: (v: boolean) => void;
 }
 
-export default function IOSToggle({ value, onValueChange }: Props) {
+export default function iOSToggle({ value, onValueChange }: Props) {
   return (
     <Pressable onPress={() => onValueChange(!value)}>
       <View
@@ -14,7 +13,7 @@ export default function IOSToggle({ value, onValueChange }: Props) {
           width: 50,
           height: 30,
           borderRadius: 15,
-          backgroundColor: value ? N.green : N.lineStrong,
+          backgroundColor: value ? '#16A34A' : '#D4D4D8',
           justifyContent: 'center',
           paddingHorizontal: 2,
         }}

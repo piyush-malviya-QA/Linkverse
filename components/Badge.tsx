@@ -20,6 +20,9 @@ export default function Badge({ status }: Props) {
         paddingHorizontal: 7,
         borderRadius: 4,
         backgroundColor: s.bg,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
       }}
     >
       <Text style={{ fontSize: 11, fontWeight: '500', color: s.fg, fontFamily: 'monospace' }}>

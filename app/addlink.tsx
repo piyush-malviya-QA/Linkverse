@@ -10,9 +10,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
-  StyleSheet,
   Text,
-  TextInput,
   Pressable,
   View,
 } from 'react-native';
@@ -25,16 +23,20 @@ import { fetchLinkMetadata } from '../utils/linkPreview';
 import { resolveUrl } from '../utils/urlResolver';
 import { fetchOEmbed } from '../utils/oEmbed';
 import { getPlatform } from '../utils/getPlatform';
-import { N } from '../constants/theme';
+import { N, letterColor } from '../constants/theme';
+import { LinearGradient } from 'expo-linear-gradient';
 import { TagInput } from '../components/TagInput';
 import { CollectionPicker } from '../components/CollectionPicker';
 import { prepareResurfaceOnSave } from '../utils/resurfaceEngine';
 import { extractUrl } from '../utils/urlExtractor';
 import { useResponsiveSize } from '../utils/responsive';
-import { CheckboxRow } from '../components/CheckboxRow';
-import { Button } from '../components/Button';
 import { cleanUrl } from '../utils/urlCleaner';
 import { getValidThumbnail, getFallbackThumbnail, isSvgUrl } from '../utils/imageValidator';
+import NavBar from '../components/NavBar';
+import OptionCard from '../components/OptionCard';
+import RadioOption from '../components/RadioOption';
+import FieldLabel from '../components/FieldLabel';
+import PlainInput from '../components/PlainInput';
 
 const validateUrl = (input: string): { isValid: boolean; url?: string; error?: string } => {
   if (!input?.trim()) return { isValid: false, error: 'Please enter a URL' };
@@ -405,10 +407,9 @@ export default function AddLink() {
   const canSave = !!linkData && !isAnalyzing;
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      {/* Header */}
-      <View style={styles.header} onLayout={e => setHeaderHeight(e.nativeEvent.layout.height)}>
-          <Text style={styles.heading} pointerEvents="none">Save a link</Text>
+    <SafeAreaView style={{ flex: 1, backgroundColor: N.surface }} edges={['top']}>
+      <View onLayout={e => setHeaderHeight(e.nativeEvent.layout.height)}>
+        <NavBar title="Add Link" />
       </View>
 
       <KeyboardAvoidingView
@@ -416,290 +417,201 @@ export default function AddLink() {
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         keyboardVerticalOffset={Platform.OS === 'ios' ? headerHeight : 0}
       >
-      <ScrollView
-        ref={scrollRef}
-        style={styles.scroll}
-        contentContainerStyle={{ paddingBottom: 120 + insets.bottom }}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        <View style={styles.body}>
-           {/* Loading state */}
-           {isAnalyzing && !linkData && (
-             <View style={styles.loadingBlock}>
-               <ActivityIndicator size="small" color={N.accent} />
-               <Text style={styles.loadingText}>Fetching link info…</Text>
-             </View>
-           )}
-
-           {/* URL Input */}
-          <View style={[styles.inputWrapper, urlError ? styles.inputWrapperError : null]}>
-            {isAnalyzing ? (
-              <ActivityIndicator size="small" color={N.accent} style={styles.inputIcon} />
-            ) : (
-              <Ionicons name="link-outline" size={16} color={N.inkFaint} style={styles.inputIcon} />
+        <ScrollView
+          ref={scrollRef}
+          style={{ flex: 1 }}
+          contentContainerStyle={{ paddingBottom: 120 + insets.bottom }}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={{ paddingHorizontal: 24, paddingTop: 10, paddingBottom: 10 }}>
+            {/* Loading state */}
+            {isAnalyzing && !linkData && (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 22, marginTop: 14 }}>
+                <ActivityIndicator size="small" color={N.accent} />
+                <Text style={{ fontSize: 14, color: N.inkMuted }}>Fetching link info…</Text>
+              </View>
             )}
-            <TextInput
-              value={url}
-              onChangeText={handleUrlChange}
-              onSubmitEditing={handleSubmit}
-              placeholder="https://"
-              placeholderTextColor={N.inkFaint}
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="url"
-              style={styles.urlInput}
-              editable={!isAnalyzing}
-            />
-            {url && !isAnalyzing ? (
-              <Pressable onPress={() => handleUrlChange('')}>
-                <Ionicons name="close-circle" size={16} color={N.inkFaint} />
-              </Pressable>
-            ) : null}
-          </View>
 
-          {urlError ? (
-            <Text style={styles.errorText}>{urlError}</Text>
-          ) : null}
-
-          {/* Fetched preview */}
-          {linkData && (
-            <View style={styles.previewCard}>
-              <Text style={styles.previewTitle} numberOfLines={2}>{linkData.title}</Text>
-              {linkData.description ? (
-                <Text style={styles.previewDesc} numberOfLines={1}>{linkData.description}</Text>
+            {/* URL Input */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 6 }}>
+              {isAnalyzing ? (
+                <ActivityIndicator size="small" color={N.accent} style={{ flexShrink: 0 }} />
+              ) : (
+                <Ionicons name="link-outline" size={16} color={N.inkFaint} style={{ flexShrink: 0 }} />
+              )}
+              <View style={{ flex: 1 }}>
+                <PlainInput
+                  value={url}
+                  onChangeText={handleUrlChange}
+                  onSubmitEditing={handleSubmit}
+                  placeholder="https://"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  keyboardType="url"
+                  editable={!isAnalyzing}
+                />
+              </View>
+              {url && !isAnalyzing ? (
+                <Pressable onPress={() => handleUrlChange('')}>
+                  <Ionicons name="close-circle" size={16} color={N.inkFaint} />
+                </Pressable>
               ) : null}
-              <View style={styles.previewMeta}>
-                <Ionicons name="globe-outline" size={12} color={N.inkFaint} />
-                <Text style={styles.previewDomain}>{linkData.domain}</Text>
-                {linkData.platform && (
-                  <>
-                    <Text style={styles.dot}>·</Text>
-                    <Text style={styles.previewDomain}>{linkData.platform}</Text>
-                  </>
-                )}
-              </View>
             </View>
-          )}
 
-          {/* Ignore checkbox */}
-          <CheckboxRow
-            checked={ignored}
-            onToggle={() => setIgnored(v => !v)}
-            label="Ignore this link"
-            hint="For internal/private URLs (dashboards, localhost) that will always appear dead to an external checker. Dead link checks will be skipped."
-          />
+            {urlError ? (
+              <Text style={{ fontSize: 13, color: N.red, marginBottom: 12 }}>{urlError}</Text>
+            ) : null}
 
-{/* Remind Me section */}
-              <View style={styles.remindSection}>
-                <CheckboxRow
-                  checked={resurfaceEnabled}
-                  onToggle={() => setResurfaceEnabled(v => !v)}
-                  label="Remind me to read this"
-                  hint="We'll bring this link back at the right time"
-                  tooltip="We'll bring this link back to you at the right time"
-                />
-
-                {resurfaceEnabled && (
-                  <View style={styles.reminderPicker}>
-                    {([
-                      { key: 'tomorrow', emoji: '☀️', label: 'Tomorrow' },
-                      { key: '1week',    emoji: '📅', label: '1 week' },
-                      { key: '1month',   emoji: '🚩', label: '1 month' },
-                    ] as const).map(({ key, emoji, label }) => (
-                      <Pressable
-                        key={key}
-                        style={styles.reminderOption}
-                        onPress={() => setReminderChoice(key)}
-                      >
-                        <Ionicons
-                          name={reminderChoice === key ? 'radio-button-on' : 'radio-button-off'}
-                          size={18}
-                          color={reminderChoice === key ? N.accent : N.inkFaint}
-                        />
-                        <Text style={styles.reminderEmoji}>{emoji}</Text>
-                        <Text style={[styles.reminderLabel, reminderChoice === key && styles.reminderLabelActive]}>
-                          {label}
-                        </Text>
-                      </Pressable>
-                    ))}
+            {/* Fetched preview */}
+            {linkData && (
+              <View style={{ marginBottom: 18, borderWidth: 1.5, borderColor: N.accent, borderRadius: 12, shadowColor: N.accent, shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0.15, shadowRadius: 6, overflow: 'hidden' }}>
+                <LinearGradient
+                  colors={['#EEF0FB', '#F5E0E9']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 10, gap: 10 }}
+                >
+                  <View style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: N.canvas, borderWidth: 1, borderColor: N.line2, alignItems: 'center', justifyContent: 'center' }}>
+                    <Text style={{ fontSize: 16, fontWeight: '700', color: letterColor(linkData.domain || '').fg }}>
+                      {(linkData.domain || '?').charAt(0).toUpperCase()}
+                    </Text>
                   </View>
-                )}
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: 0.06 * 10, color: N.accentText, fontFamily: 'monospace', fontWeight: '600', marginBottom: 2 }}>
+                      {linkData.domain}
+                    </Text>
+                    <Text style={{ fontSize: 13, fontWeight: '600', color: N.text }} numberOfLines={1}>
+                      {linkData.title}
+                    </Text>
+                  </View>
+                  <Pressable
+                    onPress={() => handleUrlChange('')}
+                    style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.08)', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
+                  >
+                    <Ionicons name="close" size={11} color={N.text2} />
+                  </Pressable>
+                </LinearGradient>
+              </View>
+            )}
 
-                <CheckboxRow
-                  checked={!resurfaceEnabled}
-                  onToggle={() => setResurfaceEnabled(v => !v)}
-                  label="Just keep it"
-                  hint="Save without reminders — stays in your collection"
-                  tooltip="Save this link without any reminders — it stays in your collection"
+            {/* Ignore option */}
+            <OptionCard
+              title="Ignore this link"
+              description="For internal/private URLs (dashboards, localhost) that will always appear dead to an external checker. Dead link checks will be skipped."
+              checked={ignored}
+              onToggle={() => setIgnored(v => !v)}
+            />
+
+            {/* Remind Me section */}
+            <OptionCard
+              title="Remind me to read this"
+              description="We'll bring this link back at the right time"
+              checked={resurfaceEnabled}
+              onToggle={() => setResurfaceEnabled(v => !v)}
+            >
+              <View style={{ flexDirection: 'column', gap: 10 }}>
+                <RadioOption
+                  label="Tomorrow"
+                  selected={reminderChoice === 'tomorrow'}
+                  onPress={() => setReminderChoice('tomorrow')}
+                />
+                <RadioOption
+                  label="1 week"
+                  selected={reminderChoice === '1week'}
+                  onPress={() => setReminderChoice('1week')}
+                />
+                <RadioOption
+                  label="1 month"
+                  selected={reminderChoice === '1month'}
+                  onPress={() => setReminderChoice('1month')}
                 />
               </View>
+            </OptionCard>
 
-
-          {/* Collection */}
-          <View style={styles.collectionSection}>
-            <View style={styles.sectionLabelRow}>
-              <Ionicons name="file-tray-full-outline" size={11} color={N.inkFaint} />
-              <Text style={styles.sectionLabel}>Collection</Text>
-            </View>
-            <CollectionPicker selectedId={collectionId} onSelect={setCollectionId} />
-          </View>
-
-          {/* Tags */}
-          <View style={styles.tagSection}>
-            <View style={styles.sectionLabelRow}>
-              <Ionicons name="filter-outline" size={11} color={N.inkFaint} />
-              <Text style={styles.sectionLabel}>Tags</Text>
-            </View>
-            <TagInput
-              tags={tags}
-              onChange={setTags}
-              allTags={allTags}
-              placeholder="Type a tag, hit Enter…"
-              onFocus={() => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 350)}
+            <OptionCard
+              title="Just keep it"
+              description="Save without reminders — stays in your collection"
+              checked={!resurfaceEnabled}
+              onToggle={() => setResurfaceEnabled(v => !v)}
             />
-          </View>
 
-          {/* Action Buttons */}
-          <View style={styles.buttonRow}>
-            <Button label="Save" variant="primary" disabled={!canSave} onPress={handleSave} />
-            <Button label="Paste" variant="tertiary" disabled={isAnalyzing} onPress={handlePaste} />
-            <Button label="Cancel" variant="secondary" onPress={() => { clearAll(); router.back(); }} />
+            {/* Collection */}
+            <View style={{ marginTop: 18 }}>
+              <FieldLabel icon="file-tray-full-outline" label="Collection" />
+              <CollectionPicker selectedId={collectionId} onSelect={setCollectionId} />
+            </View>
+
+            {/* Tags */}
+            <View style={{ marginTop: 18 }}>
+              <FieldLabel icon="filter-outline" label="Tags" />
+              <TagInput
+                tags={tags}
+                onChange={setTags}
+                allTags={allTags}
+                placeholder="Type a tag, hit Enter…"
+                onFocus={() => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 350)}
+              />
+            </View>
+
+            {/* Action Buttons */}
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 24 }}>
+              <Pressable
+                onPress={() => { clearAll(); router.back(); }}
+                style={{ flex: 1, height: 52, borderRadius: 12, backgroundColor: N.panel, borderWidth: 1, borderColor: N.line2, alignItems: 'center', justifyContent: 'center' }}
+              >
+                <Text style={{ fontSize: 15, color: N.text2, fontWeight: '600' }}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                onPress={handlePaste}
+                disabled={isAnalyzing}
+                style={{ flex: 1, height: 52, borderRadius: 12, backgroundColor: N.panel, borderWidth: 1, borderColor: N.line2, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6 }}
+              >
+                <Ionicons name="clipboard-outline" size={15} color={isAnalyzing ? N.faint : N.accent} />
+                <Text style={{ fontSize: 15, color: isAnalyzing ? N.faint : N.accent, fontWeight: '600' }}>Paste</Text>
+              </Pressable>
+              <Pressable
+                onPress={handleSave}
+                disabled={!canSave}
+                style={{
+                  flex: 1,
+                  height: 52,
+                  borderRadius: 12,
+                  backgroundColor: canSave ? N.accent : N.panel2,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexDirection: 'row',
+                  gap: 6,
+                }}
+              >
+                <Ionicons name="add" size={15} color={canSave ? '#fff' : N.faint} />
+                <Text style={{ fontSize: 15, color: canSave ? '#fff' : N.faint, fontWeight: '600' }}>Save</Text>
+              </Pressable>
+            </View>
           </View>
-        </View>
-      </ScrollView>
+        </ScrollView>
       </KeyboardAvoidingView>
 
       {/* Snackbar */}
       {snackMsg ? (
-        <View style={styles.snack}>
-          <Text style={styles.snackText}>{snackMsg}</Text>
+        <View style={{
+          position: 'absolute',
+          bottom: 24,
+          left: 16,
+          right: 16,
+          backgroundColor: N.ink,
+          borderRadius: 10,
+          padding: 14,
+          alignItems: 'center',
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 4 },
+          shadowOpacity: 0.15,
+          shadowRadius: 8,
+          elevation: 4,
+        }}>
+          <Text style={{ color: N.bg, fontSize: 14, fontWeight: '500' }}>{snackMsg}</Text>
         </View>
       ) : null}
     </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: N.surface },
-
-  // Header
-  header: {
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: N.rule,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  // Body
-  scroll: { flex: 1 },
-  body: { paddingHorizontal: 24, paddingTop: 10, paddingBottom: 10 },
-
-  // Heading block
-  heading: { fontSize: 16, fontWeight: '700', color: N.ink, letterSpacing: 0.5, position: 'absolute', left: 0, right: 0, textAlign: 'center' },
-
-  // Input
-  inputWrapper: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: N.rule,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 14,
-    backgroundColor: '#faf9f7',
-    gap: 10,
-    marginBottom: 6,
-  },
-  inputWrapperError: { borderColor: '#dc2626' },
-  inputIcon: { flexShrink: 0 },
-  urlInput: {
-    flex: 1,
-    fontSize: 16,
-    color: N.ink,
-    padding: 0,
-  },
-  errorText: { fontSize: 13, color: '#dc2626', marginBottom: 12 },
-
-  // Remind Me section
-  remindSection: {
-    paddingVertical: 8,
-    paddingHorizontal: 4,
-    gap: 12,
-  },
-  reminderPicker: {
-    flexDirection: 'column',
-    gap: 4,
-  },
-  reminderOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingVertical: 6,
-    paddingHorizontal: 4,
-  },
-  reminderOptionActive: {},
-  reminderEmoji: { fontSize: 15 },
-  reminderLabel: { fontSize: 14, color: N.inkMuted },
-  reminderLabelActive: { color: N.accent, fontWeight: '600' },
-
-  // Buttons
-  buttonRow: { flexDirection: 'row', gap: 8, marginTop: 18, justifyContent: 'flex-end' },
-
-  // Preview card
-  previewCard: {
-    borderWidth: 1,
-    borderColor: N.rule,
-    borderRadius: 12,
-    padding: 16,
-    gap: 6,
-    backgroundColor: N.panel,
-  },
-  previewTitle: { fontSize: 16, fontWeight: '600', color: N.ink, lineHeight: 22 },
-  previewDesc: { fontSize: 14, color: N.inkMuted, lineHeight: 20 },
-  previewMeta: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
-  previewDomain: { fontSize: 12, color: N.inkFaint },
-  dot: { color: N.inkFaint },
-
-  // Tag + Collection
-  tagSection: { marginTop: 18 },
-  collectionSection: { marginTop: 18 },
-  sectionLabelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 6,
-  },
-  sectionLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: N.inkFaint,
-    letterSpacing: 0.4,
-    textTransform: 'uppercase' as any,
-  },
-
-  // Loading
-  loadingBlock: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 22, marginTop: 14 },
-  loadingText: { fontSize: 14, color: N.inkMuted },
-
-  // Snackbar
-  snack: {
-    position: 'absolute',
-    bottom: 24,
-    left: 16,
-    right: 16,
-    backgroundColor: N.ink,
-    borderRadius: 10,
-    padding: 14,
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  snackText: { color: N.bg, fontSize: 14, fontWeight: '500' },
-});
