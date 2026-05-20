@@ -1,4 +1,7 @@
+import { useEffect } from 'react';
 import { Pressable, View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import { N } from '../constants/theme';
 
 interface Props {
   value: boolean;
@@ -6,6 +9,16 @@ interface Props {
 }
 
 export default function iOSToggle({ value, onValueChange }: Props) {
+  const translateX = useSharedValue(value ? 20 : 0);
+
+  useEffect(() => {
+    translateX.value = withSpring(value ? 20 : 0);
+  }, [value]);
+
+  const thumbStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: translateX.value }],
+  }));
+
   return (
     <Pressable onPress={() => onValueChange(!value)}>
       <View
@@ -13,23 +26,25 @@ export default function iOSToggle({ value, onValueChange }: Props) {
           width: 50,
           height: 30,
           borderRadius: 15,
-          backgroundColor: value ? '#16A34A' : '#D4D4D8',
+          backgroundColor: value ? N.green : N.lineStrong,
           justifyContent: 'center',
           paddingHorizontal: 2,
         }}
       >
-        <View
-          style={{
-            width: 26,
-            height: 26,
-            borderRadius: 13,
-            backgroundColor: '#fff',
-            shadowColor: '#000',
-            shadowOffset: { width: 0, height: 2 },
-            shadowOpacity: 0.25,
-            shadowRadius: 4,
-            transform: [{ translateX: value ? 20 : 0 }],
-          }}
+        <Animated.View
+          style={[
+            {
+              width: 26,
+              height: 26,
+              borderRadius: 13,
+              backgroundColor: '#fff',
+              shadowColor: '#000',
+              shadowOffset: { width: 0, height: 2 },
+              shadowOpacity: 0.25,
+              shadowRadius: 4,
+            },
+            thumbStyle,
+          ]}
         />
       </View>
     </Pressable>
