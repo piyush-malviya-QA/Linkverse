@@ -9,4 +9,4 @@ export { default as TagChip } from './TagChip';
 export { default as LetterFavicon } from './LetterFavicon';
 export { default as Badge } from './Badge';
 export { default as NavIconButton } from './NavIconButton';
-export { default as iOSToggle } from './iOSToggle';
+export { default as IOSToggle } from './IOSToggle';
