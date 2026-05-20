@@ -1,62 +1,195 @@
 import { MD3LightTheme, MD3DarkTheme } from 'react-native-paper';
 
-// Notion-style design tokens
-export const N = {
-  bg: '#ffffff',
-  panel: '#faf9f7',
-  hover: '#f1f0ed',
-  ink: '#2d2a26',
-  inkMuted: '#767468',
-  inkFaint: '#9c9a94',
-  rule: '#e8e7e3',
-  ruleStrong: '#d4d3cf',
-  accent: '#2563eb',
-  accentSoft: '#e7f0fa',
-  surface: '#f5f4f1',
-  pinYellow: '#fdecc8',
-  pinYellowText: '#876930',
-  tagBlue: '#d3e5ef',
-  tagBlueText: '#183347',
-  tagGreen: '#dbeddb',
-  tagGreenText: '#1c3a1c',
-  tagPurple: '#e8deee',
-  tagPurpleText: '#492f64',
-  tagOrange: '#faebdd',
-  tagOrangeText: '#5c3b23',
-  tagPink: '#f5e0e9',
-  tagPinkText: '#5d1d3a',
-  archive: '#787774',
-  danger: '#eb5757',
-  success: '#22c55e',
-  warning: '#f59e0b',
+// ─── New Light UI Palette (from prototype) ────────────────────────────────
+// Surfaces
+const bg = '#FAFAFA';
+const canvas = '#FFFFFF';
+const panel = '#F7F7F8';
+const panel2 = '#F1F1F2';
+const hover = '#F4F4F5';
+const selected = '#EEF2FF';
 
-  // Button colors
-  btnPrimary: '#1976d2',
-  btnPrimaryDisabled: '#b0c4de',
-  btnSecondary: '#9c27b0',
-  btnSecondaryDisabled: '#ce93d8',
-  btnTertiary: '#40c4ff',
-  btnTertiaryDisabled: '#b3e5fc',
-  btnDisabledBg: '#e0e0e0',
-  btnDisabledText: '#9e9e9e',
+// Borders
+const line = '#ECECEE';
+const line2 = '#E4E4E7';
+const lineStrong = '#D4D4D8';
+
+// Text
+const text = '#18181B';
+const text2 = '#3F3F46';
+const muted = '#71717A';
+const faint = '#A1A1AA';
+
+// Accent
+const accent = '#5E6AD2';
+const accent2 = '#4E5BC7';
+const accentSoft = '#EEF0FB';
+const accentText = '#3D49B0';
+
+// Status
+const green = '#16A34A';
+const greenSoft = '#DCFCE7';
+const red = '#DC2626';
+const redSoft = '#FEE2E2';
+const amber = '#D97706';
+const amberSoft = '#FEF3C7';
+const blue = '#2563EB';
+const blueSoft = '#DBEAFE';
+const purple = '#7C3AED';
+const purpleSoft = '#EDE9FE';
+const pink = '#DB2777';
+const pinkSoft = '#FCE7F3';
+const orange = '#EA580C';
+const orangeSoft = '#FFEDD5';
+
+// ─── Design Tokens ────────────────────────────────────────────────────────
+export const N = {
+  // Surfaces
+  bg: canvas,
+  canvas,
+  panel,
+  panel2,
+  hover,
+  selected,
+  surface: bg,
+
+  // Borders
+  rule: line,
+  line,
+  line2,
+  lineStrong,
+  ruleStrong: lineStrong,
+
+  // Text
+  ink: text,
+  text,
+  text2,
+  inkMuted: muted,
+  muted,
+  inkFaint: faint,
+  faint,
+
+  // Accent
+  accent,
+  accent2,
+  accentSoft,
+  accentText,
+
+  // Status
+  green,
+  greenSoft,
+  red,
+  redSoft,
+  amber,
+  amberSoft,
+  blue,
+  blueSoft,
+  purple,
+  purpleSoft,
+  pink,
+  pinkSoft,
+  orange,
+  orangeSoft,
+
+  // Legacy / convenience aliases (for gradual migration)
+  tagBlue: blueSoft,
+  tagBlueText: '#1E40AF',
+  tagGreen: greenSoft,
+  tagGreenText: '#166534',
+  tagPurple: purpleSoft,
+  tagPurpleText: '#5B21B6',
+  tagOrange: orangeSoft,
+  tagOrangeText: '#9A3412',
+  tagPink: pinkSoft,
+  tagPinkText: '#9D174D',
+  tagAmber: amberSoft,
+  tagAmberText: '#92400E',
+  tagRed: redSoft,
+  tagRedText: '#991B1B',
+  tagGray: panel2,
+  tagGrayText: text2,
+  pinYellow: amberSoft,
+  pinYellowText: amber,
+  archive: muted,
+  danger: red,
+  success: green,
+  warning: amber,
+
+  // Buttons
+  btnPrimary: accent,
+  btnPrimaryDisabled: '#B0C4DE',
+  btnSecondary: accent2,
+  btnSecondaryDisabled: '#C8CEEC',
+  btnTertiary: accent,
+  btnTertiaryDisabled: '#C8CEEC',
+  btnDisabledBg: panel2,
+  btnDisabledText: faint,
 };
 
+// ─── Tag color helper ─────────────────────────────────────────────────────
+export const TAG_COLORS: Record<string, { bg: string; fg: string }> = {
+  design: { bg: N.blueSoft, fg: N.tagBlueText },
+  teardown: { bg: N.purpleSoft, fg: N.tagPurpleText },
+  figma: { bg: N.orangeSoft, fg: N.tagOrangeText },
+  tools: { bg: N.purpleSoft, fg: N.tagPurpleText },
+  api: { bg: N.tagGray, fg: N.tagGrayText },
+  devops: { bg: N.greenSoft, fg: N.tagGreenText },
+  docs: { bg: N.blueSoft, fg: N.tagBlueText },
+  snippet: { bg: N.tagGray, fg: N.tagGrayText },
+  ai: { bg: N.purpleSoft, fg: N.tagPurpleText },
+  prompts: { bg: N.tagGray, fg: N.tagGrayText },
+  craft: { bg: N.orangeSoft, fg: N.tagOrangeText },
+  longread: { bg: N.blueSoft, fg: N.tagBlueText },
+  essay: { bg: N.purpleSoft, fg: N.tagPurpleText },
+  ml: { bg: N.greenSoft, fg: N.tagGreenText },
+  research: { bg: N.blueSoft, fg: N.tagBlueText },
+  reference: { bg: N.tagGray, fg: N.tagGrayText },
+  video: { bg: N.amberSoft, fg: N.tagAmberText },
+  'case-study': { bg: N.purpleSoft, fg: N.tagPurpleText },
+  tokens: { bg: N.tagGray, fg: N.tagGrayText },
+};
+
+export function tagColor(t: string) {
+  return TAG_COLORS[t] || { bg: N.panel2, fg: N.muted };
+}
+
+// ─── Favicon / letter color helper ────────────────────────────────────────
+const LETTER_COLORS = [
+  { bg: N.blueSoft, fg: N.blue },
+  { bg: N.greenSoft, fg: N.green },
+  { bg: N.purpleSoft, fg: N.purple },
+  { bg: N.orangeSoft, fg: N.orange },
+  { bg: N.pinkSoft, fg: N.pink },
+  { bg: N.amberSoft, fg: N.amber },
+  { bg: N.redSoft, fg: N.red },
+];
+
+export function letterColor(input: string) {
+  let hash = 0;
+  for (let i = 0; i < input.length; i++) {
+    hash = input.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  const idx = Math.abs(hash) % LETTER_COLORS.length;
+  return LETTER_COLORS[idx];
+}
+
+// ─── React Native Paper themes ────────────────────────────────────────────
 export const lightTheme = {
   ...MD3LightTheme,
   colors: {
     ...MD3LightTheme.colors,
-    primary: '#2563eb',
-    primaryContainer: '#dbeafe',
-    secondary: '#767468',
-    secondaryContainer: '#faf9f7',
-    surface: '#ffffff',
-    surfaceVariant: '#f5f4f1',
-    onSurface: '#2d2a26',
-    onSurfaceVariant: '#767468',
-    outline: '#e8e7e3',
-    background: '#ffffff',
-    error: '#dc2626',
-    errorContainer: '#fef2f2',
+    primary: accent,
+    primaryContainer: accentSoft,
+    secondary: muted,
+    secondaryContainer: panel,
+    surface: canvas,
+    surfaceVariant: panel,
+    onSurface: text,
+    onSurfaceVariant: muted,
+    outline: line,
+    background: bg,
+    error: red,
+    errorContainer: redSoft,
   },
 };
 
@@ -64,18 +197,18 @@ export const darkTheme = {
   ...MD3DarkTheme,
   colors: {
     ...MD3DarkTheme.colors,
-    primary: '#60a5fa',
-    primaryContainer: '#1e3a5c',
-    secondary: '#a1a19a',
-    secondaryContainer: '#2a2a28',
-    surface: '#1c1c1c',
-    surfaceVariant: '#262624',
-    onSurface: '#e8e8e6',
-    onSurfaceVariant: '#a1a19a',
-    outline: '#3a3a38',
-    background: '#141414',
-    error: '#f87171',
-    errorContainer: '#450a0a',
+    primary: '#7B8AF7',
+    primaryContainer: '#1E2140',
+    secondary: '#A1A1AA',
+    secondaryContainer: '#232325',
+    surface: '#1C1C1E',
+    surfaceVariant: '#2C2C2E',
+    onSurface: '#F4F4F5',
+    onSurfaceVariant: '#A1A1AA',
+    outline: '#3F3F46',
+    background: '#0C0C0E',
+    error: '#F87171',
+    errorContainer: '#450A0A',
   },
 };
 
@@ -86,17 +219,17 @@ export const material3Colors = {
 
 export const bottomNavigationStyles = {
   light: {
-    backgroundColor: lightTheme.colors.surface,
-    activeColor: lightTheme.colors.primary,
-    inactiveColor: lightTheme.colors.onSurfaceVariant,
-    activeIndicatorColor: lightTheme.colors.primaryContainer,
-    shadowColor: N.rule,
+    backgroundColor: canvas,
+    activeColor: accent,
+    inactiveColor: faint,
+    activeIndicatorColor: accentSoft,
+    shadowColor: line,
   },
   dark: {
-    backgroundColor: darkTheme.colors.surface,
-    activeColor: darkTheme.colors.primary,
-    inactiveColor: darkTheme.colors.onSurfaceVariant,
-    activeIndicatorColor: '#2d2d2d',
+    backgroundColor: '#1C1C1E',
+    activeColor: '#7B8AF7',
+    inactiveColor: '#636366',
+    activeIndicatorColor: '#1E2140',
     shadowColor: 'rgba(0,0,0,0.3)',
   },
 };
@@ -106,10 +239,11 @@ export const materialBottomBarStyles = {
   shadowOffset: { width: 0, height: -1 },
   shadowOpacity: 0.08,
   shadowRadius: 4,
-  height: 72,
-  paddingBottom: 12,
+  height: 82,
+  paddingBottom: 24,
   paddingTop: 8,
   borderTopLeftRadius: 0,
   borderTopRightRadius: 0,
   borderTopWidth: 1,
+  borderTopColor: line,
 };
