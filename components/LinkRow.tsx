@@ -101,6 +101,8 @@ export default function LinkRow({
         borderBottomColor: N.line,
         backgroundColor: selected ? N.selected : N.canvas,
         overflow: 'visible',
+        zIndex: menuOpen ? 999 : 0,
+        elevation: menuOpen ? 16 : 0,
       }}
     >
       <LetterFavicon domain={link.domain} />
