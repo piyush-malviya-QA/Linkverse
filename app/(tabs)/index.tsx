@@ -183,13 +183,10 @@ export default function Index() {
         subtitle={visibleCount === 1 ? '1 link saved' : `${visibleCount.toLocaleString()} links saved`}
       />
 
-       <SegmentControl
+      <SegmentControl
         tabs={['All', 'Pinned', 'Archive']}
-        selected={activeTab === 'all' ? 'All' : activeTab === 'pinned' ? 'Pinned' : 'Archive'}
-        onSelect={(tab) => {
-          const idx = TAB_KEYS.findIndex(k => k === tab.toLowerCase());
-          if (idx !== -1) setTabIndex(idx);
-        }}
+        selectedIndex={tabIndex}
+        onSelect={(idx) => setTabIndex(idx)}
       />
 
       <FlatList

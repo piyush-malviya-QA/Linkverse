@@ -3,11 +3,11 @@ import { N } from '../constants/theme';
 
 interface Props {
   tabs: string[];
-  selected: string;
-  onSelect: (tab: string) => void;
+  selectedIndex: number;
+  onSelect: (index: number) => void;
 }
 
-export default function SegmentControl({ tabs, selected, onSelect }: Props) {
+export default function SegmentControl({ tabs, selectedIndex, onSelect }: Props) {
   return (
     <View
       style={{
@@ -20,12 +20,12 @@ export default function SegmentControl({ tabs, selected, onSelect }: Props) {
         gap: 2,
       }}
     >
-      {tabs.map((tab) => {
-        const isActive = tab === selected;
+      {tabs.map((tab, index) => {
+        const isActive = index === selectedIndex;
         return (
           <TouchableOpacity
             key={tab}
-            onPress={() => onSelect(tab)}
+            onPress={() => onSelect(index)}
             activeOpacity={0.7}
             style={{
               flex: 1,
