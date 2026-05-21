@@ -95,6 +95,7 @@ function FormattedDescription({ text }: { text: string }) {
 
 function getRelativeTimeLabel(iso: string): string {
   const diffMs = Date.now() - new Date(iso).getTime();
+  if (diffMs < 0) return 'just now';
   const diffMins = Math.floor(diffMs / 60000);
   const diffHours = Math.floor(diffMs / 3600000);
   const diffDays = Math.floor(diffMs / 86400000);
@@ -466,20 +467,6 @@ const styles = StyleSheet.create({
 
   // Scroll content
   scrollContent: {},
-
-  // Emoji
-  emojiWrap: {
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#faf9f7',
-    borderRadius: 14,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  emojiLarge: { fontSize: 56, lineHeight: 58 },
 
   // Title
   title: {
