@@ -5,7 +5,7 @@ import { getLinks, updateLink, deleteLink } from '../../utils/db';
 import { Alert, AppState, FlatList, Text, TouchableOpacity, View, Linking, Share } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Link as LinkType } from '../../interfaces/interfaces';
-import { N } from '../../constants/theme';
+import { N, MONO } from '../../constants/theme';
 import { useResponsiveSize } from '../../utils/responsive';
 import { checkStaleLinks } from '../../utils/linkCheckerScheduler';
 import { getSavedDay } from '../../components/LinkCard';
@@ -155,8 +155,23 @@ export default function Index() {
   const renderItem = ({ item }: { item: ListItem }) => {
     if (item.type === 'header') {
       return (
-        <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 20, paddingBottom: 8, gap: 6 }}>
-          <Text style={{ fontSize: 12, color: N.muted, fontWeight: '600', letterSpacing: 0.5, textTransform: 'uppercase' }}>
+        <View style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          paddingHorizontal: 16,
+          paddingVertical: 6,
+          backgroundColor: N.panel,
+          borderBottomWidth: 1,
+          borderBottomColor: N.line,
+        }}>
+          <Text style={{
+            fontSize: 12,
+            color: N.muted,
+            fontWeight: '600',
+            letterSpacing: 0.48,
+            textTransform: 'uppercase',
+            fontFamily: MONO,
+          }}>
             {item.label} · {item.count}
           </Text>
         </View>
@@ -200,7 +215,7 @@ export default function Index() {
             <EmptyState {...EMPTY_MESSAGES[activeTab]} />
           </View>
         }
-        contentContainerStyle={{ paddingTop: 8, paddingBottom: 80 + insets.bottom }}
+        contentContainerStyle={{ paddingTop: 8, paddingBottom: 100 + insets.bottom }}
         removeClippedSubviews={false}
         maxToRenderPerBatch={20}
         windowSize={21}
