@@ -1,5 +1,5 @@
 import { View, Text } from 'react-native';
-import { N } from '../constants/theme';
+import { N, MONO } from '../constants/theme';
 
 interface Props {
   title: string;
@@ -17,7 +17,7 @@ export default function SettingsCard({ title, children }: Props) {
           textTransform: 'uppercase',
           letterSpacing: 0.05 * 12,
           marginBottom: 6,
-          fontFamily: 'monospace',
+          fontFamily: MONO,
           paddingLeft: 4,
         }}
       >

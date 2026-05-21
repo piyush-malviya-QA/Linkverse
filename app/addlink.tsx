@@ -23,7 +23,7 @@ import { fetchLinkMetadata } from '../utils/linkPreview';
 import { resolveUrl } from '../utils/urlResolver';
 import { fetchOEmbed } from '../utils/oEmbed';
 import { getPlatform } from '../utils/getPlatform';
-import { N, letterColor } from '../constants/theme';
+import { N, letterColor, MONO } from '../constants/theme';
 import { LinearGradient } from 'expo-linear-gradient';
 import { TagInput } from '../components/TagInput';
 import { CollectionPicker } from '../components/CollectionPicker';
@@ -478,7 +478,7 @@ export default function AddLink() {
                     </Text>
                   </View>
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: 0.06 * 10, color: N.accentText, fontFamily: 'monospace', fontWeight: '600', marginBottom: 2 }}>
+                    <Text style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: 0.06 * 10, color: N.accentText, fontFamily: MONO, fontWeight: '600', marginBottom: 2 }}>
                       {linkData.domain}
                     </Text>
                     <Text style={{ fontSize: 13, fontWeight: '600', color: N.text }} numberOfLines={1}>

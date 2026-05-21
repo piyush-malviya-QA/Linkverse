@@ -11,7 +11,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Link as LinkType, Collection } from '../../interfaces/interfaces';
-import { N } from '../../constants/theme';
+import { N, MONO } from '../../constants/theme';
 import { getSavedAtLabel } from '../../components/LinkCard';
 import { advanceInterval, handleMarkRead, handleSkipResurface } from '../../utils/resurfaceEngine';
 import { cancelLinkReminder, rescheduleOnIntervalAdvance } from '../../utils/notificationScheduler';
@@ -340,7 +340,7 @@ export default function LinkDetails() {
             style={{ marginTop: 8, flexDirection: 'row', alignItems: 'center', gap: 6 }}
           >
             <Ionicons name="link-outline" size={12} color={N.accent} />
-            <Text style={{ fontSize: 12, color: N.accent, fontFamily: 'monospace' }} numberOfLines={1}>
+            <Text style={{ fontSize: 12, color: N.accent, fontFamily: MONO }} numberOfLines={1}>
               {link.url.length > 60 ? link.url.slice(0, 60) + '…' : link.url}
             </Text>
           </Pressable>

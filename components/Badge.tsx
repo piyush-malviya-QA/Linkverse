@@ -1,5 +1,5 @@
 import { View, Text } from 'react-native';
-import { N } from '../constants/theme';
+import { N, MONO } from '../constants/theme';
 
 interface Props {
   status: 'alive' | 'dead' | 'unknown';
@@ -25,7 +25,7 @@ export default function Badge({ status }: Props) {
         gap: 4,
       }}
     >
-      <Text style={{ fontSize: 11, fontWeight: '500', color: s.fg, fontFamily: 'monospace' }}>
+      <Text style={{ fontSize: 11, fontWeight: '500', color: s.fg, fontFamily: MONO }}>
         {status.charAt(0).toUpperCase() + status.slice(1)}
       </Text>
     </View>

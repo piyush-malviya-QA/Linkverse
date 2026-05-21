@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Link } from '../interfaces/interfaces';
-import { N } from '../constants/theme';
+import { N, MONO } from '../constants/theme';
 import LetterFavicon from './LetterFavicon';
 import StatusDot from './StatusDot';
 import TagChip from './TagChip';
@@ -120,8 +120,8 @@ export default function LinkRow({
         </Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <StatusDot status={link.status === 'ok' ? 'alive' : link.status === 'dead' ? 'dead' : 'unknown'} />
-          <Text style={{ fontSize: 12, color: N.muted, fontFamily: 'monospace' }}>{link.domain}</Text>
-          <Text style={{ fontSize: 11, color: N.faint, fontFamily: 'monospace' }}>{timeLabel}</Text>
+          <Text style={{ fontSize: 12, color: N.muted, fontFamily: MONO }}>{link.domain}</Text>
+          <Text style={{ fontSize: 11, color: N.faint, fontFamily: MONO }}>{timeLabel}</Text>
         </View>
         {link.tags && link.tags.length > 0 && (
           <View style={{ flexDirection: 'row', gap: 4, marginTop: 4, flexWrap: 'wrap' }}>

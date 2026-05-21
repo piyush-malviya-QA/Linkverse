@@ -1,5 +1,5 @@
 import { View, Text } from 'react-native';
-import { tagColor } from '../constants/theme';
+import { tagColor, MONO } from '../constants/theme';
 
 interface Props {
   label: string;
@@ -17,7 +17,7 @@ export default function TagChip({ label }: Props) {
         justifyContent: 'center',
       }}
     >
-      <Text style={{ fontSize: 11, fontWeight: '500', color: colors.fg, fontFamily: 'monospace' }}>
+      <Text style={{ fontSize: 11, fontWeight: '500', color: colors.fg, fontFamily: MONO }}>
         {label}
       </Text>
     </View>

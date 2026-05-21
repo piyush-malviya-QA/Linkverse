@@ -5,7 +5,7 @@ import { getLinks, deleteLinks, updateLink } from '../utils/db';
 import { Alert, FlatList, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Link as LinkType } from '../interfaces/interfaces';
-import { N, letterColor } from '../constants/theme';
+import { N, letterColor, MONO } from '../constants/theme';
 import { useResponsiveSize } from '../utils/responsive';
 import NavBar from '../components/NavBar';
 import NavIconButton from '../components/NavIconButton';
@@ -180,7 +180,7 @@ export default function DeadLinks() {
             <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: '500', color: N.text }}>
               {item.title || item.url}
             </Text>
-            <Text numberOfLines={1} style={{ fontSize: 12, color: N.red, fontFamily: 'monospace', marginTop: 2 }}>
+            <Text numberOfLines={1} style={{ fontSize: 12, color: N.red, fontFamily: MONO, marginTop: 2 }}>
               {item.url}
             </Text>
           </View>
@@ -220,7 +220,7 @@ export default function DeadLinks() {
       <AlertBanner
         message={`${links.length} broken URL${links.length === 1 ? '' : 's'} detected. These links may be temporarily down or permanently moved.`}
       />
-      <Text style={{ paddingHorizontal: 16, paddingVertical: 10, fontSize: 12, color: N.muted, fontFamily: 'monospace' }}>
+      <Text style={{ paddingHorizontal: 16, paddingVertical: 10, fontSize: 12, color: N.muted, fontFamily: MONO }}>
         Found {links.length} · Last checked 2 hours ago
       </Text>
       <FlatList

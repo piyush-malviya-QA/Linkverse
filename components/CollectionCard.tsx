@@ -1,6 +1,6 @@
 import { View, Text, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { N } from '../constants/theme';
+import { N, MONO } from '../constants/theme';
 
 interface Props {
   name: string;
@@ -40,7 +40,7 @@ export default function CollectionCard({ name, count, icon, iconBg, iconColor, o
         <Ionicons name={icon} size={16} color={iconColor} />
       </View>
       <Text style={{ fontSize: 14, fontWeight: '600', color: N.text }}>{name}</Text>
-      <Text style={{ fontSize: 12, color: N.muted, fontFamily: 'monospace' }}>{count} links</Text>
+      <Text style={{ fontSize: 12, color: N.muted, fontFamily: MONO }}>{count} links</Text>
     </TouchableOpacity>
   );
 }

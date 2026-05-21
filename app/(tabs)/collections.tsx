@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { getLinks, getCollections } from '../../utils/db';
 import { Link, Collection } from '../../interfaces/interfaces';
-import { N } from '../../constants/theme';
+import { N, MONO } from '../../constants/theme';
 import { useResponsiveSize } from '../../utils/responsive';
 import LargeTitle from '../../components/LargeTitle';
 import StatsBar from '../../components/StatsBar';
@@ -96,7 +96,7 @@ function SmartFilterRow({ icon, iconBg, iconColor, title, subtitle, onPress }: S
         >
           {title}
         </Text>
-        <Text style={{ fontSize: 12, color: N.muted, fontFamily: 'monospace' }}>{subtitle}</Text>
+        <Text style={{ fontSize: 12, color: N.muted, fontFamily: MONO }}>{subtitle}</Text>
       </View>
       <Ionicons name="chevron-forward" size={18} color={N.faint} />
     </TouchableOpacity>
@@ -163,7 +163,7 @@ export default function CollectionsScreen() {
             fontWeight: '600',
             color: N.muted,
             textTransform: 'uppercase',
-            fontFamily: 'monospace',
+            fontFamily: MONO,
             paddingHorizontal: 16,
             marginBottom: 10,
             marginTop: 4,
@@ -232,7 +232,7 @@ export default function CollectionsScreen() {
             fontWeight: '600',
             color: N.muted,
             textTransform: 'uppercase',
-            fontFamily: 'monospace',
+            fontFamily: MONO,
             paddingHorizontal: 16,
             marginBottom: 10,
             marginTop: 4,

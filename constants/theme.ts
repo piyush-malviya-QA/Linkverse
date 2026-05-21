@@ -1,4 +1,6 @@
 import { MD3LightTheme, MD3DarkTheme } from 'react-native-paper';
+import { Platform } from 'react-native';
+export const MONO = Platform.OS === 'ios' ? 'Menlo' : 'monospace';
 
 // ─── New Light UI Palette (from prototype) ────────────────────────────────
 // Surfaces

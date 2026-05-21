@@ -1,6 +1,6 @@
 import { View, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { N } from '../constants/theme';
+import { N, MONO } from '../constants/theme';
 
 interface Props {
   icon?: keyof typeof Ionicons.glyphMap;
@@ -25,7 +25,7 @@ export default function FieldLabel({ icon, label }: Props) {
           color: N.muted,
           textTransform: 'uppercase',
           letterSpacing: 0.07 * 11,
-          fontFamily: 'monospace',
+          fontFamily: MONO,
         }}
       >
         {label}

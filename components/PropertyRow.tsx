@@ -1,6 +1,6 @@
 import { View, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { N } from '../constants/theme';
+import { N, MONO } from '../constants/theme';
 
 interface Props {
   icon: keyof typeof Ionicons.glyphMap;
@@ -32,7 +32,7 @@ export default function PropertyRow({ icon, label, children, isFirst, isLast }: 
         style={{
           color: N.muted,
           minWidth: 80,
-          fontFamily: 'monospace',
+          fontFamily: MONO,
           fontSize: 12,
         }}
       >
