@@ -11,16 +11,16 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Link as LinkType, Collection } from '../../interfaces/interfaces';
-import { N, MONO } from '../../constants/theme';
+import { N, MONO, letterColor } from '../../constants/theme';
 import { getSavedAtLabel } from '../../components/LinkCard';
 import { advanceInterval, handleMarkRead, handleSkipResurface } from '../../utils/resurfaceEngine';
 import { cancelLinkReminder, rescheduleOnIntervalAdvance } from '../../utils/notificationScheduler';
 import { Button } from '../../components/Button';
 import { retryLinkAnalysis } from '../../utils/retryAnalysis';
-import NavBar from '../../components/NavBar';
 import ActionGrid from '../../components/ActionGrid';
 import PropertyRow from '../../components/PropertyRow';
 import Badge from '../../components/Badge';
+import TagChip from '../../components/TagChip';
 
 // ─── Inline rich-text renderer ──────────────────────────────────────────────
 // Supports: **bold**, _italic_, and bare URLs (auto-linked)
@@ -92,6 +92,16 @@ function FormattedDescription({ text }: { text: string }) {
   );
 }
 // ────────────────────────────────────────────────────────────────────────────
+
+function getRelativeTimeLabel(iso: string): string {
+  const diffMs = Date.now() - new Date(iso).getTime();
+  const diffMins = Math.floor(diffMs / 60000);
+  const diffHours = Math.floor(diffMs / 3600000);
+  const diffDays = Math.floor(diffMs / 86400000);
+  if (diffMins < 60) return `${diffMins} min ago`;
+  if (diffHours < 24) return `${diffHours} hr${diffHours !== 1 ? 's' : ''} ago`;
+  return `${diffDays} day${diffDays !== 1 ? 's' : ''} ago`;
+}
 
 export default function LinkDetails() {
   const { id } = useLocalSearchParams();
@@ -278,7 +288,6 @@ export default function LinkDetails() {
     );
   }
 
-  const isFaviconUrl = link.favicon?.startsWith('http');
   const savedAt = getSavedAtLabel(link.createdAt);
   const isArchived = link.state === 'archived';
   const isFallback = !link.title || link.title === 'Link';
@@ -286,15 +295,6 @@ export default function LinkDetails() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <NavBar
-        onBack={() => router.back()}
-        rightActions={
-          <Pressable onPress={() => {}} style={{ padding: 6 }}>
-            <Ionicons name="ellipsis-horizontal" size={22} color={N.text} />
-          </Pressable>
-        }
-      />
-
       <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: 60 + insets.bottom }]} showsVerticalScrollIndicator={false}>
         {/* Gradient Cover */}
         <LinearGradient
@@ -302,14 +302,36 @@ export default function LinkDetails() {
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={{ height: scale(160) }}
-        />
+        >
+          <Pressable
+            onPress={() => router.back()}
+            style={{
+              position: 'absolute',
+              top: 12,
+              left: 12,
+              width: 34,
+              height: 34,
+              borderRadius: 17,
+              backgroundColor: 'rgba(255,255,255,0.88)',
+              alignItems: 'center',
+              justifyContent: 'center',
+              shadowColor: '#000',
+              shadowOffset: { width: 0, height: 1 },
+              shadowOpacity: 0.12,
+              shadowRadius: 3,
+              elevation: 3,
+            }}
+          >
+            <Ionicons name="arrow-back" size={18} color={N.text} />
+          </Pressable>
+        </LinearGradient>
 
         {!isFallback && (
           <View style={{
             width: 44,
             height: 44,
             borderRadius: 12,
-            backgroundColor: N.canvas,
+            backgroundColor: letterColor(link.domain || '?').bg,
             borderWidth: 1,
             borderColor: N.line2,
             shadowColor: '#000',
@@ -322,8 +344,8 @@ export default function LinkDetails() {
             alignItems: 'center',
             justifyContent: 'center',
           }}>
-            <Text style={{ fontSize: 22 }}>
-              {!isFaviconUrl ? (link.favicon || '🔗') : '🔗'}
+            <Text style={{ fontSize: 22, fontWeight: '700', color: letterColor(link.domain || '?').fg }}>
+              {(link.domain || '?').charAt(0).toUpperCase()}
             </Text>
           </View>
         )}
@@ -341,7 +363,10 @@ export default function LinkDetails() {
           >
             <Ionicons name="link-outline" size={12} color={N.accent} />
             <Text style={{ fontSize: 12, color: N.accent, fontFamily: MONO }} numberOfLines={1}>
-              {link.url.length > 60 ? link.url.slice(0, 60) + '…' : link.url}
+              {(() => {
+                const u = link.url.replace(/^https?:\/\//, '');
+                return u.length > 52 ? u.slice(0, 52) + '…' : u;
+              })()}
             </Text>
           </Pressable>
 
@@ -386,42 +411,48 @@ export default function LinkDetails() {
           ) : null}
 
           {/* Properties */}
-          <Text style={styles.sectionLabel}>Details</Text>
-          <PropertyRow icon="pulse-outline" label="Status" isFirst>
-            <Badge status={link.status === 'ok' ? 'alive' : link.status === 'dead' ? 'dead' : 'unknown'} />
-            {link.ignored && (
-              <View style={styles.ignoredBadge}>
-                <Text style={styles.ignoredText}>Ignored</Text>
-              </View>
+          <Text style={styles.sectionLabel}>Properties</Text>
+          <View style={{
+            backgroundColor: N.canvas,
+            borderRadius: 12,
+            borderWidth: 1,
+            borderColor: N.line,
+            overflow: 'hidden',
+            marginBottom: 16,
+          }}>
+            <PropertyRow icon="pulse-outline" label="Status" isFirst>
+              <Badge status={link.status === 'ok' ? 'alive' : link.status === 'dead' ? 'dead' : 'unknown'} />
+              {link.ignored && (
+                <View style={styles.ignoredBadge}>
+                  <Text style={styles.ignoredText}>Ignored</Text>
+                </View>
+              )}
+            </PropertyRow>
+
+            {link.tags && link.tags.length > 0 && (
+              <PropertyRow icon="pricetag-outline" label="Tags">
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
+                  {link.tags.map(tag => <TagChip key={tag} label={tag} />)}
+                </View>
+              </PropertyRow>
             )}
-          </PropertyRow>
 
-          {link.tags && link.tags.length > 0 && (
-            <PropertyRow icon="pricetag-outline" label="Tags">
-              <Text style={{ fontSize: 14, color: N.ink }}>{link.tags.join(', ')}</Text>
+            {collection && (
+              <PropertyRow icon="folder-outline" label="Collection">
+                <Text style={{ fontSize: 14, color: N.ink }}>{collection.name}</Text>
+              </PropertyRow>
+            )}
+
+            <PropertyRow icon="time-outline" label="Saved">
+              <Text style={{ fontSize: 14, color: N.ink }}>{savedAt}</Text>
             </PropertyRow>
-          )}
 
-          {collection && (
-            <PropertyRow icon="folder-outline" label="Collection">
-              <Text style={{ fontSize: 14, color: N.ink }}>{collection.name}</Text>
+            <PropertyRow icon="checkmark-circle-outline" label="Last check" isLast>
+              <Text style={{ fontSize: 14, color: N.ink }}>
+                {link.lastCheckedAt ? getRelativeTimeLabel(link.lastCheckedAt) : 'Never'}
+              </Text>
             </PropertyRow>
-          )}
-
-          <PropertyRow icon="time-outline" label="Saved">
-            <Text style={{ fontSize: 14, color: N.ink }}>{savedAt}</Text>
-          </PropertyRow>
-
-          <PropertyRow icon="checkmark-circle-outline" label="Last check" isLast>
-            <Text style={{ fontSize: 14, color: N.ink }}>
-              {link.lastCheckedAt
-                ? new Date(link.lastCheckedAt).toLocaleString(undefined, {
-                    month: 'short', day: 'numeric', year: 'numeric',
-                    hour: '2-digit', minute: '2-digit',
-                  })
-                : 'Never'}
-            </Text>
-          </PropertyRow>
+          </View>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -455,7 +486,7 @@ const styles = StyleSheet.create({
     fontSize: 24,
     fontWeight: '700',
     color: N.ink,
-    letterSpacing: -0.3,
+    letterSpacing: -0.03 * 24,
     lineHeight: 30,
   },
   titleFallback: {
