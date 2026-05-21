@@ -10,10 +10,10 @@ interface FilterBarProps {
   collections: Collection[];
   domains: string[];
   selectedTag: string | null;
-  selectedCollectionId: string | null | undefined;
+  selectedCollectionId: string | null;
   selectedDomain: string | null;
   onTagChange: (tag: string | null) => void;
-  onCollectionChange: (id: string | null | undefined) => void;
+  onCollectionChange: (id: string | null) => void;
   onDomainChange: (domain: string | null) => void;
   onClearAll: () => void;
 }
@@ -24,7 +24,7 @@ export function FilterBar({
   onTagChange, onCollectionChange, onDomainChange,
   onClearAll,
 }: FilterBarProps) {
-  const hasActiveFilter = selectedTag !== null || selectedCollectionId !== undefined || selectedDomain !== null;
+  const hasActiveFilter = selectedTag !== null || selectedCollectionId !== null || selectedDomain !== null;
 
   const tagOptions = useMemo(() => tags.map(t => ({ id: t, label: t })), [tags]);
   const collectionOptions = useMemo(() =>

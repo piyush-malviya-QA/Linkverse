@@ -19,7 +19,7 @@ export default function SearchScreen() {
   const [allDomains, setAllDomains] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
-  const [selectedCollectionId, setSelectedCollectionId] = useState<string | null | undefined>(undefined);
+  const [selectedCollectionId, setSelectedCollectionId] = useState<string | null>(null);
   const [selectedDomain, setSelectedDomain] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -52,7 +52,7 @@ export default function SearchScreen() {
   const filteredLinks = useMemo(() => {
     const hasQuery = searchQuery.trim().length > 0;
     const hasTag = selectedTag !== null;
-    const hasCollection = selectedCollectionId !== undefined;
+    const hasCollection = selectedCollectionId !== null;
     const hasDomain = selectedDomain !== null;
 
     if (!hasQuery && !hasTag && !hasCollection && !hasDomain) return [];
@@ -68,11 +68,7 @@ export default function SearchScreen() {
     }
 
     if (hasCollection) {
-      if (selectedCollectionId === null) {
-        result = result.filter(l => !l.collectionId);
-      } else {
-        result = result.filter(l => l.collectionId === selectedCollectionId);
-      }
+      result = result.filter(l => l.collectionId === selectedCollectionId);
     }
 
     if (hasDomain) {
@@ -84,11 +80,11 @@ export default function SearchScreen() {
 
   const handleClearAll = () => {
     setSelectedTag(null);
-    setSelectedCollectionId(undefined);
+    setSelectedCollectionId(null);
     setSelectedDomain(null);
   };
 
-  const hasActiveFilter = searchQuery.trim().length > 0 || selectedTag !== null || selectedCollectionId !== undefined || selectedDomain !== null;
+  const hasActiveFilter = searchQuery.trim().length > 0 || selectedTag !== null || selectedCollectionId !== null || selectedDomain !== null;
 
   const renderItem = ({ item }: { item: LinkType }) => (
     <LinkCard link={item} onOpen={id => router.push(`/links/${id}`)} />

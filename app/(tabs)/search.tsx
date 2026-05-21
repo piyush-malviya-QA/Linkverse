@@ -18,7 +18,7 @@ export default function SearchTabScreen() {
   const [tags, setTags] = useState<string[]>([]);
   const [domains, setDomains] = useState<string[]>([]);
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
-  const [selectedCollectionId, setSelectedCollectionId] = useState<string | null | undefined>(null);
+  const [selectedCollectionId, setSelectedCollectionId] = useState<string | null>(null);
   const [selectedDomain, setSelectedDomain] = useState<string | null>(null);
 
   useEffect(() => {
@@ -37,7 +37,7 @@ export default function SearchTabScreen() {
 
   useEffect(() => {
     const q = query.toLowerCase().trim();
-    const hasFilter = selectedTag !== null || selectedCollectionId !== undefined || selectedDomain !== null;
+    const hasFilter = selectedTag !== null || selectedCollectionId !== null || selectedDomain !== null;
 
     if (!q && !hasFilter) {
       setFiltered([]);
@@ -54,7 +54,7 @@ export default function SearchTabScreen() {
         if (!matchesText) return false;
       }
       if (selectedTag && !(link.tags || []).includes(selectedTag)) return false;
-      if (selectedCollectionId !== null && selectedCollectionId !== undefined && link.collectionId !== selectedCollectionId) return false;
+      if (selectedCollectionId !== null && link.collectionId !== selectedCollectionId) return false;
       if (selectedDomain && link.domain !== selectedDomain) return false;
       return true;
     });
@@ -134,7 +134,7 @@ export default function SearchTabScreen() {
 
   const keyExtractor = (item: Link) => item.id;
 
-  const hasActiveFilter = selectedTag !== null || selectedCollectionId !== undefined || selectedDomain !== null;
+  const hasActiveFilter = selectedTag !== null || selectedCollectionId !== null || selectedDomain !== null;
   const showResultsCount = query.trim().length > 0 || hasActiveFilter;
 
   return (
