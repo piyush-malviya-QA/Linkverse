@@ -21,22 +21,22 @@ export default function ProfileScreen() {
         <SettingsCard title="Preferences">
           <SettingsRow
             icon="sunny-outline"
-            iconBg={N.amberSoft}
-            iconColor={N.amber}
+            iconBg={N.accent}
+            iconColor="#fff"
             title="Appearance"
             right="chevron"
           />
           <SettingsRow
             icon="folder-outline"
-            iconBg={N.blueSoft}
-            iconColor={N.blue}
+            iconBg={N.purple}
+            iconColor="#fff"
             title="Default collection"
             right="chevron"
           />
           <SettingsRow
             icon="funnel-outline"
-            iconBg={N.purpleSoft}
-            iconColor={N.purple}
+            iconBg={N.amber}
+            iconColor="#fff"
             title="Default sort"
             right="chevron"
           />
@@ -45,8 +45,8 @@ export default function ProfileScreen() {
         <SettingsCard title="Monitoring">
           <SettingsRow
             icon="pulse-outline"
-            iconBg={N.greenSoft}
-            iconColor={N.green}
+            iconBg={N.green}
+            iconColor="#fff"
             title="Health checks"
             right="toggle"
             toggleValue={healthChecks}
@@ -54,8 +54,8 @@ export default function ProfileScreen() {
           />
           <SettingsRow
             icon="skull-outline"
-            iconBg={N.redSoft}
-            iconColor={N.red}
+            iconBg={N.red}
+            iconColor="#fff"
             title="Dead link alerts"
             right="toggle"
             toggleValue={deadLinkAlerts}
@@ -63,8 +63,8 @@ export default function ProfileScreen() {
           />
           <SettingsRow
             icon="time-outline"
-            iconBg={N.amberSoft}
-            iconColor={N.amber}
+            iconBg={N.blue}
+            iconColor="#fff"
             title="Resurface reminders"
             right="toggle"
             toggleValue={resurfaceReminders}
@@ -75,15 +75,15 @@ export default function ProfileScreen() {
         <SettingsCard title="Data">
           <SettingsRow
             icon="download-outline"
-            iconBg={N.blueSoft}
-            iconColor={N.blue}
+            iconBg={N.muted}
+            iconColor="#fff"
             title="Export data"
             right="chevron"
           />
           <SettingsRow
             icon={"upload-outline" as any}
-            iconBg={N.greenSoft}
-            iconColor={N.green}
+            iconBg={N.orange}
+            iconColor="#fff"
             title="Import data"
             right="chevron"
           />
