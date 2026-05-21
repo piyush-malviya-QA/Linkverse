@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { router } from 'expo-router';
-import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { getLinks, getCollections } from '../../utils/db';
@@ -107,6 +107,8 @@ export default function CollectionsScreen() {
   const [links, setLinks] = useState<Link[]>([]);
   const [collections, setCollections] = useState<Collection[]>([]);
   const { insets } = useResponsiveSize();
+  const { width: screenWidth } = useWindowDimensions();
+  const cardWidth = (screenWidth - 32 - 10) / 2; // 16px padding each side + 10px gap
 
   useEffect(() => {
     let cancelled = false;
@@ -134,10 +136,10 @@ export default function CollectionsScreen() {
   const resurfaceCount = links.filter(l => l.resurfaceEnabled && l.state !== 'archived').length;
 
   const stats = [
-    { label: 'Total', value: String(totalLinks) },
-    { label: 'Pinned', value: String(pinnedCount) },
-    { label: 'Lists', value: String(collectionsCount) },
-    { label: 'Dead', value: String(deadCount) },
+    { label: 'Total', value: totalLinks.toLocaleString() },
+    { label: 'Pinned', value: pinnedCount.toLocaleString() },
+    { label: 'Lists', value: collectionsCount.toLocaleString() },
+    { label: 'Dead', value: deadCount.toLocaleString() },
   ];
 
   const collectionLinkCounts = new Map<string, number>();
@@ -177,7 +179,7 @@ export default function CollectionsScreen() {
             flexDirection: 'row',
             flexWrap: 'wrap',
             paddingHorizontal: 16,
-            gap: 8,
+            gap: 10,
             marginBottom: 16,
           }}
         >
@@ -185,7 +187,7 @@ export default function CollectionsScreen() {
             const color = getCollectionColor(index);
             const count = collectionLinkCounts.get(collection.id) ?? 0;
             return (
-              <View key={collection.id} style={{ width: '48%', flex: 1, minWidth: '48%' }}>
+              <View key={collection.id} style={{ width: cardWidth }}>
                 <CollectionCard
                   name={collection.name}
                   count={count}
@@ -199,7 +201,7 @@ export default function CollectionsScreen() {
               </View>
             );
           })}
-          <View style={{ width: '48%', flex: 1, minWidth: '48%' }}>
+          <View style={{ width: cardWidth }}>
             <TouchableOpacity
               activeOpacity={0.7}
               style={{
