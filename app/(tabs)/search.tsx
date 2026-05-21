@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import { router } from 'expo-router';
 import { FlatList, Text, View, Linking, Share, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { getLinks, updateLink, deleteLink } from '../../utils/db';
-import { Link } from '../../interfaces/interfaces';
+import { getLinks, updateLink, deleteLink, getCollections, getDistinctTags, getDistinctDomains } from '../../utils/db';
+import { Link, Collection } from '../../interfaces/interfaces';
 import { N } from '../../constants/theme';
 import SearchPill from '../../components/SearchPill';
+import { FilterBar } from '../../components/FilterBar';
 import LinkRow from '../../components/LinkRow';
 import EmptyState from '../../components/EmptyState';
 
@@ -13,26 +14,52 @@ export default function SearchTabScreen() {
   const [query, setQuery] = useState('');
   const [allLinks, setAllLinks] = useState<Link[]>([]);
   const [filtered, setFiltered] = useState<Link[]>([]);
+  const [collections, setCollections] = useState<Collection[]>([]);
+  const [tags, setTags] = useState<string[]>([]);
+  const [domains, setDomains] = useState<string[]>([]);
+  const [selectedTag, setSelectedTag] = useState<string | null>(null);
+  const [selectedCollectionId, setSelectedCollectionId] = useState<string | null | undefined>(null);
+  const [selectedDomain, setSelectedDomain] = useState<string | null>(null);
 
   useEffect(() => {
-    getLinks().then(setAllLinks).catch(() => setAllLinks([]));
+    Promise.all([
+      getLinks(),
+      getCollections(),
+      getDistinctTags(),
+      getDistinctDomains(),
+    ]).then(([links, cols, tagList, domainList]) => {
+      setAllLinks(links);
+      setCollections(cols);
+      setTags(tagList);
+      setDomains(domainList);
+    }).catch(() => {});
   }, []);
 
   useEffect(() => {
-    if (!query.trim()) {
+    const q = query.toLowerCase().trim();
+    const hasFilter = selectedTag !== null || selectedCollectionId !== undefined || selectedDomain !== null;
+
+    if (!q && !hasFilter) {
       setFiltered([]);
       return;
     }
-    const q = query.toLowerCase();
+
     const results = allLinks.filter((link) => {
-      const inTitle = (link.title || '').toLowerCase().includes(q);
-      const inUrl = (link.url || '').toLowerCase().includes(q);
-      const inDomain = (link.domain || '').toLowerCase().includes(q);
-      const inTags = (link.tags || []).some((tag) => tag.toLowerCase().includes(q));
-      return inTitle || inUrl || inDomain || inTags;
+      if (q) {
+        const matchesText =
+          (link.title || '').toLowerCase().includes(q) ||
+          (link.url || '').toLowerCase().includes(q) ||
+          (link.domain || '').toLowerCase().includes(q) ||
+          (link.tags || []).some(t => t.toLowerCase().includes(q));
+        if (!matchesText) return false;
+      }
+      if (selectedTag && !(link.tags || []).includes(selectedTag)) return false;
+      if (selectedCollectionId !== null && selectedCollectionId !== undefined && link.collectionId !== selectedCollectionId) return false;
+      if (selectedDomain && link.domain !== selectedDomain) return false;
+      return true;
     });
     setFiltered(results);
-  }, [query, allLinks]);
+  }, [query, allLinks, selectedTag, selectedCollectionId, selectedDomain]);
 
   const handleTogglePin = async (id: string) => {
     try {
@@ -107,7 +134,8 @@ export default function SearchTabScreen() {
 
   const keyExtractor = (item: Link) => item.id;
 
-  const showResultsCount = query.trim().length > 0;
+  const hasActiveFilter = selectedTag !== null || selectedCollectionId !== undefined || selectedDomain !== null;
+  const showResultsCount = query.trim().length > 0 || hasActiveFilter;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: N.surface }} edges={['top']}>
@@ -120,6 +148,23 @@ export default function SearchTabScreen() {
         />
       </View>
 
+      <FilterBar
+        tags={tags}
+        collections={collections}
+        domains={domains}
+        selectedTag={selectedTag}
+        selectedCollectionId={selectedCollectionId}
+        selectedDomain={selectedDomain}
+        onTagChange={setSelectedTag}
+        onCollectionChange={setSelectedCollectionId}
+        onDomainChange={setSelectedDomain}
+        onClearAll={() => {
+          setSelectedTag(null);
+          setSelectedCollectionId(null);
+          setSelectedDomain(null);
+        }}
+      />
+
       {showResultsCount && (
         <View style={{ paddingHorizontal: 16, paddingBottom: 8 }}>
           <Text style={{ fontSize: 13, color: N.muted, fontWeight: '500' }}>
@@ -128,7 +173,7 @@ export default function SearchTabScreen() {
         </View>
       )}
 
-      {query.trim().length === 0 && (
+      {query.trim().length === 0 && !hasActiveFilter && (
         <EmptyState
           emoji="🔍"
           title="Search"
@@ -136,7 +181,7 @@ export default function SearchTabScreen() {
         />
       )}
 
-      {query.trim().length > 0 && filtered.length === 0 && (
+      {(query.trim().length > 0 || hasActiveFilter) && filtered.length === 0 && (
         <EmptyState
           emoji="😕"
           title="No results"
@@ -144,7 +189,7 @@ export default function SearchTabScreen() {
         />
       )}
 
-      {query.trim().length > 0 && filtered.length > 0 && (
+      {(query.trim().length > 0 || hasActiveFilter) && filtered.length > 0 && (
         <FlatList
           data={filtered}
           renderItem={renderItem}
