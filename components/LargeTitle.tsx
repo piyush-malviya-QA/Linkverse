@@ -9,7 +9,7 @@ interface Props {
 export default function LargeTitle({ title, subtitle }: Props) {
   return (
     <View style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 12, backgroundColor: N.canvas }}>
-      <Text style={{ fontSize: 28, fontWeight: '800', letterSpacing: -0.03, color: N.text }}>
+      <Text style={{ fontSize: 28, fontWeight: '800', letterSpacing: -0.03 * 28, color: N.text }}>
         {title}
       </Text>
       {subtitle && (
