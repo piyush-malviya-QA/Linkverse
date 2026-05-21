@@ -512,17 +512,17 @@ export default function AddLink() {
             >
               <View style={{ flexDirection: 'column', gap: 10 }}>
                 <RadioOption
-                  label="Tomorrow"
+                  label="🌤  Tomorrow"
                   selected={reminderChoice === 'tomorrow'}
                   onPress={() => setReminderChoice('tomorrow')}
                 />
                 <RadioOption
-                  label="1 week"
+                  label="📅  1 week"
                   selected={reminderChoice === '1week'}
                   onPress={() => setReminderChoice('1week')}
                 />
                 <RadioOption
-                  label="1 month"
+                  label="▶  1 month"
                   selected={reminderChoice === '1month'}
                   onPress={() => setReminderChoice('1month')}
                 />
@@ -536,12 +536,6 @@ export default function AddLink() {
               onToggle={() => setResurfaceEnabled(v => !v)}
             />
 
-            {/* Collection */}
-            <View style={{ marginTop: 18 }}>
-              <FieldLabel icon="file-tray-full-outline" label="Collection" />
-              <CollectionPicker selectedId={collectionId} onSelect={setCollectionId} />
-            </View>
-
             {/* Tags */}
             <View style={{ marginTop: 18 }}>
               <FieldLabel icon="filter-outline" label="Tags" />
@@ -552,6 +546,12 @@ export default function AddLink() {
                 placeholder="Type a tag, hit Enter…"
                 onFocus={() => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 350)}
               />
+            </View>
+
+            {/* Collection */}
+            <View style={{ marginTop: 18 }}>
+              <FieldLabel icon="file-tray-full-outline" label="Collection" />
+              <CollectionPicker selectedId={collectionId} onSelect={setCollectionId} />
             </View>
 
             {/* Action Buttons */}
