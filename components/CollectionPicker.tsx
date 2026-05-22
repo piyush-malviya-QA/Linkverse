@@ -12,6 +12,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
 import { Button } from './Button';
 import { N } from '../constants/theme';
@@ -27,6 +28,7 @@ interface CollectionPickerProps {
 }
 
 export function CollectionPicker({ selectedId, onSelect }: CollectionPickerProps) {
+  const { t } = useTranslation();
   const [visible, setVisible] = useState(false);
   const [collections, setCollections] = useState<Collection[]>([]);
   const [loading, setLoading] = useState(true);
@@ -100,7 +102,7 @@ export function CollectionPicker({ selectedId, onSelect }: CollectionPickerProps
           <>
             <Ionicons name="add" size={14} color={N.inkMuted} />
             <Text style={[styles.triggerText, styles.triggerPlaceholder]}>
-              Add to collection
+              {t('components.collectionPicker.addToCollection')}
             </Text>
           </>
         )}
@@ -126,7 +128,7 @@ export function CollectionPicker({ selectedId, onSelect }: CollectionPickerProps
 
               {/* Header */}
               <View style={styles.sheetHeader}>
-                <Text style={styles.sheetTitle}>Choose collection</Text>
+                <Text style={styles.sheetTitle}>{t('components.collectionPicker.chooseCollection')}</Text>
                 {!showNewInput && (
                   <TouchableOpacity
                     onPress={() => setShowNewInput(true)}
@@ -134,7 +136,7 @@ export function CollectionPicker({ selectedId, onSelect }: CollectionPickerProps
                     activeOpacity={0.6}
                   >
                     <Ionicons name="add" size={13} color={N.accent} />
-                    <Text style={styles.newBtnText}>New</Text>
+                    <Text style={styles.newBtnText}>{t('components.collectionPicker.new')}</Text>
                   </TouchableOpacity>
                 )}
               </View>
@@ -146,13 +148,13 @@ export function CollectionPicker({ selectedId, onSelect }: CollectionPickerProps
                     value={newName}
                     onChangeText={setNewName}
                     onSubmitEditing={handleCreate}
-                    placeholder="Collection name"
+                    placeholder={t('common.collectionName')}
                     placeholderTextColor={N.inkFaint}
                     autoFocus
                     style={styles.newInput}
                     editable={!creating}
                   />
-                  <Button label={creating ? 'Creating…' : 'Create'} variant="primary" disabled={creating || !newName.trim()} loading={creating} onPress={handleCreate} />
+                  <Button label={creating ? t('components.collectionPicker.creating') : t('components.collectionPicker.create')} variant="primary" disabled={creating || !newName.trim()} loading={creating} onPress={handleCreate} />
                   <TouchableOpacity
                     onPress={() => {
                       setShowNewInput(false);
@@ -187,7 +189,7 @@ export function CollectionPicker({ selectedId, onSelect }: CollectionPickerProps
                     <View style={styles.noIconBox}>
                       <Ionicons name="close" size={12} color={N.inkMuted} />
                     </View>
-                    <Text style={styles.optionText}>No collection</Text>
+                    <Text style={styles.optionText}>{t('components.collectionPicker.noCollection')}</Text>
                     {selectedId === null && (
                       <Ionicons
                         name="checkmark"

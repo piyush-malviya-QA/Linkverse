@@ -9,6 +9,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
 import { N } from '../constants/theme';
 
@@ -35,6 +36,7 @@ interface TagInputProps {
 }
 
 export function TagInput({ tags, onChange, allTags = [], placeholder, onFocus: onFocusProp }: TagInputProps) {
+  const { t } = useTranslation();
   const [input, setInput] = useState('');
   const [focused, setFocused] = useState(false);
   const inputRef = useRef<TextInput>(null);
@@ -109,7 +111,7 @@ export function TagInput({ tags, onChange, allTags = [], placeholder, onFocus: o
           onKeyPress={handleKeyPress}
           onFocus={() => { setFocused(true); onFocusProp?.(); }}
           onBlur={handleBlur}
-          placeholder={tags.length ? '' : (placeholder ?? 'Type a tag, hit Enter…')}
+          placeholder={tags.length ? '' : (placeholder ?? t('components.tagInput.placeholder'))}
           placeholderTextColor={N.inkFaint}
           autoCapitalize="none"
           autoCorrect={false}
@@ -121,7 +123,7 @@ export function TagInput({ tags, onChange, allTags = [], placeholder, onFocus: o
       {showSuggestions && (
         <View style={styles.suggestionsBox}>
           <Text style={styles.suggestionsHeader}>
-            {input.trim() ? 'Matching tags' : 'Recent tags'}
+            {input.trim() ? t('components.tagInput.matchingTags') : t('components.tagInput.recentTags')}
           </Text>
           <View style={styles.suggestionsRow}>
             {tagSuggestions.map(t => {
@@ -146,7 +148,7 @@ export function TagInput({ tags, onChange, allTags = [], placeholder, onFocus: o
                 <View style={styles.createTagBtn}>
                   <Ionicons name="add" size={10} color={N.inkMuted} />
                   <Text style={styles.createTagText}>
-                    Create "{input.trim().toLowerCase()}"
+                    {t('components.tagInput.create', { tag: input.trim().toLowerCase() })}
                   </Text>
                 </View>
               </TouchableOpacity>

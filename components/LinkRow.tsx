@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
 import { Link } from '../interfaces/interfaces';
 import { N, MONO } from '../constants/theme';
@@ -7,19 +8,7 @@ import LetterFavicon from './LetterFavicon';
 import StatusDot from './StatusDot';
 import TagChip from './TagChip';
 import DotPopover from './DotPopover';
-
-function getSavedAtLabel(createdAt: string): string {
-  const saved = new Date(createdAt);
-  const now = new Date();
-  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const yesterdayStart = new Date(todayStart.getTime() - 86400000);
-
-  if (saved >= todayStart) {
-    return saved.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-  }
-  if (saved >= yesterdayStart) return 'Yesterday';
-  return saved.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-}
+import i18n from '../locales';
 
 interface Props {
   link: Link;
@@ -44,7 +33,21 @@ export default function LinkRow({
   isPinned,
   selected,
 }: Props) {
+  const { t } = useTranslation();
   const [menuOpen, setMenuOpen] = useState(false);
+
+  function getSavedAtLabel(createdAt: string): string {
+    const saved = new Date(createdAt);
+    const now = new Date();
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const yesterdayStart = new Date(todayStart.getTime() - 86400000);
+    if (saved >= todayStart) {
+      return saved.toLocaleTimeString(i18n.language || 'en-US', { hour: 'numeric', minute: '2-digit' });
+    }
+    if (saved >= yesterdayStart) return t('components.linkRow.yesterday');
+    return saved.toLocaleDateString(i18n.language || 'en-US', { month: 'short', day: 'numeric' });
+  }
+
   const timeLabel = getSavedAtLabel(link.createdAt);
 
   const hasActions = onPin || onArchive || onShare || onDelete;
@@ -52,7 +55,7 @@ export default function LinkRow({
   const actions = [
     onPin && {
       icon: (isPinned ? 'star' : 'star-outline') as keyof typeof Ionicons.glyphMap,
-      label: isPinned ? 'Unpin' : 'Pin',
+      label: t(isPinned ? 'components.linkRow.unpin' : 'components.linkRow.pin'),
       onPress: () => {
         onPin();
         setMenuOpen(false);
@@ -60,7 +63,7 @@ export default function LinkRow({
     },
     onArchive && {
       icon: 'archive-outline' as keyof typeof Ionicons.glyphMap,
-      label: 'Archive',
+      label: t('components.linkRow.archive'),
       onPress: () => {
         onArchive();
         setMenuOpen(false);
@@ -68,7 +71,7 @@ export default function LinkRow({
     },
     onShare && {
       icon: 'share-outline' as keyof typeof Ionicons.glyphMap,
-      label: 'Share',
+      label: t('components.linkRow.share'),
       onPress: () => {
         onShare();
         setMenuOpen(false);
@@ -76,7 +79,7 @@ export default function LinkRow({
     },
     onDelete && {
       icon: 'trash-outline' as keyof typeof Ionicons.glyphMap,
-      label: 'Delete',
+      label: t('components.linkRow.delete'),
       danger: true,
       onPress: () => {
         onDelete();
