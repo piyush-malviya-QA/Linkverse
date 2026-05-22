@@ -5,7 +5,6 @@ import { scheduleLinkReminder } from '../utils/notificationScheduler';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Keyboard,
   KeyboardAvoidingView,
   Platform,
@@ -37,6 +36,7 @@ import OptionCard from '../components/OptionCard';
 import RadioOption from '../components/RadioOption';
 import FieldLabel from '../components/FieldLabel';
 import PlainInput from '../components/PlainInput';
+import { PreviewCardSkeleton } from '../components/PreviewCardSkeleton';
 
 const validateUrl = (input: string): { isValid: boolean; url?: string; error?: string } => {
   if (!input?.trim()) return { isValid: false, error: 'Please enter a URL' };
@@ -424,22 +424,12 @@ export default function AddLink() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <View style={{ paddingHorizontal: 24, paddingTop: 10, paddingBottom: 10 }}>
-            {/* Loading state */}
-            {isAnalyzing && !linkData && (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 22, marginTop: 14 }}>
-                <ActivityIndicator size="small" color={N.accent} />
-                <Text style={{ fontSize: 14, color: N.inkMuted }}>Fetching link info…</Text>
-              </View>
-            )}
+          <View style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: 10 }}>
+            {/* Skeleton preview — shown while analyzing, replaced by real card once loaded */}
+            {isAnalyzing && !linkData && <PreviewCardSkeleton />}
 
             {/* URL Input */}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 6 }}>
-              {isAnalyzing ? (
-                <ActivityIndicator size="small" color={N.accent} style={{ flexShrink: 0 }} />
-              ) : (
-                <Ionicons name="link-outline" size={16} color={N.inkFaint} style={{ flexShrink: 0 }} />
-              )}
               <View style={{ flex: 1 }}>
                 <PlainInput
                   value={url}
