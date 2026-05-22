@@ -429,29 +429,33 @@ export default function AddLink() {
             {isAnalyzing && !linkData && <PreviewCardSkeleton />}
 
             {/* URL Input */}
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 6 }}>
-              <View style={{ flex: 1 }}>
-                <PlainInput
-                  value={url}
-                  onChangeText={handleUrlChange}
-                  onSubmitEditing={handleSubmit}
-                  placeholder="https://"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  keyboardType="url"
-                  editable={!isAnalyzing}
-                />
-              </View>
-              {url && !isAnalyzing ? (
-                <Pressable onPress={() => handleUrlChange('')}>
-                  <Ionicons name="close-circle" size={16} color={N.inkFaint} />
-                </Pressable>
-              ) : null}
-            </View>
+            {!(isAnalyzing && !linkData) && (
+              <>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 6 }}>
+                  <View style={{ flex: 1 }}>
+                    <PlainInput
+                      value={url}
+                      onChangeText={handleUrlChange}
+                      onSubmitEditing={handleSubmit}
+                      placeholder="https://"
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      keyboardType="url"
+                      editable={!isAnalyzing}
+                    />
+                  </View>
+                  {url && !isAnalyzing ? (
+                    <Pressable onPress={() => handleUrlChange('')}>
+                      <Ionicons name="close-circle" size={16} color={N.inkFaint} />
+                    </Pressable>
+                  ) : null}
+                </View>
 
-            {urlError ? (
-              <Text style={{ fontSize: 13, color: N.red, marginBottom: 12 }}>{urlError}</Text>
-            ) : null}
+                {urlError ? (
+                  <Text style={{ fontSize: 13, color: N.red, marginBottom: 12 }}>{urlError}</Text>
+                ) : null}
+              </>
+            )}
 
             {/* Fetched preview */}
             {linkData && (
