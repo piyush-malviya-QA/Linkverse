@@ -76,3 +76,7 @@ const styles = StyleSheet.create({
 });
 
 AppRegistry.registerComponent('quicksaveEntry', () => QuicksaveEntry);
+
+// Not a router screen — registered via AppRegistry for the Android share activity.
+// Default export silences Expo Router's missing-export warning.
+export default function QuicksaveEntryRoute() { return null; }

@@ -1,8 +1,14 @@
 import { getLinks, updateLink } from './db';
 import { checkUrlStatus } from './urlResolver';
-import * as Notifications from 'expo-notifications';
 import { Link } from '../interfaces/interfaces';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+
+let Notifications: typeof import('expo-notifications') | null = null;
+try {
+  Notifications = require('expo-notifications');
+} catch {
+  // expo-notifications unavailable in this environment (e.g. Expo Go on Android SDK 53+)
+}
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 const BATCH_SIZE = 5;
@@ -69,7 +75,7 @@ export async function checkStaleLinks(options: {
     }
   }
 
-  if (notifyOnDead && newDeadCount > 0) {
+  if (notifyOnDead && newDeadCount > 0 && Notifications) {
     await Notifications.scheduleNotificationAsync({
       content: {
         title: 'Links went dead',

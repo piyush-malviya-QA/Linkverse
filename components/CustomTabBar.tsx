@@ -91,11 +91,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   iconWrap: {
-    width: 28,
+    width: 56,
     height: 28,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 8,
+    borderRadius: 14,
   },
   iconWrapActive: {
     backgroundColor: N.accentSoft,
@@ -107,5 +107,6 @@ const styles = StyleSheet.create({
   },
   labelActive: {
     color: N.accent,
+    fontWeight: '600',
   },
 });

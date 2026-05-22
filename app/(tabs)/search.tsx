@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { getLinks, updateLink, deleteLink, getCollections, getDistinctTags, getDistinctDomains } from '../../utils/db';
 import { Link, Collection } from '../../interfaces/interfaces';
 import { N } from '../../constants/theme';
+import LargeTitle from '../../components/LargeTitle';
 import SearchPill from '../../components/SearchPill';
 import { FilterBar } from '../../components/FilterBar';
 import LinkRow from '../../components/LinkRow';
@@ -139,6 +140,7 @@ export default function SearchTabScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: N.surface }} edges={['top']}>
+      <LargeTitle title="Search" />
       <View style={{ paddingTop: 8 }}>
         <SearchPill
           value={query}
@@ -196,6 +198,7 @@ export default function SearchTabScreen() {
           keyExtractor={keyExtractor}
           keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ paddingBottom: 0 }}
         />
       )}
     </SafeAreaView>

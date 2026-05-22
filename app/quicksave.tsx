@@ -1,7 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -29,6 +28,7 @@ import { minimizeApp } from '../utils/minimizeApp';
 import { prepareResurfaceOnSave } from '../utils/resurfaceEngine';
 import { CheckboxRow } from '../components/CheckboxRow';
 import { Button } from '../components/Button';
+import { PreviewCardSkeleton } from '../components/PreviewCardSkeleton';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { scheduleLinkReminder } from '../utils/notificationScheduler';
 import { cleanUrl } from '../utils/urlCleaner';
@@ -330,10 +330,7 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
       <ScrollView ref={scrollRef} style={styles.scroll} contentContainerStyle={{ paddingBottom: 120 + insets.bottom }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View style={styles.body}>
           {phase === 'analyzing' ? (
-            <View style={styles.loadingBlock}>
-              <ActivityIndicator size="small" color={N.accent} />
-              <Text style={styles.loadingText}>Fetching link info…</Text>
-            </View>
+            <PreviewCardSkeleton />
           ) : preview ? (
             <View style={styles.previewCard}>
               <Text style={styles.previewTitle} numberOfLines={2}>{preview.title}</Text>
@@ -481,9 +478,6 @@ const styles = StyleSheet.create({
 
   scroll: { flex: 1 },
   body: { paddingHorizontal: 24, paddingTop: 24, paddingBottom: 16, gap: 16 },
-
-  loadingBlock: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 22 },
-  loadingText: { fontSize: 14, color: N.inkMuted },
 
   errorBlock: {
     flexDirection: 'row',

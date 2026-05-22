@@ -21,7 +21,7 @@ export default function DotPopover({ visible, actions }: Props) {
     <View
       style={{
         position: 'absolute',
-        right: 0,
+        right: 36,
         top: 36,
         minWidth: 160,
         backgroundColor: N.canvas,

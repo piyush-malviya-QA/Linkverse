@@ -14,7 +14,7 @@ export default function ProfileScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: N.surface }} edges={['top']}>
-      <ScrollView>
+      <ScrollView contentContainerStyle={{ paddingBottom: 0 }}>
         <LargeTitle title="Settings" />
         <ProfileCard name="Piyush" email="piyush@example.com" badge="Pro" />
 

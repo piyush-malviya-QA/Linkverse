@@ -1,4 +1,4 @@
-import { View, Text, TouchableOpacity } from 'react-native';
+import { View, Text, Pressable } from 'react-native';
 import { N } from '../constants/theme';
 
 interface Props {
@@ -23,37 +23,29 @@ export default function SegmentControl({ tabs, selectedIndex, onSelect }: Props)
       {tabs.map((tab, index) => {
         const isActive = index === selectedIndex;
         return (
-          <TouchableOpacity
+          <Pressable
             key={tab}
             onPress={() => onSelect(index)}
-            activeOpacity={0.7}
             style={{
               flex: 1,
               paddingVertical: 6,
               paddingHorizontal: 4,
               borderRadius: 6,
-              backgroundColor: isActive ? N.canvas : 'transparent',
+              backgroundColor: isActive ? N.accent : 'transparent',
               alignItems: 'center',
-              ...(isActive && {
-                shadowColor: '#000',
-                shadowOffset: { width: 0, height: 1 },
-                shadowOpacity: 0.08,
-                shadowRadius: 3,
-                elevation: 2,
-              }),
             }}
           >
             <Text
               style={{
                 fontSize: 13,
-                fontWeight: '500',
-                color: isActive ? N.text : N.muted,
+                fontWeight: isActive ? '600' : '500',
+                color: isActive ? '#FFFFFF' : N.muted,
                 textAlign: 'center',
               }}
             >
               {tab}
             </Text>
-          </TouchableOpacity>
+          </Pressable>
         );
       })}
     </View>

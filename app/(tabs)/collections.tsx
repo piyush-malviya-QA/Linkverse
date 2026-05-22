@@ -1,47 +1,15 @@
-import { useEffect, useState } from 'react';
-import { router } from 'expo-router';
-import { ScrollView, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { useEffect, useState, useCallback } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { Alert, Modal, ScrollView, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { getLinks, getCollections } from '../../utils/db';
+import { getLinks, getCollections, createCollection } from '../../utils/db';
 import { Link, Collection } from '../../interfaces/interfaces';
 import { N, MONO } from '../../constants/theme';
 import { useResponsiveSize } from '../../utils/responsive';
 import LargeTitle from '../../components/LargeTitle';
 import StatsBar from '../../components/StatsBar';
 import CollectionCard from '../../components/CollectionCard';
-import FAB from '../../components/FAB';
-
-const COLLECTION_COLORS = [
-  { bg: N.blueSoft, fg: N.blue },
-  { bg: N.purpleSoft, fg: N.purple },
-  { bg: N.greenSoft, fg: N.green },
-  { bg: N.pinkSoft, fg: N.pink },
-  { bg: N.amberSoft, fg: N.amber },
-  { bg: N.orangeSoft, fg: N.orange },
-  { bg: N.redSoft, fg: N.red },
-];
-
-function getCollectionIcon(name: string): keyof typeof Ionicons.glyphMap {
-  const lower = name.toLowerCase();
-  if (lower.includes('read')) return 'book-outline';
-  if (lower.includes('research')) return 'flask-outline';
-  if (lower.includes('design')) return 'color-palette-outline';
-  if (lower.includes('inbox')) return 'mail-outline';
-  if (lower.includes('work')) return 'briefcase-outline';
-  if (lower.includes('personal')) return 'person-outline';
-  if (lower.includes('dev') || lower.includes('code')) return 'code-slash-outline';
-  if (lower.includes('video')) return 'videocam-outline';
-  if (lower.includes('music')) return 'musical-notes-outline';
-  if (lower.includes('photo') || lower.includes('image')) return 'image-outline';
-  if (lower.includes('news')) return 'newspaper-outline';
-  if (lower.includes('tool')) return 'construct-outline';
-  return 'information-circle';
-}
-
-function getCollectionColor(index: number) {
-  return COLLECTION_COLORS[index % COLLECTION_COLORS.length];
-}
 
 interface SmartFilterRowProps {
   icon: string;
@@ -106,28 +74,56 @@ function SmartFilterRow({ icon, iconBg, iconColor, title, subtitle, onPress }: S
 export default function CollectionsScreen() {
   const [links, setLinks] = useState<Link[]>([]);
   const [collections, setCollections] = useState<Collection[]>([]);
+  const [showNewCollectionModal, setShowNewCollectionModal] = useState(false);
+  const [newCollectionName, setNewCollectionName] = useState('');
+  const [isCreating, setIsCreating] = useState(false);
   const { insets } = useResponsiveSize();
   const { width: screenWidth } = useWindowDimensions();
-  const cardWidth = (screenWidth - 32 - 10) / 2; // 16px padding each side + 10px gap
+  const cardWidth = (screenWidth - 32 - 10) / 2;
+
+  const loadData = useCallback(async () => {
+    try {
+      const [fetchedLinks, fetchedCollections] = await Promise.all([
+        getLinks(),
+        getCollections(),
+      ]);
+      setLinks(fetchedLinks);
+      setCollections(fetchedCollections);
+    } catch {
+      // Non-fatal: leave arrays empty
+    }
+  }, []);
 
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const [fetchedLinks, fetchedCollections] = await Promise.all([
-          getLinks(),
-          getCollections(),
-        ]);
-        if (!cancelled) {
-          setLinks(fetchedLinks);
-          setCollections(fetchedCollections);
-        }
-      } catch {
-        // Non-fatal: leave arrays empty
-      }
-    })();
-    return () => { cancelled = true; };
-  }, []);
+    loadData();
+  }, [loadData]);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadData();
+    }, [loadData])
+  );
+
+  const handleOpenNewCollectionModal = () => {
+    setNewCollectionName('');
+    setShowNewCollectionModal(true);
+  };
+
+  const handleCreateNewCollection = async () => {
+    if (!newCollectionName.trim()) return;
+    setIsCreating(true);
+    try {
+      await createCollection(newCollectionName);
+      await loadData();
+      setShowNewCollectionModal(false);
+      setNewCollectionName('');
+      Alert.alert('Success', 'Collection created');
+    } catch {
+      Alert.alert('Error', 'Failed to create collection');
+    } finally {
+      setIsCreating(false);
+    }
+  };
 
   const totalLinks = links.length;
   const pinnedCount = links.filter(l => l.pinned).length;
@@ -183,47 +179,26 @@ export default function CollectionsScreen() {
             marginBottom: 16,
           }}
         >
-          {collections.map((collection, index) => {
-            const color = getCollectionColor(index);
+          {collections.map((collection) => {
             const count = collectionLinkCounts.get(collection.id) ?? 0;
             return (
               <View key={collection.id} style={{ width: cardWidth }}>
                 <CollectionCard
                   name={collection.name}
                   count={count}
-                  icon={getCollectionIcon(collection.name)}
-                  iconBg={color.bg}
-                  iconColor={color.fg}
                   onPress={() => {
-                    // TODO: navigate to collection detail
+                    router.push(`/collection/${collection.id}`);
                   }}
                 />
               </View>
             );
           })}
           <View style={{ width: cardWidth }}>
-            <TouchableOpacity
-              activeOpacity={0.7}
-              style={{
-                backgroundColor: N.canvas,
-                borderWidth: 1,
-                borderStyle: 'dashed',
-                borderColor: N.line2,
-                borderRadius: 12,
-                padding: 14,
-                flexDirection: 'column',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 6,
-                minHeight: 88,
-              }}
-              onPress={() => {
-                // TODO: create new collection
-              }}
-            >
-              <Ionicons name="add" size={22} color={N.muted} />
-              <Text style={{ fontSize: 13, fontWeight: '500', color: N.muted }}>New collection</Text>
-            </TouchableOpacity>
+            <CollectionCard
+              name="New collection"
+              count={0}
+              onPress={handleOpenNewCollectionModal}
+            />
           </View>
         </View>
 
@@ -263,9 +238,94 @@ export default function CollectionsScreen() {
         </View>
       </ScrollView>
 
-      <View style={{ position: 'absolute', right: 16, bottom: 16 + insets.bottom }}>
-        <FAB onPress={() => router.push('/addlink')} />
-      </View>
+      {/* New Collection Modal */}
+      <Modal
+        visible={showNewCollectionModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowNewCollectionModal(false)}
+      >
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: 'rgba(0, 0, 0, 0.5)',
+            justifyContent: 'center',
+            alignItems: 'center',
+            paddingHorizontal: 20,
+          }}
+        >
+          <View
+            style={{
+              backgroundColor: N.surface,
+              borderRadius: 16,
+              padding: 20,
+              width: '100%',
+              maxWidth: 300,
+            }}
+          >
+            <Text
+              style={{
+                fontSize: 18,
+                fontWeight: '600',
+                color: N.text,
+                marginBottom: 12,
+              }}
+            >
+              New Collection
+            </Text>
+            <TextInput
+              style={{
+                borderWidth: 1,
+                borderColor: N.line,
+                borderRadius: 8,
+                paddingHorizontal: 12,
+                paddingVertical: 10,
+                fontSize: 16,
+                color: N.text,
+                marginBottom: 16,
+                backgroundColor: N.canvas,
+              }}
+              placeholder="Collection name"
+              placeholderTextColor={N.muted}
+              value={newCollectionName}
+              onChangeText={setNewCollectionName}
+              editable={!isCreating}
+            />
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <TouchableOpacity
+                style={{
+                  flex: 1,
+                  paddingVertical: 10,
+                  paddingHorizontal: 12,
+                  borderRadius: 8,
+                  backgroundColor: N.canvas,
+                  alignItems: 'center',
+                }}
+                onPress={() => setShowNewCollectionModal(false)}
+                disabled={isCreating}
+              >
+                <Text style={{ color: N.text, fontWeight: '500' }}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={{
+                  flex: 1,
+                  paddingVertical: 10,
+                  paddingHorizontal: 12,
+                  borderRadius: 8,
+                  backgroundColor: N.blue,
+                  alignItems: 'center',
+                }}
+                onPress={handleCreateNewCollection}
+                disabled={isCreating}
+              >
+                <Text style={{ color: '#fff', fontWeight: '600' }}>
+                  {isCreating ? 'Creating...' : 'Create'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }

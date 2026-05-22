@@ -1,8 +1,8 @@
 import { useIsFocused } from '@react-navigation/native';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getLinks, updateLink, deleteLink } from '../../utils/db';
-import { Alert, AppState, FlatList, Text, TouchableOpacity, View, Linking, Share } from 'react-native';
+import { Alert, AppState, FlatList, Text, View, Linking, Share } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Link as LinkType } from '../../interfaces/interfaces';
 import { N, MONO } from '../../constants/theme';
@@ -14,9 +14,12 @@ import SegmentControl from '../../components/SegmentControl';
 import LinkRow from '../../components/LinkRow';
 import EmptyState from '../../components/EmptyState';
 import FAB from '../../components/FAB';
+import { TabView } from 'react-native-tab-view';
 
 type TabId = 'all' | 'pinned' | 'archive';
 const TAB_KEYS: TabId[] = ['all', 'pinned', 'archive'];
+const TAB_ROUTES = TAB_KEYS.map(key => ({ key }));
+
 const DAY_GROUPS = [
   { id: 'today' as const, label: 'Today' },
   { id: 'yesterday' as const, label: 'Yesterday' },
@@ -62,6 +65,92 @@ const EMPTY_MESSAGES: Record<TabId, { emoji: string; title: string; subtitle: st
   archive: { emoji: '📦', title: 'Nothing here', subtitle: 'Archived links will appear here.' },
 };
 
+// Scene components defined outside to prevent remounting on parent re-render.
+// They read live data and handlers via a ref passed as prop.
+type SceneHandlers = {
+  links: LinkType[];
+  insets: { bottom: number };
+  onTogglePin: (id: string) => void;
+  onArchive: (id: string) => void;
+  onShare: (link: LinkType) => void;
+  onDelete: (id: string) => void;
+};
+
+function TabScene({ tab, handlersRef }: { tab: TabId; handlersRef: React.RefObject<SceneHandlers> }) {
+  const h = handlersRef.current!;
+  const items = buildListItems(h.links, tab);
+
+  const renderItem = ({ item }: { item: ListItem }) => {
+    if (item.type === 'header') {
+      return (
+        <View style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          paddingHorizontal: 16,
+          paddingVertical: 6,
+          backgroundColor: N.panel,
+          borderBottomWidth: 1,
+          borderBottomColor: N.line,
+        }}>
+          <Text style={{
+            fontSize: 12,
+            color: N.muted,
+            fontWeight: '600',
+            letterSpacing: 0.48,
+            textTransform: 'uppercase',
+            fontFamily: MONO,
+          }}>
+            {item.label} · {item.count}
+          </Text>
+        </View>
+      );
+    }
+    const { link } = item;
+    return (
+      <LinkRow
+        link={link}
+        onPress={() => router.push(`/links/${link.id}`)}
+        onOpen={() => Linking.openURL(link.url)}
+        isPinned={link.pinned}
+        onPin={() => handlersRef.current!.onTogglePin(link.id)}
+        onArchive={() => handlersRef.current!.onArchive(link.id)}
+        onShare={() => handlersRef.current!.onShare(link)}
+        onDelete={() => handlersRef.current!.onDelete(link.id)}
+      />
+    );
+  };
+
+  return (
+    <FlatList
+      data={items}
+      renderItem={renderItem}
+      keyExtractor={(item, idx) =>
+        item.type === 'header' ? `header-${item.label}` : `link-${(item as any).link.id}-${idx}`
+      }
+      ListEmptyComponent={
+        <View style={{ paddingTop: 60 }}>
+          <EmptyState {...EMPTY_MESSAGES[tab]} />
+        </View>
+      }
+      contentContainerStyle={{ paddingTop: 8, paddingBottom: 100 + h.insets.bottom }}
+      removeClippedSubviews={false}
+      maxToRenderPerBatch={20}
+      windowSize={21}
+      initialNumToRender={10}
+    />
+  );
+}
+
+function AllScene({ handlersRef }: { handlersRef: React.RefObject<SceneHandlers> }) {
+  return <TabScene tab="all" handlersRef={handlersRef} />;
+}
+function PinnedScene({ handlersRef }: { handlersRef: React.RefObject<SceneHandlers> }) {
+  return <TabScene tab="pinned" handlersRef={handlersRef} />;
+}
+function ArchiveScene({ handlersRef }: { handlersRef: React.RefObject<SceneHandlers> }) {
+  return <TabScene tab="archive" handlersRef={handlersRef} />;
+}
+
 export default function Index() {
   const [tabIndex, setTabIndex] = useState(0);
   const [links, setLinks] = useState<LinkType[]>([]);
@@ -70,6 +159,15 @@ export default function Index() {
   const isFocused = useIsFocused();
 
   const activeTab = TAB_KEYS[tabIndex];
+
+  const handlersRef = useRef<SceneHandlers>({
+    links,
+    insets,
+    onTogglePin: () => {},
+    onArchive: () => {},
+    onShare: () => {},
+    onDelete: () => {},
+  });
 
   const fetchLinks = async () => {
     try {
@@ -131,6 +229,16 @@ export default function Index() {
     );
   };
 
+  // Keep ref in sync with latest state/handlers on every render
+  handlersRef.current = {
+    links,
+    insets,
+    onTogglePin: handleTogglePin,
+    onArchive: handleArchiveLink,
+    onShare: handleShareLink,
+    onDelete: handleDeleteLink,
+  };
+
   useEffect(() => {
     if (isFocused) {
       fetchLinks();
@@ -149,50 +257,11 @@ export default function Index() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const listItems = buildListItems(links, activeTab);
-  const visibleCount = listItems.filter(i => i.type === 'link').length;
-
-  const renderItem = ({ item }: { item: ListItem }) => {
-    if (item.type === 'header') {
-      return (
-        <View style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          paddingHorizontal: 16,
-          paddingVertical: 6,
-          backgroundColor: N.panel,
-          borderBottomWidth: 1,
-          borderBottomColor: N.line,
-        }}>
-          <Text style={{
-            fontSize: 12,
-            color: N.muted,
-            fontWeight: '600',
-            letterSpacing: 0.48,
-            textTransform: 'uppercase',
-            fontFamily: MONO,
-          }}>
-            {item.label} · {item.count}
-          </Text>
-        </View>
-      );
-    }
-    return (
-      <LinkRow
-        link={item.link}
-        onPress={() => router.push(`/links/${item.link.id}`)}
-        onOpen={() => Linking.openURL(item.link.url)}
-        isPinned={item.link.pinned}
-        onPin={() => handleTogglePin(item.link.id)}
-        onArchive={() => handleArchiveLink(item.link.id)}
-        onShare={() => handleShareLink(item.link)}
-        onDelete={() => handleDeleteLink(item.link.id)}
-      />
-    );
-  };
+  const allItems = buildListItems(links, activeTab);
+  const visibleCount = allItems.filter(i => i.type === 'link').length;
 
   return (
-    <View style={{ flex: 1, backgroundColor: N.canvas, paddingTop: safeInsets.top, paddingBottom: safeInsets.bottom }}>
+    <View style={{ flex: 1, backgroundColor: N.canvas, paddingTop: safeInsets.top }}>
       <LargeTitle
         title="Library"
         subtitle={visibleCount === 1 ? '1 link saved' : `${visibleCount.toLocaleString()} links saved`}
@@ -204,22 +273,15 @@ export default function Index() {
         onSelect={(idx) => setTabIndex(idx)}
       />
 
-      <FlatList
-        data={listItems}
-        renderItem={renderItem}
-        keyExtractor={(item, idx) =>
-          item.type === 'header' ? `header-${item.label}` : `link-${item.link.id}-${idx}`
-        }
-        ListEmptyComponent={
-          <View style={{ paddingTop: 60 }}>
-            <EmptyState {...EMPTY_MESSAGES[activeTab]} />
-          </View>
-        }
-        contentContainerStyle={{ paddingTop: 8, paddingBottom: 100 + insets.bottom }}
-        removeClippedSubviews={false}
-        maxToRenderPerBatch={20}
-        windowSize={21}
-        initialNumToRender={10}
+      <TabView
+        navigationState={{ index: tabIndex, routes: TAB_ROUTES }}
+        renderScene={({ route }) => {
+          if (route.key === 'all') return <AllScene handlersRef={handlersRef} />;
+          if (route.key === 'pinned') return <PinnedScene handlersRef={handlersRef} />;
+          return <ArchiveScene handlersRef={handlersRef} />;
+        }}
+        onIndexChange={setTabIndex}
+        renderTabBar={() => null}
       />
 
       <View style={{ position: 'absolute', right: 16, bottom: 16 + insets.bottom }}>
