@@ -1,0 +1,347 @@
+{
+  "common": {
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "save": "Save",
+    "create": "Create",
+    "creating": "Creating...",
+    "loading": "Loading...",
+    "error": "Error",
+    "success": "Success",
+    "retry": "Retry",
+    "move": "Move",
+    "moving": "Moving...",
+    "saving": "Saving...",
+    "rename": "Rename",
+    "new": "New",
+    "all": "All",
+    "noResults": "No results",
+    "searchDotDotDot": "Search...",
+    "collectionName": "Collection name"
+  },
+  "tabs": {
+    "library": "Library",
+    "collections": "Collections",
+    "search": "Search",
+    "profile": "Profile",
+    "settings": "Settings"
+  },
+  "library": {
+    "linksSaved_one": "{{count}} link saved",
+    "linksSaved_other": "{{count}} links saved",
+    "segments": {
+      "all": "All",
+      "pinned": "Pinned",
+      "archive": "Archive"
+    },
+    "dayGroups": {
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "week": "This week",
+      "earlier": "Earlier"
+    },
+    "empty": {
+      "all": { "title": "Nothing here", "subtitle": "Tap + to save your first link." },
+      "pinned": { "title": "Nothing here", "subtitle": "Pin a link to keep it close." },
+      "archive": { "title": "Nothing here", "subtitle": "Archived links will appear here." }
+    },
+    "deleteAlert": {
+      "title": "Delete Link",
+      "message": "Are you sure you want to delete this link? This cannot be undone."
+    },
+    "failedUpdate": "Failed to update link",
+    "failedArchive": "Failed to archive link",
+    "failedDelete": "Failed to delete link",
+    "failedPin": "Failed to update link"
+  },
+  "collections": {
+    "title": "Collections",
+    "myCollections": "My Collections",
+    "smartFilters": "Smart Filters",
+    "newCollection": "New collection",
+    "deadLinks": "Dead Links",
+    "resurface": "Resurface",
+    "deadLinksSubtitle": "{{count}} broken URLs detected",
+    "resurfaceSubtitle": "{{count}} links to revisit",
+    "stats": {
+      "total": "Total",
+      "pinned": "Pinned",
+      "lists": "Lists",
+      "dead": "Dead"
+    },
+    "createSuccess": "Collection created",
+    "createFailed": "Failed to create collection",
+    "links_one": "{{count}} link",
+    "links_other": "{{count}} links"
+  },
+  "search": {
+    "title": "Search",
+    "placeholder": "Search your links...",
+    "startTyping": "Start typing to search your links",
+    "noResults": "No results",
+    "tryDifferent": "Try a different search term",
+    "results_one": "{{count}} result",
+    "results_other": "{{count}} results",
+    "filters": {
+      "tag": "Tag",
+      "collection": "Collection",
+      "domain": "Domain",
+      "clear": "Clear"
+    }
+  },
+  "profile": {
+    "title": "Settings",
+    "pro": "Pro",
+    "signOut": "Sign out",
+    "version": "LinkVerse v1.0.0",
+    "sections": {
+      "preferences": "Preferences",
+      "monitoring": "Monitoring",
+      "data": "Data"
+    },
+    "appearance": "Appearance",
+    "defaultCollection": "Default collection",
+    "defaultSort": "Default sort",
+    "healthChecks": "Health checks",
+    "deadLinkAlerts": "Dead link alerts",
+    "resurfaceReminders": "Resurface reminders",
+    "exportData": "Export data",
+    "importData": "Import data"
+  },
+  "settings": {
+    "title": "Settings",
+    "language": "Language",
+    "sections": {
+      "general": "General",
+      "backgroundChecks": "Background & Checks",
+      "saveDefaults": "Save Defaults"
+    },
+    "backgroundLinkChecks": {
+      "label": "Background link checks",
+      "description": "Periodically check saved links for dead URLs"
+    },
+    "resurfaceReminders": {
+      "label": "Resurface reminders",
+      "description": "Get notified when it's time to read saved links"
+    },
+    "deadLinkNotifications": {
+      "label": "Dead link notifications",
+      "description": "Alert me when a saved link goes dead"
+    },
+    "defaultReminder": {
+      "label": "Default reminder",
+      "description": "Pre-filled reminder choice when saving new links",
+      "options": {
+        "tomorrow": "Tomorrow",
+        "1week": "1 week",
+        "1month": "1 month",
+        "none": "None"
+      }
+    },
+    "ignorePrivate": {
+      "label": "Ignore private URLs by default",
+      "description": "Auto-ignore localhost, 192.168, and internal URLs"
+    }
+  },
+  "addLink": {
+    "title": "Add Link",
+    "paste": "Paste",
+    "placeholder": "https://",
+    "emptyUrl": "Please enter a URL",
+    "invalidUrl": "Please enter a valid URL (e.g., example.com)",
+    "duplicate": "This link already exists in your collection",
+    "deadUrl": "This link appears to be dead. Please check the URL.",
+    "deadSaving": "Link is dead — saving with ignore flag. Dead link checks will be skipped.",
+    "authGated": "Page requires login — saving anyway, preview may be limited.",
+    "saveFailed": "Failed to save link",
+    "saved": "Link saved!",
+    "analysisFailed": "Failed to analyze link: {{message}}. Please check the URL and try again.",
+    "collectionGone": "Selected collection no longer exists",
+    "ignoreThisLink": "Ignore this link",
+    "ignoreDescription": "For internal/private URLs (dashboards, localhost) that will always appear dead to an external checker. Dead link checks will be skipped.",
+    "remindMe": "Remind me to read this",
+    "remindDescription": "We'll bring this link back at the right time",
+    "justKeepIt": "Just keep it",
+    "justKeepDescription": "Save without reminders — stays in your collection",
+    "reminderOptions": {
+      "tomorrow": "🌤  Tomorrow",
+      "1week": "📅  1 week",
+      "1month": "▶  1 month"
+    },
+    "tags": "Tags",
+    "collection": "Collection"
+  },
+  "links": {
+    "notFound": "Link not found",
+    "goBack": "Go Back",
+    "openInBrowser": "Open in browser",
+    "description": "Description",
+    "properties": "Properties",
+    "showMore": "Show More",
+    "showLess": "Show Less",
+    "actions": {
+      "pin": "Pin",
+      "unpin": "Unpin",
+      "share": "Share",
+      "archive": "Archive",
+      "unarchive": "Unarchive",
+      "delete": "Delete"
+    },
+    "propertiesLabels": {
+      "status": "Status",
+      "tags": "Tags",
+      "collection": "Collection",
+      "saved": "Saved",
+      "lastCheck": "Last check",
+      "never": "Never"
+    },
+    "statusBadges": {
+      "alive": "Alive",
+      "dead": "Dead",
+      "unknown": "Unknown",
+      "ignored": "Ignored"
+    },
+    "relativeTime": {
+      "justNow": "just now",
+      "minAgo": "{{minutes}} min ago",
+      "hrAgo": "{{hours}} hr ago",
+      "hrsAgo": "{{hours}} hrs ago",
+      "dayAgo": "{{days}} day ago",
+      "daysAgo": "{{days}} days ago"
+    },
+    "deleteAlert": {
+      "title": "Delete Link",
+      "message": "Are you sure you want to delete this link?"
+    },
+    "failedUpdate": "Failed to update",
+    "failedDelete": "Failed to delete link",
+    "failedLoad": "Could not load link details",
+    "retrySuccess": "Link preview has been refreshed",
+    "retryFailed": "Failed to refresh preview"
+  },
+  "deadLinks": {
+    "title": "Dead Links",
+    "noDeadLinks": "No dead links",
+    "allHealthy": "All your saved links are healthy.",
+    "howDetected": "How dead links are detected",
+    "howDetectedBody": "Any link that is found dead is moved here. Links older than 7 days are rechecked automatically. A link is marked dead when the server returns 404 (Not Found), 410 (Gone), a 5xx error, or the connection times out.",
+    "whatYouCanDo": "What you can do",
+    "whatYouCanDoBody": "Tap any link to view its detail page, where you'll find a View archived version button that opens the page from web.archive.org — the Internet Archive's Wayback Machine, if Available.",
+    "brokenBanner": "{{count}} broken URL detected. These links may be temporarily down or permanently moved.",
+    "brokenBanner_plural": "{{count}} broken URLs detected. These links may be temporarily down or permanently moved.",
+    "lastChecked": "Found {{count}} · Last checked 2 hours ago",
+    "bulkActions": "Bulk actions",
+    "bulkHint": "Long-press any row to select multiple links",
+    "deleteAll": "Delete all {{count}} dead links",
+    "deleteAlert": {
+      "title": "Delete Link",
+      "message": "Are you sure you want to delete this link? This cannot be undone."
+    },
+    "deleteAllAlert": {
+      "title": "Delete All Dead Links",
+      "message": "Delete {{count}} dead link? This cannot be undone.",
+      "message_plural": "Delete {{count}} dead links? This cannot be undone."
+    },
+    "archiveAlert": {
+      "title": "Archive Link",
+      "message": "Archive this broken link? It will be hidden from dead links."
+    },
+    "actions": {
+      "fixUrl": "Fix URL",
+      "archive": "Archive",
+      "delete": "Delete"
+    }
+  },
+  "resurface": {
+    "title": "Resurface",
+    "todaysPicks": "Today's Picks",
+    "onThisDay": "On This Day",
+    "emptyToday": {
+      "title": "No picks right now",
+      "subtitle": "Links come back to you at spaced intervals when they're due for a revisit. Unread links are prioritized first, then the ones you haven't seen in a while."
+    },
+    "emptyOnThisDay": {
+      "title": "Nothing from this date yet",
+      "subtitle": "This section shows links you saved on this exact date — 7 days, 30 days, or a year ago. As you save links over time, they'll reappear here on their anniversary."
+    },
+    "milestones": {
+      "7days": "7 days ago",
+      "30days": "30 days ago",
+      "1year": "1 year ago"
+    }
+  },
+  "collectionDetail": {
+    "notFound": "Collection not found",
+    "noLinks": "No links in this collection",
+    "selected_one": "{{count}} selected",
+    "selected_other": "{{count}} selected",
+    "links_one": "{{count}} link",
+    "links_other": "{{count}} links",
+    "renameCollection": "Rename Collection",
+    "moveLinksTo": "Move {{count}} Link To:",
+    "moveLinksTo_other": "Move {{count}} Links To:",
+    "selectAndMove": "Select & Move",
+    "deleteCollectionAlert": {
+      "title": "Delete Collection?",
+      "message": "This will delete the collection and all {{count}} link(s) in it"
+    },
+    "renamed": "Collection renamed",
+    "renameFailed": "Failed to rename collection",
+    "deleted": "Collection deleted",
+    "deleteFailed": "Failed to delete collection",
+    "moved": "{{count}} link(s) moved",
+    "moveFailed": "Failed to move links",
+    "failedUpdate": "Failed to update link"
+  },
+  "components": {
+    "linkRow": {
+      "pin": "Pin",
+      "unpin": "Unpin",
+      "archive": "Archive",
+      "share": "Share",
+      "delete": "Delete",
+      "yesterday": "Yesterday"
+    },
+    "collectionPicker": {
+      "addToCollection": "Add to collection",
+      "chooseCollection": "Choose collection",
+      "noCollection": "No collection",
+      "new": "New",
+      "create": "Create",
+      "creating": "Creating..."
+    },
+    "filterBar": {
+      "tag": "Tag",
+      "collection": "Collection",
+      "domain": "Domain",
+      "clear": "Clear"
+    },
+    "filterDropdown": {
+      "all": "All",
+      "search": "Search...",
+      "noResults": "No results"
+    },
+    "tagInput": {
+      "placeholder": "Type a tag, hit Enter...",
+      "matchingTags": "Matching tags",
+      "recentTags": "Recent tags",
+      "create": "Create \"{{tag}}\""
+    },
+    "collectionCard": {
+      "newCollection": "New collection",
+      "links_one": "{{count}} link",
+      "links_other": "{{count}} links"
+    }
+  },
+  "errors": {
+    "dbError": "Database Error",
+    "dbInitFailed": "Database initialization failed",
+    "failedUpdate": "Failed to update link",
+    "failedArchive": "Failed to archive link",
+    "failedDelete": "Failed to delete link"
+  },
+  "languagePicker": {
+    "title": "Change Language",
+    "english": "English"
+  }
+}
