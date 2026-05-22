@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ScrollView, Text, View, Share, Alert, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getLinks, updateLink, deleteLink } from '../utils/db';
@@ -11,14 +12,10 @@ import NavBar from '../components/NavBar';
 import LinkRow from '../components/LinkRow';
 import EmptyState from '../components/EmptyState';
 
-const MILESTONE_LABELS: Record<number, string> = {
-  7: '7 days ago',
-  30: '30 days ago',
-  365: '1 year ago',
-};
-
 export default function Resurface() {
+  const { t } = useTranslation();
   const { insets } = useResponsiveSize();
+  const MILESTONE_KEYS: Record<number, string> = { 7: '7days', 30: '30days', 365: '1year' };
   const [loading, setLoading] = useState(true);
   const [todaysPicks, setTodaysPicks] = useState<LinkType[]>([]);
   const [onThisDay, setOnThisDay] = useState<{ milestone: number; links: LinkType[] }[]>([]);
@@ -53,7 +50,7 @@ export default function Resurface() {
         links: g.links.map(l => l.id === id ? { ...l, pinned } : l),
       })));
     } catch {
-      Alert.alert('Error', 'Failed to update link');
+      Alert.alert(t('common.error'), t('errors.failedUpdate'));
     }
   };
 
@@ -66,7 +63,7 @@ export default function Resurface() {
         links: g.links.filter(l => l.id !== id),
       })).filter(g => g.links.length > 0));
     } catch {
-      Alert.alert('Error', 'Failed to archive link');
+      Alert.alert(t('common.error'), t('errors.failedArchive'));
     }
   };
 
@@ -80,12 +77,12 @@ export default function Resurface() {
 
   const handleDeleteLink = async (id: string) => {
     Alert.alert(
-      'Delete Link',
-      'Are you sure you want to delete this link? This cannot be undone.',
+      t('library.deleteAlert.title'),
+      t('library.deleteAlert.message'),
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: t('common.cancel'), style: 'cancel' },
         {
-          text: 'Delete',
+          text: t('common.delete'),
           style: 'destructive',
           onPress: async () => {
             try {
@@ -96,7 +93,7 @@ export default function Resurface() {
                 links: g.links.filter(l => l.id !== id),
               })).filter(g => g.links.length > 0));
             } catch {
-              Alert.alert('Error', 'Failed to delete link');
+              Alert.alert(t('common.error'), t('errors.failedDelete'));
             }
           },
         },
@@ -108,7 +105,7 @@ export default function Resurface() {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: N.surface }}>
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32 }}>
-          <Text style={{ fontSize: 18, color: N.muted }}>Loading…</Text>
+          <Text style={{ fontSize: 18, color: N.muted }}>{t('common.loading')}</Text>
         </View>
       </SafeAreaView>
     );
@@ -116,7 +113,7 @@ export default function Resurface() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: N.surface }} edges={['top']}>
-      <NavBar title="Resurface" onBack={() => router.back()} />
+      <NavBar title={t('resurface.title')} onBack={() => router.back()} />
       <ScrollView
         contentContainerStyle={{
           paddingHorizontal: 12,
@@ -136,7 +133,7 @@ export default function Resurface() {
             }}
           >
             <Text style={{ fontSize: 14, fontWeight: '700', color: N.ink, letterSpacing: -0.2 }}>
-              Today&apos;s Picks
+              {t('resurface.todaysPicks')}
             </Text>
             <Text style={{ fontSize: 13, color: N.faint, fontWeight: '600' }}>{todaysPicks.length}</Text>
           </View>
@@ -159,8 +156,8 @@ export default function Resurface() {
           ) : (
             <EmptyState
               emoji="📌"
-              title="No picks right now"
-              subtitle="Links come back to you at spaced intervals when they're due for a revisit. Unread links are prioritized first, then the ones you haven't seen in a while."
+              title={t('resurface.emptyToday.title')}
+              subtitle={t('resurface.emptyToday.subtitle')}
             />
           )}
         </View>
@@ -176,7 +173,7 @@ export default function Resurface() {
             }}
           >
             <Text style={{ fontSize: 14, fontWeight: '700', color: N.ink, letterSpacing: -0.2 }}>
-              On This Day
+              {t('resurface.onThisDay')}
             </Text>
             <Text style={{ fontSize: 13, color: N.faint, fontWeight: '600' }}>
               {onThisDay.reduce((sum, g) => sum + g.links.length, 0)}
@@ -194,7 +191,7 @@ export default function Resurface() {
                     paddingVertical: 4,
                   }}
                 >
-                  {MILESTONE_LABELS[group.milestone]}
+                  {(() => { const key = MILESTONE_KEYS[group.milestone]; return key ? t(`resurface.milestones.${key}` as any) : ''; })()}
                 </Text>
                 {group.links.map(link => (
                   <LinkRow
@@ -216,8 +213,8 @@ export default function Resurface() {
           ) : (
             <EmptyState
               emoji="🕰️"
-              title="Nothing from this date yet"
-              subtitle="This section shows links you saved on this exact date — 7 days, 30 days, or a year ago. As you save links over time, they'll reappear here on their anniversary."
+              title={t('resurface.emptyOnThisDay.title')}
+              subtitle={t('resurface.emptyOnThisDay.subtitle')}
             />
           )}
         </View>
