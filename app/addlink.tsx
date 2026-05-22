@@ -428,8 +428,8 @@ export default function AddLink() {
             {/* Skeleton preview — shown while analyzing, replaced by real card once loaded */}
             {isAnalyzing && !linkData && <PreviewCardSkeleton />}
 
-            {/* URL Input */}
-            {!(isAnalyzing && !linkData) && (
+            {/* URL Input — hidden while analyzing or when preview is shown */}
+            {!isAnalyzing && !linkData && (
               <>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 6 }}>
                   <View style={{ flex: 1 }}>
