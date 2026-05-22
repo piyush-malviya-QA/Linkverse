@@ -287,7 +287,7 @@ export default function CollectionsScreen() {
                 marginBottom: 16,
                 backgroundColor: N.canvas,
               }}
-              placeholder="Collection name"
+              placeholder={t('common.collectionName')}
               placeholderTextColor={N.muted}
               value={newCollectionName}
               onChangeText={setNewCollectionName}

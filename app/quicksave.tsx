@@ -129,7 +129,7 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
 
       console.log('[quicksave analyze] oEmbed → provider:', oEmbed?.provider, '| title:', oEmbed?.title, '| author:', oEmbed?.author, '| thumbnail:', oEmbed?.thumbnail);
 
-      let pTitle = 'Link';
+      let pTitle = t('notifications.fallbackTitle');
       let pDesc = '';
       let pImage: string | null = null;
       let favicon: string | null = null;
@@ -137,14 +137,14 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
 
       if (oEmbed) {
         oEmbedAuthor = oEmbed.author;
-        pTitle = oEmbed.title || 'Link';
+        pTitle = oEmbed.title || t('notifications.fallbackTitle');
         pImage = oEmbed.thumbnail;
       } else {
         console.log('[quicksave analyze] oEmbed → no provider matched, falling back to streaming parser');
         try {
           const result = await fetchLinkMetadata(cleanedResolved);
           console.log('[quicksave analyze] linkPreview → title:', result.title, '| description:', result.description, '| images:', result.images, '| favicons:', result.favicons);
-          pTitle = result.title || 'Link';
+          pTitle = result.title || t('notifications.fallbackTitle');
           pDesc = result.description || '';
           pImage = result.images?.[0] || null;
           favicon = result.favicons?.[0] || null;

@@ -25,34 +25,35 @@ const ProfileRoute = () => {
 };
 
 import { lightTheme, darkTheme } from '../constants/theme';
+import i18n from '../locales';
 
 const PureMaterialBottomNavigation = () => {
   const colorScheme = useColorScheme();
   const theme = colorScheme === 'dark' ? darkTheme : lightTheme;
-  
+
   const [index, setIndex] = useState(0);
   const [routes] = useState([
-    { 
-      key: 'home', 
-      title: 'Home', 
+    {
+      key: 'home',
+      title: i18n.t('tabs.library'),
       focusedIcon: 'home',
       unfocusedIcon: 'home-outline',
     },
-    { 
-      key: 'search', 
-      title: 'Search', 
+    {
+      key: 'search',
+      title: i18n.t('tabs.search'),
       focusedIcon: 'magnify',
       unfocusedIcon: 'magnify',
     },
-    { 
-      key: 'addlink', 
-      title: 'Add Link', 
+    {
+      key: 'addlink',
+      title: i18n.t('addLink.title'),
       focusedIcon: 'plus-circle',
       unfocusedIcon: 'plus-circle-outline',
     },
-    { 
-      key: 'profile', 
-      title: 'Profile', 
+    {
+      key: 'profile',
+      title: i18n.t('tabs.profile'),
       focusedIcon: 'account',
       unfocusedIcon: 'account-outline',
     },

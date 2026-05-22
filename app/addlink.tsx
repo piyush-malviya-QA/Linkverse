@@ -32,6 +32,7 @@ import { extractUrl } from '../utils/urlExtractor';
 import { useResponsiveSize } from '../utils/responsive';
 import { cleanUrl } from '../utils/urlCleaner';
 import { getValidThumbnail, getFallbackThumbnail, isSvgUrl } from '../utils/imageValidator';
+import i18n from '../locales';
 import NavBar from '../components/NavBar';
 import OptionCard from '../components/OptionCard';
 import RadioOption from '../components/RadioOption';
@@ -130,8 +131,8 @@ export default function AddLink() {
   const analyzeUrl = async (urlToAnalyze: string) => {
     if (isAnalyzing) return;
     const validation = validateUrl(urlToAnalyze);
-    if (!validation.isValid) {
-      setUrlError(validation.error || 'Invalid URL');
+      if (!validation.isValid) {
+      setUrlError(validation.error || t('addLink.invalidUrl'));
       return;
     }
 
@@ -179,15 +180,15 @@ export default function AddLink() {
 
       if (isAuthGated) showSnack(t('addLink.authGated'));
 
-      let preview = { title: 'Link', description: '', image: null as string | null };
+      let preview = { title: i18n.t('notifications.fallbackTitle'), description: '', image: null as string | null };
       let favicon: string | null = null;
 
       let oEmbedAuthor: string | null = null;
       if (oEmbed) {
         console.log('[oEmbed] ✓ provider:', oEmbed.provider, '| title:', oEmbed.title, '| author:', oEmbed.author, '| thumbnail:', oEmbed.thumbnail);
         oEmbedAuthor = oEmbed.author;
-        preview = {
-          title: oEmbed.title || 'Link',
+          preview = {
+            title: oEmbed.title || i18n.t('notifications.fallbackTitle'),
           description: '',
           image: oEmbed.thumbnail,
         };
@@ -199,7 +200,7 @@ export default function AddLink() {
           const isSubstackNote = /substack\.com\/@[^/]+\/note\//.test(cleanedResolved);
           const firstDescLine = result.description?.split('\n').find(l => l.trim()) || '';
           preview = {
-            title: isSubstackNote && firstDescLine ? firstDescLine : (result.title || 'Link'),
+            title: isSubstackNote && firstDescLine ? firstDescLine : (result.title || i18n.t('notifications.fallbackTitle')),
             description: result.description || '',
             image: result.images?.[0] || null,
           };
@@ -246,7 +247,7 @@ export default function AddLink() {
       setLinkData(newLinkData);
     } catch (e) {
       console.error('[analyzeUrl] ✗ error:', e);
-      const errorMessage = e instanceof Error ? e.message : 'Unknown error';
+      const errorMessage = e instanceof Error ? e.message : i18n.t('notifications.unknownError');
       setUrlError(t('addLink.analysisFailed', { message: errorMessage }));
     } finally {
       setIsAnalyzing(false);
@@ -273,7 +274,7 @@ export default function AddLink() {
         url: linkData.url || '',
         originalUrl: linkData.originalUrl,
         status: linkData.status || 'unknown',
-        title: linkData.title || 'Link',
+        title: linkData.title || i18n.t('notifications.fallbackTitle'),
         description: linkData.description || '',
         domain: linkData.domain || '',
         platform: linkData.platform,
@@ -316,8 +317,8 @@ export default function AddLink() {
       router.back();
     } catch (err) {
       console.error('[handleSave] error:', err);
-      const errorMessage = err instanceof Error ? err.message : 'Unknown error';
-      showSnack(`Failed to save link: ${errorMessage}`);
+      const errorMessage = err instanceof Error ? err.message : i18n.t('notifications.unknownError');
+      showSnack(t('addLink.analysisFailed', { message: errorMessage }));
     }
   };
 

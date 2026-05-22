@@ -1,12 +1,13 @@
 import React from 'react';
-import { 
-  Dialog, 
-  Text as PaperText, 
-  Button, 
-  Portal, 
-  useTheme 
+import {
+  Dialog,
+  Text as PaperText,
+  Button,
+  Portal,
+  useTheme
 } from 'react-native-paper';
 import { StyleSheet } from 'react-native';
+import { useTranslation } from 'react-i18next';
 
 interface CustomDialogProps {
   visible: boolean;
@@ -26,11 +27,12 @@ export const CustomDialog: React.FC<CustomDialogProps> = ({
   title,
   content,
   type = 'info',
-  confirmText = 'OK',
-  cancelText = 'Cancel',
+  confirmText,
+  cancelText,
   onConfirm,
   onCancel,
 }) => {
+  const { t } = useTranslation();
   const theme = useTheme();
 
   const getIconName = () => {
@@ -106,7 +108,7 @@ export const CustomDialog: React.FC<CustomDialogProps> = ({
               onPress={handleCancel}
               style={styles.button}
             >
-              {cancelText}
+              {cancelText ?? t('common.cancel')}
             </Button>
           )}
           <Button 
@@ -115,7 +117,7 @@ export const CustomDialog: React.FC<CustomDialogProps> = ({
             style={styles.button}
             buttonColor={type === 'error' ? theme.colors.error : theme.colors.primary}
           >
-            {confirmText}
+            {confirmText ?? t('common.ok')}
           </Button>
         </Dialog.Actions>
       </Dialog>

@@ -16,6 +16,7 @@
     "new": "New",
     "all": "All",
     "noResults": "No results",
+    "ok": "OK",
     "searchDotDotDot": "Search...",
     "collectionName": "Collection name"
   },
@@ -78,8 +79,10 @@
     "title": "Search",
     "placeholder": "Search your links...",
     "startTyping": "Start typing to search your links",
+    "searchYourLinks": "Type to search by title, or use filters below",
     "noResults": "No results",
     "tryDifferent": "Try a different search term",
+    "tryDifferentAlt": "Try a different search or clear filters",
     "results_one": "{{count}} result",
     "results_other": "{{count}} results",
     "filters": {

@@ -1,9 +1,16 @@
 import { View, Text } from 'react-native';
 import { N, MONO } from '../constants/theme';
+import { useTranslation } from 'react-i18next';
 
 interface Props {
   status: 'alive' | 'dead' | 'unknown';
 }
+
+const STATUS_KEYS: Record<string, string> = {
+  alive: 'links.statusBadges.alive',
+  dead: 'links.statusBadges.dead',
+  unknown: 'links.statusBadges.unknown',
+};
 
 const STYLES = {
   alive: { bg: N.greenSoft, fg: '#14532D' },
@@ -12,6 +19,7 @@ const STYLES = {
 };
 
 export default function Badge({ status }: Props) {
+  const { t } = useTranslation();
   const s = STYLES[status] || STYLES.unknown;
   return (
     <View
@@ -26,7 +34,7 @@ export default function Badge({ status }: Props) {
       }}
     >
       <Text style={{ fontSize: 11, fontWeight: '500', color: s.fg, fontFamily: MONO }}>
-        {status.charAt(0).toUpperCase() + status.slice(1)}
+        {t(STATUS_KEYS[status] || STATUS_KEYS.unknown)}
       </Text>
     </View>
   );

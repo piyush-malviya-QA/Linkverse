@@ -1,6 +1,7 @@
 import { View, TextInput, TouchableOpacity, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { N } from '../constants/theme';
+import { useTranslation } from 'react-i18next';
 
 interface Props {
   value: string;
@@ -9,7 +10,8 @@ interface Props {
   placeholder?: string;
 }
 
-export default function SearchPill({ value, onChangeText, onCancel, placeholder = 'Search' }: Props) {
+export default function SearchPill({ value, onChangeText, onCancel, placeholder }: Props) {
+  const { t } = useTranslation();
   return (
     <View
       style={{
@@ -31,7 +33,7 @@ export default function SearchPill({ value, onChangeText, onCancel, placeholder 
       <TextInput
         value={value}
         onChangeText={onChangeText}
-        placeholder={placeholder}
+        placeholder={placeholder ?? t('search.placeholder')}
         placeholderTextColor={N.faint}
         style={{
           flex: 1,
@@ -42,7 +44,7 @@ export default function SearchPill({ value, onChangeText, onCancel, placeholder 
       />
       {value.length > 0 && onCancel && (
         <TouchableOpacity onPress={onCancel} activeOpacity={0.7}>
-          <Text style={{ fontSize: 15, color: N.accent, fontWeight: '500' }}>Cancel</Text>
+          <Text style={{ fontSize: 15, color: N.accent, fontWeight: '500' }}>{t('common.cancel')}</Text>
         </TouchableOpacity>
       )}
     </View>

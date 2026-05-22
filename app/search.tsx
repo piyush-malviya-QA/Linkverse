@@ -9,9 +9,11 @@ import { FilterBar } from '../components/FilterBar';
 import { Link as LinkType, Collection } from '../interfaces/interfaces';
 import LargeTitle from '../components/LargeTitle';
 import { N } from '../constants/theme';
+import { useTranslation } from 'react-i18next';
 import { getLinks, getDistinctTags, getCollections, getDistinctDomains } from '../utils/db';
 
 export default function SearchScreen() {
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const [links, setLinks] = useState<LinkType[]>([]);
   const [allTags, setAllTags] = useState<string[]>([]);
@@ -94,13 +96,13 @@ export default function SearchScreen() {
     return (
       <View style={[styles.container, { paddingTop: insets.top }]}>
               <LargeTitle
-                title="Search"
+                title={t('search.title')}
               />
         <View style={styles.header}>
           <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
             <Ionicons name="arrow-back" size={22} color={N.ink} />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>Search</Text>
+          <Text style={styles.headerTitle}>{t('search.title')}</Text>
           <View style={{ width: 22 }} />
         </View>
         <View style={styles.loadingCenter}>
@@ -113,13 +115,13 @@ export default function SearchScreen() {
   return (
     <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
                     <LargeTitle
-                title="Search"
+                title={t('search.title')}
               />
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={22} color={N.ink} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Search</Text>
+        <Text style={styles.headerTitle}>{t('search.title')}</Text>
         <View style={{ width: 22 }} />
       </View>
 
@@ -147,16 +149,16 @@ export default function SearchScreen() {
           ListEmptyComponent={
             <View style={styles.emptyState}>
               <Text style={styles.emptyEmoji}>🔍</Text>
-              <Text style={styles.emptyTitle}>No results</Text>
-              <Text style={styles.emptySubtitle}>Try a different search or clear filters</Text>
+              <Text style={styles.emptyTitle}>{t('search.noResults')}</Text>
+              <Text style={styles.emptySubtitle}>{t('search.tryDifferentAlt')}</Text>
             </View>
           }
         />
       ) : (
         <View style={styles.emptyState}>
           <Text style={styles.emptyEmoji}>🔍</Text>
-          <Text style={styles.emptyTitle}>Search your links</Text>
-          <Text style={styles.emptySubtitle}>Type to search by title, or use filters below</Text>
+          <Text style={styles.emptyTitle}>{t('search.startTyping')}</Text>
+          <Text style={styles.emptySubtitle}>{t('search.searchYourLinks')}</Text>
         </View>
       )}
     </View>

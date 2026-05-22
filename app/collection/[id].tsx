@@ -171,7 +171,7 @@ export default function CollectionDetailScreen() {
           </TouchableOpacity>
           <View style={{ flex: 1, marginLeft: 12 }}>
             <Text style={{ fontSize: 28, fontWeight: '700', color: N.text }}>
-              {collection?.name || 'Collection'}
+              {collection?.name || t('common.collectionName')}
             </Text>
             <Text style={{ fontSize: 13, color: N.muted, marginTop: 4 }}>
               {selectionMode ? t('collectionDetail.selected', { count: selectedLinks.size }) : t('collectionDetail.links', { count: links.length })}

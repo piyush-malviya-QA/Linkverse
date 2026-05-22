@@ -52,7 +52,7 @@ async function requestNotificationPermission(): Promise<void> {
   if (!Notifications) return;
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync('default', {
-      name: 'Default',
+      name: i18n.t('notifications.channelName'),
       importance: Notifications.AndroidImportance.DEFAULT,
     });
   }
@@ -102,7 +102,7 @@ export default Sentry.wrap(function RootLayout() {
       }
     }).catch(err => {
       console.error('[RootLayout] DB init failed:', err);
-      setDbInitError(err instanceof Error ? err.message : 'Database initialization failed');
+      setDbInitError(err instanceof Error ? err.message : t('errors.dbInitFailed'));
     });
     requestNotificationPermission().catch(() => {});
     requestBackgroundTaskPermission().catch(() => {});

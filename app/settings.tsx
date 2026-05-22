@@ -97,11 +97,11 @@ export default function Settings() {
 
         <SettingsRow
           label={t('settings.language')}
-          description="English"
+          description={t('languagePicker.english')}
           value={false}
           onToggle={() => {}}
           type="picker"
-          pickerLabel="English >"
+          pickerLabel={`${t('languagePicker.english')} >`}
           onPickerPress={() => setLanguagePickerVisible(true)}
         />
 
