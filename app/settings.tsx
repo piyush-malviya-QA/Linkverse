@@ -9,16 +9,20 @@ import { SettingsRow } from '../components/SettingsRow';
 import { registerBackgroundTask, unregisterBackgroundTask } from '../utils/backgroundLinkChecker';
 import { cancelAllReminders } from '../utils/notificationScheduler';
 import { useResponsiveSize } from '../utils/responsive';
+import { useTranslation } from 'react-i18next';
+import { LanguagePicker } from '../components/LanguagePicker';
 
 const REMINDER_OPTIONS = [
-  { key: 'tomorrow', emoji: '☀️', label: 'Tomorrow' },
-  { key: '1week',   emoji: '📅', label: '1 week' },
-  { key: '1month',  emoji: '🚩', label: '1 month' },
-  { key: 'none',    emoji: '⊘',  label: 'None' },
+  { key: 'tomorrow', emoji: '☀️', labelKey: 'tomorrow' as const },
+  { key: '1week',   emoji: '📅', labelKey: '1week' as const },
+  { key: '1month',  emoji: '🚩', labelKey: '1month' as const },
+  { key: 'none',    emoji: '⊘',  labelKey: 'none' as const },
 ] as const;
 
 export default function Settings() {
   const { insets } = useResponsiveSize();
+  const { t } = useTranslation();
+  const [languagePickerVisible, setLanguagePickerVisible] = useState(false);
 
   const [bgChecks, setBgChecks] = useState(true);
   const [resurfaceReminders, setResurfaceReminders] = useState(true);
@@ -84,53 +88,70 @@ export default function Settings() {
         <TouchableOpacity onPress={() => router.back()} style={styles.closeBtn}>
           <Ionicons name="arrow-back" size={22} color={N.inkMuted} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Settings</Text>
+        <Text style={styles.headerTitle}>{t('settings.title')}</Text>
         <View style={styles.closeBtn} />
       </View>
 
       <ScrollView contentContainerStyle={{ paddingBottom: 40 + insets.bottom }}>
-        <Text style={styles.sectionHeader}>Background & Checks</Text>
+        <Text style={styles.sectionHeader}>{t('settings.sections.general')}</Text>
 
         <SettingsRow
-          label="Background link checks"
-          description="Periodically check saved links for dead URLs"
+          label={t('settings.language')}
+          description="English"
+          value={false}
+          onToggle={() => {}}
+          type="picker"
+          pickerLabel="English >"
+          onPickerPress={() => setLanguagePickerVisible(true)}
+        />
+
+        <Text style={[styles.sectionHeader, { marginTop: 24 }]}>{t('settings.sections.backgroundChecks')}</Text>
+
+        <SettingsRow
+          label={t('settings.backgroundLinkChecks.label')}
+          description={t('settings.backgroundLinkChecks.description')}
           value={bgChecks}
           onToggle={() => handleBgChecksToggle(!bgChecks)}
         />
 
         <SettingsRow
-          label="Resurface reminders"
-          description="Get notified when it's time to read saved links"
+          label={t('settings.resurfaceReminders.label')}
+          description={t('settings.resurfaceReminders.description')}
           value={resurfaceReminders}
           onToggle={() => handleResurfaceToggle(!resurfaceReminders)}
         />
 
         <SettingsRow
-          label="Dead link notifications"
-          description="Alert me when a saved link goes dead"
+          label={t('settings.deadLinkNotifications.label')}
+          description={t('settings.deadLinkNotifications.description')}
           value={deadNotif}
           onToggle={() => handleDeadNotifToggle(!deadNotif)}
         />
 
-        <Text style={[styles.sectionHeader, { marginTop: 24 }]}>Save Defaults</Text>
+        <Text style={[styles.sectionHeader, { marginTop: 24 }]}>{t('settings.sections.saveDefaults')}</Text>
 
         <SettingsRow
-          label="Default reminder"
-          description="Pre-filled reminder choice when saving new links"
+          label={t('settings.defaultReminder.label')}
+          description={t('settings.defaultReminder.description')}
           value={false}
           onToggle={() => {}}
           type="picker"
-          pickerLabel={`${currentReminder?.emoji} ${currentReminder?.label}`}
+          pickerLabel={`${currentReminder?.emoji} ${t(`settings.defaultReminder.options.${currentReminder?.labelKey}` as any)}`}
           onPickerPress={cycleDefaultReminder}
         />
 
         <SettingsRow
-          label="Ignore private URLs by default"
-          description="Auto-ignore localhost, 192.168, and internal URLs"
+          label={t('settings.ignorePrivate.label')}
+          description={t('settings.ignorePrivate.description')}
           value={defaultIgnore}
           onToggle={() => handleDefaultIgnoreToggle(!defaultIgnore)}
         />
       </ScrollView>
+
+      <LanguagePicker
+        visible={languagePickerVisible}
+        onClose={() => setLanguagePickerVisible(false)}
+      />
     </SafeAreaView>
   );
 }
