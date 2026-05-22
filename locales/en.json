@@ -343,5 +343,35 @@
   "languagePicker": {
     "title": "Change Language",
     "english": "English"
+  },
+  "notifications": {
+    "savingLink": "Saving link…",
+    "alreadySaved": "Already saved",
+    "failedToSave": "Failed to save",
+    "linkSaved": "✓ Link saved",
+    "couldNotResolveUrl": "Could not resolve URL",
+    "linkAppearsDead": "Link appears to be dead",
+    "couldNotSaveLink": "Could not save link",
+    "somethingWentWrong": "Something went wrong",
+    "timeToRead": "Time to read",
+    "linksWentDead": "Links went dead",
+    "deadLinkBody_one": "{{count}} link you saved is no longer reachable.",
+    "deadLinkBody_other": "{{count}} links you saved are no longer reachable.",
+    "channelName": "Default",
+    "unknownError": "Unknown error",
+    "fallbackTitle": "Link"
+  },
+  "quickSave": {
+    "title": "Quick Save",
+    "saveLink": "Save Link",
+    "invalidUrl": "Invalid URL",
+    "alreadySaved": "Already saved",
+    "failedToAnalyze": "Failed to analyze",
+    "thisLinkAlreadySaved": "This link is already saved",
+    "thisLinkAlreadyExists": "This link already exists",
+    "failedToSave": "Failed to save",
+    "addTagPlaceholder": "Add tag…",
+    "remindDescription": "We'll bring this link back to you at the right time",
+    "justKeepDescription": "Save this link without any reminders — it stays in your collection"
   }
 }

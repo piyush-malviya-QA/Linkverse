@@ -1,4 +1,5 @@
 import Constants from 'expo-constants';
+import i18n from '../locales';
 
 // expo-notifications remote push support was removed from Expo Go in SDK 53.
 // All calls below are no-ops when running inside Expo Go.
@@ -62,7 +63,7 @@ export async function setAndroidNotificationChannel(): Promise<void> {
   try {
     const Notifications = await import('expo-notifications');
     await Notifications.setNotificationChannelAsync('default', {
-      name: 'Default',
+      name: i18n.t('notifications.channelName'),
       importance: Notifications.AndroidImportance.DEFAULT,
     });
   } catch {}

@@ -33,6 +33,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { scheduleLinkReminder } from '../utils/notificationScheduler';
 import { cleanUrl } from '../utils/urlCleaner';
 import { getValidThumbnail, getFallbackThumbnail, isSvgUrl } from '../utils/imageValidator';
+import { useTranslation } from 'react-i18next';
 
 type Phase = 'idle' | 'analyzing' | 'ready' | 'saving';
 
@@ -42,6 +43,7 @@ interface QuickSaveProps {
 }
 
 export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
+  const { t } = useTranslation();
   const { insets } = useResponsiveSize();
 
   const [phase, setPhase] = useState<Phase>('idle');
@@ -92,7 +94,7 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
 
       if (!validator.isURL(formatted, { protocols: ['http', 'https'], require_protocol: true })) {
         console.log('[quicksave analyze] validation failed');
-        setError('Invalid URL');
+        setError(t('quickSave.invalidUrl'));
         setPhase('idle');
         return;
       }
@@ -113,14 +115,14 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
       ]);
       console.log('[quicksave analyze] findByUrl(original) →', existing ? JSON.stringify(existing) : 'null');
       if (existing) {
-        setError('Already saved');
+        setError(t('quickSave.alreadySaved'));
         setPhase('idle');
         return;
       }
 
       console.log('[quicksave analyze] findByUrl(resolved) →', existingResolved ? JSON.stringify(existingResolved) : 'null');
       if (existingResolved) {
-        setError('Already saved');
+        setError(t('quickSave.alreadySaved'));
         setPhase('idle');
         return;
       }
@@ -190,7 +192,7 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
     } catch (e) {
       console.error('[quicksave analyze] ✗ error:', e);
       if (isMountedRef.current) {
-        setError('Failed to analyze');
+        setError(t('quickSave.failedToAnalyze'));
         setPhase('idle');
       }
     }
@@ -205,8 +207,8 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
   }, [sharedUrl]);
 
   useEffect(() => {
-    if (error === 'Already saved') {
-      showSnack('This link is already saved');
+    if (error === t('quickSave.alreadySaved')) {
+      showSnack(t('quickSave.thisLinkAlreadySaved'));
       const timer = setTimeout(() => {
         if (standalone) {
           ShareModule.finishShare();
@@ -227,7 +229,7 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
       if (collectionId) {
         const collection = await getCollectionById(collectionId);
         if (!collection) {
-          showSnack('Selected collection no longer exists');
+          showSnack(t('addLink.collectionGone'));
           setPhase('ready');
           return;
         }
@@ -268,18 +270,18 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
       const result = await saveLinkWithDuplicateCheck(linkToSave);
 
       if (result.duplicate) {
-        showSnack('This link already exists');
+        showSnack(t('quickSave.thisLinkAlreadyExists'));
         setPhase('ready');
         return;
       }
 
       if (!result.success) {
-        showSnack('Failed to save link');
+        showSnack(t('addLink.saveFailed'));
         setPhase('ready');
         return;
       }
 
-      showSnack('Link saved!');
+      showSnack(t('addLink.saved'));
       if (resurfaceEnabled && linkToSave.resurfaceEnabled && linkToSave.nextResurfaceAt) {
         scheduleLinkReminder(linkToSave).catch(() => {});
       }
@@ -297,7 +299,7 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
       }, 400);
     } catch {
       setPhase('ready');
-      showSnack('Failed to save');
+      showSnack(t('quickSave.failedToSave'));
     }
   };
 
@@ -318,7 +320,7 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
         <Pressable onPress={handleClose} style={styles.closeBtn}>
           <Ionicons name="close" size={20} color={N.inkMuted} />
         </Pressable>
-        <Text style={styles.headerTitle}>Quick Save</Text>
+        <Text style={styles.headerTitle}>{t('quickSave.title')}</Text>
         <View style={styles.closeBtn} />
       </View>
 
@@ -360,8 +362,8 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
           <CheckboxRow
             checked={ignored}
             onToggle={() => setIgnored(v => !v)}
-            label="Ignore this link"
-            hint="For internal/private URLs (dashboards, localhost) that will always appear dead to an external checker. Dead link checks will be skipped."
+            label={t('addLink.ignoreThisLink')}
+            hint={t('addLink.ignoreDescription')}
           />
 
           {/* Remind Me section */}
@@ -369,17 +371,17 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
             <CheckboxRow
               checked={resurfaceEnabled}
               onToggle={() => setResurfaceEnabled(v => !v)}
-              label="Remind me to read this"
-              hint="We'll bring this link back at the right time"
-              tooltip="We'll bring this link back to you at the right time"
+              label={t('addLink.remindMe')}
+              hint={t('addLink.remindDescription')}
+              tooltip={t('quickSave.remindDescription')}
             />
 
             {resurfaceEnabled && (
               <View style={styles.reminderPicker}>
                 {([
-                  { key: 'tomorrow', emoji: '☀️', label: 'Tomorrow' },
-                  { key: '1week',    emoji: '📅', label: '1 week' },
-                  { key: '1month',   emoji: '🚩', label: '1 month' },
+                  { key: 'tomorrow', emoji: '☀️', label: t('settings.defaultReminder.options.tomorrow') },
+                  { key: '1week',    emoji: '📅', label: t('settings.defaultReminder.options.1week') },
+                  { key: '1month',   emoji: '🚩', label: t('settings.defaultReminder.options.1month') },
                 ] as const).map(({ key, emoji, label }) => (
                   <Pressable
                     key={key}
@@ -403,9 +405,9 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
             <CheckboxRow
               checked={!resurfaceEnabled}
               onToggle={() => setResurfaceEnabled(v => !v)}
-              label="Just keep it"
-              hint="Save without reminders — stays in your collection"
-              tooltip="Save this link without any reminders — it stays in your collection"
+              label={t('addLink.justKeepIt')}
+              hint={t('addLink.justKeepDescription')}
+              tooltip={t('quickSave.justKeepDescription')}
             />
           </View>
 
@@ -413,24 +415,24 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
           <View style={styles.tagSection}>
             <View style={styles.sectionLabelRow}>
               <Ionicons name="filter-outline" size={11} color={N.inkFaint} />
-              <Text style={styles.sectionLabel}>Tags</Text>
+              <Text style={styles.sectionLabel}>{t('addLink.tags')}</Text>
             </View>
-            <TagInput tags={tags} onChange={setTags} allTags={allTags} placeholder="Add tag…" onFocus={() => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 350)} />
+            <TagInput tags={tags} onChange={setTags} allTags={allTags} placeholder={t('quickSave.addTagPlaceholder')} onFocus={() => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 350)} />
           </View>
 
           {/* Collection */}
           <View style={styles.collectionSection}>
             <View style={styles.sectionLabelRow}>
               <Ionicons name="file-tray-full-outline" size={11} color={N.inkFaint} />
-              <Text style={styles.sectionLabel}>Collection</Text>
+              <Text style={styles.sectionLabel}>{t('addLink.collection')}</Text>
             </View>
             <CollectionPicker selectedId={collectionId} onSelect={setCollectionId} />
           </View>
 
           {/* Save */}
           <View style={styles.buttonRow}>
-            <Button label="Save Link" variant="primary" disabled={phase === 'saving' || !preview} loading={phase === 'saving'} onPress={handleSave} style={{ flex: 1 }} />
-            <Button label="Cancel" variant="secondary" onPress={handleClose} />
+            <Button label={t('quickSave.saveLink')} variant="primary" disabled={phase === 'saving' || !preview} loading={phase === 'saving'} onPress={handleSave} style={{ flex: 1 }} />
+            <Button label={t('common.cancel')} variant="secondary" onPress={handleClose} />
           </View>
         </View>
       </ScrollView>

@@ -2,6 +2,7 @@ import { getLinks, updateLink } from './db';
 import { checkUrlStatus } from './urlResolver';
 import { Link } from '../interfaces/interfaces';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import i18n from '../locales';
 
 let Notifications: typeof import('expo-notifications') | null = null;
 try {
@@ -78,8 +79,8 @@ export async function checkStaleLinks(options: {
   if (notifyOnDead && newDeadCount > 0 && Notifications) {
     await Notifications.scheduleNotificationAsync({
       content: {
-        title: 'Links went dead',
-        body: `${newDeadCount} link${newDeadCount > 1 ? 's' : ''} you saved ${newDeadCount > 1 ? 'are' : 'is'} no longer reachable.`,
+        title: i18n.t('notifications.linksWentDead'),
+        body: i18n.t('notifications.deadLinkBody', { count: newDeadCount }),
         data: { type: 'deadLinks', count: newDeadCount },
       },
       trigger: null,

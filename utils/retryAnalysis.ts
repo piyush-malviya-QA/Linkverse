@@ -5,6 +5,7 @@ import { getPlatform } from './getPlatform';
 import { getValidThumbnail, getFallbackThumbnail, isSvgUrl } from './imageValidator';
 import { getLinkById, updateLink } from './db';
 import { Link } from '../interfaces/interfaces';
+import i18n from '../locales';
 
 export interface RetryResult {
   success: boolean;
@@ -16,7 +17,7 @@ export async function retryLinkAnalysis(linkId: string): Promise<RetryResult> {
   try {
     const existing = await getLinkById(linkId);
     if (!existing) {
-      return { success: false, error: 'Link not found' };
+      return { success: false, error: i18n.t('links.notFound') };
     }
 
     const { resolvedUrl, status, isAuthGated, originalUrl: resolvedOriginal } = await resolveUrl(existing.url);
@@ -70,6 +71,6 @@ export async function retryLinkAnalysis(linkId: string): Promise<RetryResult> {
     await updateLink(linkId, changes);
     return { success: true, updatedFields: changes };
   } catch (e) {
-    return { success: false, error: e instanceof Error ? e.message : 'Unknown error' };
+    return { success: false, error: e instanceof Error ? e.message : i18n.t('notifications.unknownError') };
   }
 }

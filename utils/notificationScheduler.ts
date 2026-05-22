@@ -1,6 +1,7 @@
 import * as Notifications from 'expo-notifications';
 import { Link } from '../interfaces/interfaces';
 import { updateLink } from './db';
+import i18n from '../locales';
 
 const MAX_PENDING = 60;
 
@@ -10,7 +11,7 @@ export async function scheduleLinkReminder(link: Link): Promise<string | null> {
   try {
     const notificationId = await Notifications.scheduleNotificationAsync({
       content: {
-        title: 'Time to read',
+        title: i18n.t('notifications.timeToRead'),
         body: link.title.length > 100
           ? link.title.slice(0, 97) + '...'
           : link.title,

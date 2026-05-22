@@ -8,6 +8,7 @@ import { generateLinkId } from './idGenerator';
 import { findByUrl, saveLinkWithDuplicateCheck } from './db';
 import { Link } from '../interfaces/interfaces';
 import { isSvgUrl, getFallbackThumbnail } from './imageValidator';
+import i18n from '../locales';
 
 async function notify(
   title: string,
@@ -36,7 +37,7 @@ export async function fetchLinkMetadata(
 ): Promise<{ metadata: LinkMetadata; resolvedUrl: string; originalUrl: string; status: 'ok' | 'dead' | 'unknown'; isAuthGated: boolean }> {
   const { resolvedUrl, originalUrl, status, isAuthGated } = await resolveUrl(urlToResolve);
 
-  let title = 'Link';
+  let title = i18n.t('notifications.fallbackTitle');
   let description = '';
   let image: string | null = null;
   let favicon: string | null = null;
@@ -45,7 +46,7 @@ export async function fetchLinkMetadata(
   const oEmbed = await fetchOEmbed(resolvedUrl);
   if (oEmbed) {
     oEmbedAuthor = oEmbed.author;
-    title = oEmbed.title || 'Link';
+      title = oEmbed.title || i18n.t('notifications.fallbackTitle');
     description = '';
     image = oEmbed.thumbnail;
   } else {
@@ -65,7 +66,7 @@ export async function fetchLinkMetadata(
         ),
       ]);
       if ('title' in result) {
-        title = result.title || 'Link';
+        title = result.title || i18n.t('notifications.fallbackTitle');
         description = result.description || '';
         image = result.images?.[0] || null;
         favicon = result.favicons?.[0] || null;
@@ -100,13 +101,13 @@ export async function autoSave(
   sharedUrl: string,
   options?: { tags?: string[]; collectionId?: string }
 ): Promise<void> {
-  notify('Saving link…', '', { type: 'saving' }).catch(() => {});
+  notify(i18n.t('notifications.savingLink'), '', { type: 'saving' }).catch(() => {});
   try {
     const normalizedUrl = sharedUrl.trim().startsWith('http') ? sharedUrl.trim() : `https://${sharedUrl.trim()}`;
 
     const existingByShared = await findByUrl(normalizedUrl);
     if (existingByShared) {
-      await notify('Already saved', '', { type: 'duplicate', linkId: existingByShared.id });
+      await notify(i18n.t('notifications.alreadySaved'), '', { type: 'duplicate', linkId: existingByShared.id });
       return;
     }
 
@@ -114,7 +115,7 @@ export async function autoSave(
     try {
       meta = await fetchLinkMetadata(normalizedUrl);
     } catch {
-      await notify('Failed to save', 'Could not resolve URL', {
+      await notify(i18n.t('notifications.failedToSave'), i18n.t('notifications.couldNotResolveUrl'), {
         type: 'failure',
         sharedUrl,
       });
@@ -123,12 +124,12 @@ export async function autoSave(
 
     const existingByResolved = await findByUrl(meta.resolvedUrl);
     if (existingByResolved) {
-      await notify('Already saved', '', { type: 'duplicate', linkId: existingByResolved.id });
+      await notify(i18n.t('notifications.alreadySaved'), '', { type: 'duplicate', linkId: existingByResolved.id });
       return;
     }
 
     if (meta.status === 'dead') {
-      await notify('Failed to save', 'Link appears to be dead', {
+      await notify(i18n.t('notifications.failedToSave'), i18n.t('notifications.linkAppearsDead'), {
         type: 'failure',
         sharedUrl,
       });
@@ -164,16 +165,16 @@ export async function autoSave(
 
     const result = await saveLinkWithDuplicateCheck(link);
     if (result.duplicate) {
-      await notify('Already saved', '', { type: 'duplicate', linkId: link.id });
+      await notify(i18n.t('notifications.alreadySaved'), '', { type: 'duplicate', linkId: link.id });
       return;
     }
     if (!result.success) {
-      await notify('Failed to save', 'Could not save link', { type: 'failure', sharedUrl });
+      await notify(i18n.t('notifications.failedToSave'), i18n.t('notifications.couldNotSaveLink'), { type: 'failure', sharedUrl });
       return;
     }
-    await notify('✓ Link saved', '', { type: 'success' });
+    await notify(i18n.t('notifications.linkSaved'), '', { type: 'success' });
   } catch {
-    await notify('Failed to save', 'Something went wrong', {
+    await notify(i18n.t('notifications.failedToSave'), i18n.t('notifications.somethingWentWrong'), {
       type: 'failure',
       sharedUrl,
     });

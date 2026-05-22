@@ -2,6 +2,7 @@ import { load } from 'cheerio';
 import { resolveDNSHost } from './dnsResolver';
 import { getHeadersWithUserAgent } from './userAgentManager';
 import { decodeHtmlEntities } from './sanitizeText';
+import i18n from '../locales';
 
 const HEAD_END_RE = /<\/head\s*>/i;
 const BUFFER_LIMIT = 65536; // 64KB safety cap
@@ -237,7 +238,7 @@ export async function fetchLinkMetadata(url: string): Promise<LinkPreviewResult>
     await resolveDNSHost(url);
   } catch {
     console.warn('[fetchLinkMetadata] DNS resolution failed, returning defaults');
-    return { title: 'Link', description: '', images: [], favicons: [] };
+    return { title: i18n.t('notifications.fallbackTitle'), description: '', images: [], favicons: [] };
   }
 
   let head: string;
@@ -245,7 +246,7 @@ export async function fetchLinkMetadata(url: string): Promise<LinkPreviewResult>
     head = await fetchHeadOnly(url);
   } catch {
     console.warn('[fetchLinkMetadata] fetchHeadOnly failed, returning defaults');
-    return { title: 'Link', description: '', images: [], favicons: [] };
+    return { title: i18n.t('notifications.fallbackTitle'), description: '', images: [], favicons: [] };
   }
 
   const result = parseHead(head, url);
