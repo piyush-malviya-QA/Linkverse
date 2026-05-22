@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Alert, Modal, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -12,6 +13,7 @@ import DotPopover, { DotPopoverAction } from '../../components/DotPopover';
 
 
 export default function CollectionDetailScreen() {
+  const { t } = useTranslation();
   const { id } = useLocalSearchParams();
   const [collection, setCollection] = useState<Collection | null>(null);
   const [links, setLinks] = useState<Link[]>([]);
@@ -71,9 +73,9 @@ export default function CollectionDetailScreen() {
       await updateCollection(collection.id, { name: renameValue });
       setCollection({ ...collection, name: renameValue });
       setShowRenameModal(false);
-      Alert.alert('Success', 'Collection renamed');
+      Alert.alert(t('common.success'), t('collectionDetail.renamed'));
     } catch {
-      Alert.alert('Error', 'Failed to rename collection');
+      Alert.alert(t('common.error'), t('collectionDetail.renameFailed'));
     } finally {
       setIsProcessing(false);
     }
@@ -81,22 +83,22 @@ export default function CollectionDetailScreen() {
 
   const handleDeleteCollection = () => {
     Alert.alert(
-      'Delete Collection?',
-      `This will delete the collection and all ${links.length} link(s) in it`,
+      t('collectionDetail.deleteCollectionAlert.title'),
+      t('collectionDetail.deleteCollectionAlert.message', { count: links.length }),
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: t('common.cancel'), style: 'cancel' },
         {
-          text: 'Delete',
+          text: t('common.delete'),
           style: 'destructive',
           onPress: async () => {
             if (!collection) return;
             setIsProcessing(true);
             try {
               await deleteCollection(collection.id);
-              Alert.alert('Success', 'Collection deleted');
+              Alert.alert(t('common.success'), t('collectionDetail.deleted'));
               router.back();
             } catch {
-              Alert.alert('Error', 'Failed to delete collection');
+              Alert.alert(t('common.error'), t('collectionDetail.deleteFailed'));
             } finally {
               setIsProcessing(false);
             }
@@ -119,10 +121,10 @@ export default function CollectionDetailScreen() {
       setSelectedLinks(new Set());
       setShowMoveModal(false);
       setTargetCollectionId(null);
-      Alert.alert('Success', `${selectedLinks.size} link(s) moved`);
+      Alert.alert(t('common.success'), t('collectionDetail.moved', { count: selectedLinks.size }));
       setSelectionMode(false);
     } catch {
-      Alert.alert('Error', 'Failed to move links');
+      Alert.alert(t('common.error'), t('collectionDetail.moveFailed'));
     } finally {
       setIsProcessing(false);
     }
@@ -132,7 +134,7 @@ export default function CollectionDetailScreen() {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: N.surface }} edges={['top']}>
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-          <Text style={{ color: N.muted }}>Collection not found</Text>
+          <Text style={{ color: N.muted }}>{t('collectionDetail.notFound')}</Text>
         </View>
       </SafeAreaView>
     );
@@ -172,7 +174,7 @@ export default function CollectionDetailScreen() {
               {collection?.name || 'Collection'}
             </Text>
             <Text style={{ fontSize: 13, color: N.muted, marginTop: 4 }}>
-              {selectionMode ? `${selectedLinks.size} selected` : `${links.length} ${links.length === 1 ? 'link' : 'links'}`}
+              {selectionMode ? t('collectionDetail.selected', { count: selectedLinks.size }) : t('collectionDetail.links', { count: links.length })}
             </Text>
           </View>
           {!selectionMode && (
@@ -195,7 +197,7 @@ export default function CollectionDetailScreen() {
                 actions={[
                   {
                     icon: 'pencil',
-                    label: 'Rename',
+                    label: t('common.rename'),
                     onPress: () => {
                       setShowPopover(false);
                       setRenameValue(collection?.name || '');
@@ -204,7 +206,7 @@ export default function CollectionDetailScreen() {
                   },
                   {
                     icon: 'move',
-                    label: 'Select & Move',
+                    label: t('collectionDetail.selectAndMove'),
                     onPress: () => {
                       setShowPopover(false);
                       setSelectionMode(true);
@@ -213,7 +215,7 @@ export default function CollectionDetailScreen() {
                   },
                   {
                     icon: 'trash',
-                    label: 'Delete',
+                    label: t('common.delete'),
                     danger: true,
                     onPress: () => {
                       setShowPopover(false);
@@ -235,7 +237,7 @@ export default function CollectionDetailScreen() {
                 marginLeft: 8,
               }}
             >
-              <Text style={{ color: '#fff', fontWeight: '600', fontSize: 12 }}>Move</Text>
+              <Text style={{ color: '#fff', fontWeight: '600', fontSize: 12 }}>{t('common.move')}</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -243,12 +245,12 @@ export default function CollectionDetailScreen() {
         {/* Links List */}
         {loading ? (
           <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', marginVertical: 40 }}>
-            <Text style={{ color: N.muted }}>Loading...</Text>
+            <Text style={{ color: N.muted }}>{t('common.loading')}</Text>
           </View>
         ) : links.length === 0 ? (
           <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', marginVertical: 40 }}>
             <Ionicons name="folder-open-outline" size={48} color={N.muted} />
-            <Text style={{ color: N.muted, marginTop: 12, fontSize: 16 }}>No links in this collection</Text>
+            <Text style={{ color: N.muted, marginTop: 12, fontSize: 16 }}>{t('collectionDetail.noLinks')}</Text>
           </View>
         ) : (
           <View style={{ marginHorizontal: 16 }}>
@@ -337,7 +339,7 @@ export default function CollectionDetailScreen() {
                 marginBottom: 12,
               }}
             >
-              Rename Collection
+              {t('collectionDetail.renameCollection')}
             </Text>
             <TextInput
               style={{
@@ -351,7 +353,7 @@ export default function CollectionDetailScreen() {
                 marginBottom: 16,
                 backgroundColor: N.canvas,
               }}
-              placeholder="Collection name"
+              placeholder={t('common.collectionName')}
               placeholderTextColor={N.muted}
               value={renameValue}
               onChangeText={setRenameValue}
@@ -370,7 +372,7 @@ export default function CollectionDetailScreen() {
                 onPress={() => setShowRenameModal(false)}
                 disabled={isProcessing}
               >
-                <Text style={{ color: N.text, fontWeight: '500' }}>Cancel</Text>
+                <Text style={{ color: N.text, fontWeight: '500' }}>{t('common.cancel')}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={{
@@ -385,7 +387,7 @@ export default function CollectionDetailScreen() {
                 disabled={isProcessing}
               >
                 <Text style={{ color: '#fff', fontWeight: '600' }}>
-                  {isProcessing ? 'Saving...' : 'Save'}
+                  {isProcessing ? t('common.saving') : t('common.save')}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -430,7 +432,7 @@ export default function CollectionDetailScreen() {
                 marginBottom: 16,
               }}
             >
-              Move {selectedLinks.size} Link{selectedLinks.size !== 1 ? 's' : ''} To:
+              {t('collectionDetail.moveLinksTo', { count: selectedLinks.size })}
             </Text>
             <ScrollView
               style={{ maxHeight: 300, marginBottom: 16 }}
@@ -476,7 +478,7 @@ export default function CollectionDetailScreen() {
                 }}
                 disabled={isProcessing}
               >
-                <Text style={{ color: N.text, fontWeight: '500' }}>Cancel</Text>
+                <Text style={{ color: N.text, fontWeight: '500' }}>{t('common.cancel')}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={{
@@ -491,7 +493,7 @@ export default function CollectionDetailScreen() {
                 disabled={!targetCollectionId || isProcessing}
               >
                 <Text style={{ color: targetCollectionId ? '#fff' : N.muted, fontWeight: '600' }}>
-                  {isProcessing ? 'Moving...' : 'Move'}
+                  {isProcessing ? t('common.moving') : t('common.move')}
                 </Text>
               </TouchableOpacity>
             </View>
