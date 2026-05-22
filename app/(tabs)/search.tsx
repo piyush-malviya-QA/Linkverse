@@ -10,8 +10,10 @@ import SearchPill from '../../components/SearchPill';
 import { FilterBar } from '../../components/FilterBar';
 import LinkRow from '../../components/LinkRow';
 import EmptyState from '../../components/EmptyState';
+import { useTranslation } from 'react-i18next';
 
 export default function SearchTabScreen() {
+  const { t } = useTranslation();
   const [query, setQuery] = useState('');
   const [allLinks, setAllLinks] = useState<Link[]>([]);
   const [filtered, setFiltered] = useState<Link[]>([]);
@@ -71,7 +73,7 @@ export default function SearchTabScreen() {
       setAllLinks(prev => prev.map(l => l.id === id ? { ...l, pinned } : l));
       setFiltered(prev => prev.map(l => l.id === id ? { ...l, pinned } : l));
     } catch {
-      Alert.alert('Error', 'Failed to update link');
+      Alert.alert(t('common.error'), t('errors.failedUpdate'));
     }
   };
 
@@ -81,7 +83,7 @@ export default function SearchTabScreen() {
       setAllLinks(prev => prev.filter(l => l.id !== id));
       setFiltered(prev => prev.filter(l => l.id !== id));
     } catch {
-      Alert.alert('Error', 'Failed to archive link');
+      Alert.alert(t('common.error'), t('errors.failedArchive'));
     }
   };
 
@@ -95,12 +97,12 @@ export default function SearchTabScreen() {
 
   const handleDeleteLink = async (id: string) => {
     Alert.alert(
-      'Delete Link',
-      'Are you sure you want to delete this link? This cannot be undone.',
+      t('library.deleteAlert.title'),
+      t('library.deleteAlert.message'),
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: t('common.cancel'), style: 'cancel' },
         {
-          text: 'Delete',
+          text: t('common.delete'),
           style: 'destructive',
           onPress: async () => {
             try {
@@ -108,7 +110,7 @@ export default function SearchTabScreen() {
               setAllLinks(prev => prev.filter(l => l.id !== id));
               setFiltered(prev => prev.filter(l => l.id !== id));
             } catch {
-              Alert.alert('Error', 'Failed to delete link');
+              Alert.alert(t('common.error'), t('errors.failedDelete'));
             }
           },
         },
@@ -140,13 +142,13 @@ export default function SearchTabScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: N.surface }} edges={['top']}>
-      <LargeTitle title="Search" />
+      <LargeTitle title={t('search.title')} />
       <View style={{ paddingTop: 8 }}>
         <SearchPill
           value={query}
           onChangeText={setQuery}
           onCancel={() => setQuery('')}
-          placeholder="Search your links..."
+          placeholder={t('search.placeholder')}
         />
       </View>
 
@@ -170,7 +172,7 @@ export default function SearchTabScreen() {
       {showResultsCount && (
         <View style={{ paddingHorizontal: 16, paddingBottom: 8 }}>
           <Text style={{ fontSize: 13, color: N.muted, fontWeight: '500' }}>
-            {filtered.length} result{filtered.length === 1 ? '' : 's'}
+            {t('search.results', { count: filtered.length })}
           </Text>
         </View>
       )}
@@ -178,16 +180,16 @@ export default function SearchTabScreen() {
       {query.trim().length === 0 && !hasActiveFilter && (
         <EmptyState
           emoji="🔍"
-          title="Search"
-          subtitle="Start typing to search your links"
+          title={t('search.title')}
+          subtitle={t('search.startTyping')}
         />
       )}
 
       {(query.trim().length > 0 || hasActiveFilter) && filtered.length === 0 && (
         <EmptyState
           emoji="😕"
-          title="No results"
-          subtitle="Try a different search term"
+          title={t('search.noResults')}
+          subtitle={t('search.tryDifferent')}
         />
       )}
 
