@@ -34,7 +34,7 @@ export default function ProfileScreen() {
 
         <SettingsCard title={t('profile.sections.data')}>
           <SettingsRow icon="download-outline" iconBg={N.muted} iconColor="#fff" title={t('profile.exportData')} right="chevron" />
-          <SettingsRow icon="upload-outline" iconBg={N.orange} iconColor="#fff" title={t('profile.importData')} right="chevron" />
+          <SettingsRow icon={"upload-outline" as any} iconBg={N.orange} iconColor="#fff" title={t('profile.importData')} right="chevron" />
         </SettingsCard>
 
         <View style={{ alignItems: 'center', paddingVertical: 16 }}>
