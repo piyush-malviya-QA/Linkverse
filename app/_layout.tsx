@@ -1,8 +1,11 @@
 import { Stack, router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Platform, View, Text } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { I18nextProvider } from 'react-i18next';
+import i18n, { initLanguage } from '@/locales';
 import * as BackgroundTask from 'expo-background-task';
 import * as Font from 'expo-font';
 
@@ -72,6 +75,7 @@ async function requestBackgroundTaskPermission(): Promise<boolean> {
 
 export default Sentry.wrap(function RootLayout() {
   const [dbInitError, setDbInitError] = useState<string | null>(null);
+  const { t } = useTranslation();
 
   useEffect(() => {
     Font.loadAsync({
@@ -83,6 +87,7 @@ export default Sentry.wrap(function RootLayout() {
   }, []);
 
   useEffect(() => {
+    initLanguage().catch(() => {});
     initDb().then(async (justRanV8) => {
       if (justRanV8) {
         try {
@@ -141,20 +146,21 @@ export default Sentry.wrap(function RootLayout() {
   }, []);
 
   return (
+    <I18nextProvider i18n={i18n}>
     <SafeAreaProvider>
       <View style={styles.appContainer}>
         {dbInitError && (
           <View style={styles.errorOverlay}>
-            <Text style={styles.errorTitle}>Database Error</Text>
+            <Text style={styles.errorTitle}>{t('errors.dbError')}</Text>
             <Text style={styles.errorMessage}>{dbInitError}</Text>
             <Button
-              label="Retry"
+              label={t('common.retry')}
               variant="primary"
               onPress={() => {
                 setDbInitError(null);
                 initDb().catch(err => {
                   console.error('[RootLayout] DB retry failed:', err);
-                  setDbInitError(err instanceof Error ? err.message : 'Database initialization failed');
+                  setDbInitError(err instanceof Error ? err.message : t('errors.dbInitFailed'));
                 });
               }}
             />
@@ -174,6 +180,7 @@ export default Sentry.wrap(function RootLayout() {
         </GestureHandlerRootView>
       </View>
     </SafeAreaProvider>
+    </I18nextProvider>
   );
   /*
   slide_from_right	Current 
