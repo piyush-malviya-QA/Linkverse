@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { getLinks, updateLink, deleteLink } from '../../utils/db';
 import { Alert, AppState, FlatList, Text, View, Linking, Share } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Link as LinkType } from '../../interfaces/interfaces';
 import { N, MONO } from '../../constants/theme';
@@ -21,17 +22,17 @@ const TAB_KEYS: TabId[] = ['all', 'pinned', 'archive'];
 const TAB_ROUTES = TAB_KEYS.map(key => ({ key }));
 
 const DAY_GROUPS = [
-  { id: 'today' as const, label: 'Today' },
-  { id: 'yesterday' as const, label: 'Yesterday' },
-  { id: 'week' as const, label: 'This week' },
-  { id: 'older' as const, label: 'Earlier' },
+  { id: 'today' as const, labelKey: 'library.dayGroups.today' },
+  { id: 'yesterday' as const, labelKey: 'library.dayGroups.yesterday' },
+  { id: 'week' as const, labelKey: 'library.dayGroups.week' },
+  { id: 'older' as const, labelKey: 'library.dayGroups.earlier' },
 ];
 
 type ListItem =
   | { type: 'header'; label: string; count: number }
   | { type: 'link'; link: LinkType };
 
-function buildListItems(links: LinkType[], tab: TabId): ListItem[] {
+function buildListItems(links: LinkType[], tab: TabId, t: (key: string, options?: Record<string, unknown>) => string): ListItem[] {
   let visible: LinkType[];
   switch (tab) {
     case 'pinned':
@@ -45,7 +46,7 @@ function buildListItems(links: LinkType[], tab: TabId): ListItem[] {
   }
 
   const groups = DAY_GROUPS.map(g => ({
-    label: g.label,
+    label: t(g.labelKey),
     items: visible.filter(l => getSavedDay(l.createdAt) === g.id),
   })).filter(g => g.items.length > 0);
 
@@ -59,12 +60,6 @@ function buildListItems(links: LinkType[], tab: TabId): ListItem[] {
   return items;
 }
 
-const EMPTY_MESSAGES: Record<TabId, { emoji: string; title: string; subtitle: string }> = {
-  all: { emoji: '🌱', title: 'Nothing here', subtitle: 'Tap + to save your first link.' },
-  pinned: { emoji: '📌', title: 'Nothing here', subtitle: 'Pin a link to keep it close.' },
-  archive: { emoji: '📦', title: 'Nothing here', subtitle: 'Archived links will appear here.' },
-};
-
 // Scene components defined outside to prevent remounting on parent re-render.
 // They read live data and handlers via a ref passed as prop.
 type SceneHandlers = {
@@ -77,8 +72,15 @@ type SceneHandlers = {
 };
 
 function TabScene({ tab, handlersRef }: { tab: TabId; handlersRef: React.RefObject<SceneHandlers> }) {
+  const { t } = useTranslation();
   const h = handlersRef.current!;
-  const items = buildListItems(h.links, tab);
+  const items = buildListItems(h.links, tab, t);
+
+  const EMPTY_MESSAGES: Record<TabId, { emoji: string; title: string; subtitle: string }> = {
+    all: { emoji: '🌱', title: t('library.empty.all.title'), subtitle: t('library.empty.all.subtitle') },
+    pinned: { emoji: '📌', title: t('library.empty.pinned.title'), subtitle: t('library.empty.pinned.subtitle') },
+    archive: { emoji: '📦', title: t('library.empty.archive.title'), subtitle: t('library.empty.archive.subtitle') },
+  };
 
   const renderItem = ({ item }: { item: ListItem }) => {
     if (item.type === 'header') {
@@ -156,6 +158,7 @@ export default function Index() {
   const [links, setLinks] = useState<LinkType[]>([]);
   const safeInsets = useSafeAreaInsets();
   const { insets } = useResponsiveSize();
+  const { t } = useTranslation();
   const isFocused = useIsFocused();
 
   const activeTab = TAB_KEYS[tabIndex];
@@ -186,7 +189,7 @@ export default function Index() {
       await updateLink(id, { pinned });
       setLinks(prev => prev.map(l => l.id === id ? { ...l, pinned } : l));
     } catch {
-      Alert.alert('Error', 'Failed to update link');
+      Alert.alert(t('common.error'), t('errors.failedUpdate'));
     }
   };
 
@@ -195,7 +198,7 @@ export default function Index() {
       await updateLink(id, { state: 'archived' });
       setLinks(prev => prev.filter(l => l.id !== id));
     } catch {
-      Alert.alert('Error', 'Failed to archive link');
+      Alert.alert(t('common.error'), t('errors.failedArchive'));
     }
   };
 
@@ -209,19 +212,19 @@ export default function Index() {
 
   const handleDeleteLink = async (id: string) => {
     Alert.alert(
-      'Delete Link',
-      'Are you sure you want to delete this link? This cannot be undone.',
+      t('library.deleteAlert.title'),
+      t('library.deleteAlert.message'),
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: t('common.cancel'), style: 'cancel' },
         {
-          text: 'Delete',
+          text: t('common.delete'),
           style: 'destructive',
           onPress: async () => {
             try {
               await deleteLink(id);
               setLinks(prev => prev.filter(l => l.id !== id));
             } catch {
-              Alert.alert('Error', 'Failed to delete link');
+              Alert.alert(t('common.error'), t('errors.failedDelete'));
             }
           },
         },
@@ -257,18 +260,18 @@ export default function Index() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const allItems = buildListItems(links, activeTab);
+  const allItems = buildListItems(links, activeTab, t);
   const visibleCount = allItems.filter(i => i.type === 'link').length;
 
   return (
     <View style={{ flex: 1, backgroundColor: N.canvas, paddingTop: safeInsets.top }}>
       <LargeTitle
-        title="Library"
-        subtitle={visibleCount === 1 ? '1 link saved' : `${visibleCount.toLocaleString()} links saved`}
+        title={t('tabs.library')}
+        subtitle={visibleCount === 1 ? t('library.linksSaved', { count: 1 }) : t('library.linksSaved', { count: visibleCount })}
       />
 
       <SegmentControl
-        tabs={['All', 'Pinned', 'Archive']}
+        tabs={[t('library.segments.all'), t('library.segments.pinned'), t('library.segments.archive')]}
         selectedIndex={tabIndex}
         onSelect={(idx) => setTabIndex(idx)}
       />
