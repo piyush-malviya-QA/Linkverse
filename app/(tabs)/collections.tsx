@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { router, useFocusEffect } from 'expo-router';
 import { Alert, Modal, ScrollView, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { getLinks, getCollections, createCollection } from '../../utils/db';
@@ -79,6 +80,7 @@ export default function CollectionsScreen() {
   const [isCreating, setIsCreating] = useState(false);
   const { insets } = useResponsiveSize();
   const { width: screenWidth } = useWindowDimensions();
+  const { t } = useTranslation();
   const cardWidth = (screenWidth - 32 - 10) / 2;
 
   const loadData = useCallback(async () => {
@@ -117,9 +119,9 @@ export default function CollectionsScreen() {
       await loadData();
       setShowNewCollectionModal(false);
       setNewCollectionName('');
-      Alert.alert('Success', 'Collection created');
+      Alert.alert(t('common.success'), t('collections.createSuccess'));
     } catch {
-      Alert.alert('Error', 'Failed to create collection');
+      Alert.alert(t('common.error'), t('collections.createFailed'));
     } finally {
       setIsCreating(false);
     }
@@ -132,10 +134,10 @@ export default function CollectionsScreen() {
   const resurfaceCount = links.filter(l => l.resurfaceEnabled && l.state !== 'archived').length;
 
   const stats = [
-    { label: 'Total', value: totalLinks.toLocaleString() },
-    { label: 'Pinned', value: pinnedCount.toLocaleString() },
-    { label: 'Lists', value: collectionsCount.toLocaleString() },
-    { label: 'Dead', value: deadCount.toLocaleString() },
+    { label: t('collections.stats.total'), value: totalLinks.toLocaleString() },
+    { label: t('collections.stats.pinned'), value: pinnedCount.toLocaleString() },
+    { label: t('collections.stats.lists'), value: collectionsCount.toLocaleString() },
+    { label: t('collections.stats.dead'), value: deadCount.toLocaleString() },
   ];
 
   const collectionLinkCounts = new Map<string, number>();
@@ -151,7 +153,7 @@ export default function CollectionsScreen() {
         contentContainerStyle={{ paddingBottom: 24 + insets.bottom }}
         showsVerticalScrollIndicator={false}
       >
-        <LargeTitle title="Collections" />
+        <LargeTitle title={t('collections.title')} />
         <StatsBar stats={stats} />
 
         {/* My Collections */}
@@ -167,7 +169,7 @@ export default function CollectionsScreen() {
             marginTop: 4,
           }}
         >
-          My Collections
+          {t('collections.myCollections')}
         </Text>
 
         <View
@@ -195,7 +197,7 @@ export default function CollectionsScreen() {
           })}
           <View style={{ width: cardWidth }}>
             <CollectionCard
-              name="New collection"
+              name={t('collections.newCollection')}
               count={0}
               onPress={handleOpenNewCollectionModal}
             />
@@ -215,7 +217,7 @@ export default function CollectionsScreen() {
             marginTop: 4,
           }}
         >
-          Smart Filters
+          {t('collections.smartFilters')}
         </Text>
 
         <View style={{ marginHorizontal: 16, borderRadius: 12, overflow: 'hidden', borderWidth: 1, borderColor: N.line, marginBottom: 16 }}>
@@ -223,16 +225,16 @@ export default function CollectionsScreen() {
             icon="⚠️"
             iconBg={N.redSoft}
             iconColor={N.red}
-            title="Dead Links"
-            subtitle={`${deadCount} broken URLs detected`}
+            title={t('collections.deadLinks')}
+            subtitle={t('collections.deadLinksSubtitle', { count: deadCount })}
             onPress={() => router.push('/deadlinks')}
           />
           <SmartFilterRow
             icon="⏱"
             iconBg={N.amberSoft}
             iconColor={N.amber}
-            title="Resurface"
-            subtitle={`${resurfaceCount} links to revisit`}
+            title={t('collections.resurface')}
+            subtitle={t('collections.resurfaceSubtitle', { count: resurfaceCount })}
             onPress={() => router.push('/resurface')}
           />
         </View>
@@ -271,7 +273,7 @@ export default function CollectionsScreen() {
                 marginBottom: 12,
               }}
             >
-              New Collection
+              {t('collections.newCollection')}
             </Text>
             <TextInput
               style={{
@@ -304,7 +306,7 @@ export default function CollectionsScreen() {
                 onPress={() => setShowNewCollectionModal(false)}
                 disabled={isCreating}
               >
-                <Text style={{ color: N.text, fontWeight: '500' }}>Cancel</Text>
+                <Text style={{ color: N.text, fontWeight: '500' }}>{t('common.cancel')}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={{
@@ -319,7 +321,7 @@ export default function CollectionsScreen() {
                 disabled={isCreating}
               >
                 <Text style={{ color: '#fff', fontWeight: '600' }}>
-                  {isCreating ? 'Creating...' : 'Create'}
+                  {isCreating ? t('common.creating') : t('common.create')}
                 </Text>
               </TouchableOpacity>
             </View>
