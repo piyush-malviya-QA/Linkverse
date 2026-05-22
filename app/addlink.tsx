@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { saveLinkWithDuplicateCheck, getDistinctTags, getCollectionById, findByUrl } from '../utils/db';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Clipboard from 'expo-clipboard';
@@ -37,35 +38,6 @@ import RadioOption from '../components/RadioOption';
 import FieldLabel from '../components/FieldLabel';
 import PlainInput from '../components/PlainInput';
 import { PreviewCardSkeleton } from '../components/PreviewCardSkeleton';
-
-const validateUrl = (input: string): { isValid: boolean; url?: string; error?: string } => {
-  if (!input?.trim()) return { isValid: false, error: 'Please enter a URL' };
-  let formatted = input.trim();
-  if (!formatted.startsWith('http://') && !formatted.startsWith('https://')) {
-    formatted = 'https://' + formatted;
-  }
-  const isValid = validator.isURL(formatted, {
-    protocols: ['http', 'https'],
-    require_protocol: true,
-    require_host: true,
-    require_valid_protocol: true,
-  });
-  if (isValid) return { isValid: true, url: formatted };
-
-  const extracted = extractUrl(input.trim());
-  if (extracted) {
-    let extFormatted = extracted;
-    if (!extFormatted.startsWith('http://') && !extFormatted.startsWith('https://')) {
-      extFormatted = 'https://' + extFormatted;
-    }
-    if (validator.isURL(extFormatted, { protocols: ['http', 'https'], require_protocol: true, require_host: true, require_valid_protocol: true })) {
-      return { isValid: true, url: extFormatted };
-    }
-  }
-
-  return { isValid: false, error: 'Please enter a valid URL (e.g., example.com)' };
-};
-
 export default function AddLink() {
   const [url, setUrl] = useState('');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -100,6 +72,36 @@ export default function AddLink() {
   const sharedUrlTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const processedSharedUrlRef = useRef<string | null>(null);
   const isMountedRef = useRef(true);
+
+  const { t } = useTranslation();
+
+  const validateUrl = (input: string): { isValid: boolean; url?: string; error?: string } => {
+    if (!input?.trim()) return { isValid: false, error: t('addLink.emptyUrl') };
+    let formatted = input.trim();
+    if (!formatted.startsWith('http://') && !formatted.startsWith('https://')) {
+      formatted = 'https://' + formatted;
+    }
+    const isValid = validator.isURL(formatted, {
+      protocols: ['http', 'https'],
+      require_protocol: true,
+      require_host: true,
+      require_valid_protocol: true,
+    });
+    if (isValid) return { isValid: true, url: formatted };
+
+    const extracted = extractUrl(input.trim());
+    if (extracted) {
+      let extFormatted = extracted;
+      if (!extFormatted.startsWith('http://') && !extFormatted.startsWith('https://')) {
+        extFormatted = 'https://' + extFormatted;
+      }
+      if (validator.isURL(extFormatted, { protocols: ['http', 'https'], require_protocol: true, require_host: true, require_valid_protocol: true })) {
+        return { isValid: true, url: extFormatted };
+      }
+    }
+
+    return { isValid: false, error: t('addLink.invalidUrl') };
+  };
 
   useEffect(() => {
     getDistinctTags().then(setAllTags).catch(() => {});
@@ -155,7 +157,7 @@ export default function AddLink() {
         fetchOEmbed(cleanedResolved),
       ]);
       if (existingByOriginal || existingByResolved) {
-        setUrlError('This link already exists in your collection');
+        setUrlError(t('addLink.duplicate'));
         setIsAnalyzing(false);
         setTimeout(() => {
           clearAll();
@@ -168,14 +170,14 @@ export default function AddLink() {
 
       if (status === 'dead') {
         if (!ignored) {
-          setUrlError('This link appears to be dead. Please check the URL.');
+          setUrlError(t('addLink.deadUrl'));
           setIsAnalyzing(false);
           return;
         }
-        showSnack('Link is dead — saving with ignore flag. Dead link checks will be skipped.');
+        showSnack(t('addLink.deadSaving'));
       }
 
-      if (isAuthGated) showSnack('Page requires login — saving anyway, preview may be limited.');
+      if (isAuthGated) showSnack(t('addLink.authGated'));
 
       let preview = { title: 'Link', description: '', image: null as string | null };
       let favicon: string | null = null;
@@ -245,7 +247,7 @@ export default function AddLink() {
     } catch (e) {
       console.error('[analyzeUrl] ✗ error:', e);
       const errorMessage = e instanceof Error ? e.message : 'Unknown error';
-      setUrlError(`Failed to analyze link: ${errorMessage}. Please check the URL and try again.`);
+      setUrlError(t('addLink.analysisFailed', { message: errorMessage }));
     } finally {
       setIsAnalyzing(false);
     }
@@ -257,7 +259,7 @@ export default function AddLink() {
       if (collectionId) {
         const collection = await getCollectionById(collectionId);
         if (!collection) {
-          showSnack('Selected collection no longer exists');
+          showSnack(t('addLink.collectionGone'));
           return;
         }
       }
@@ -297,16 +299,16 @@ export default function AddLink() {
       const result = await saveLinkWithDuplicateCheck(linkToSave);
 
       if (result.duplicate) {
-        showSnack('This link already exists in your collection');
+        showSnack(t('addLink.duplicate'));
         return;
       }
 
       if (!result.success) {
-        showSnack('Failed to save link');
+        showSnack(t('addLink.saveFailed'));
         return;
       }
 
-      showSnack('Link saved!');
+      showSnack(t('addLink.saved'));
       if (resurfaceEnabled && linkToSave.resurfaceEnabled && linkToSave.nextResurfaceAt) {
         scheduleLinkReminder(linkToSave).catch(() => {});
       }
@@ -409,7 +411,7 @@ export default function AddLink() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: N.surface }} edges={['top']}>
       <View onLayout={e => setHeaderHeight(e.nativeEvent.layout.height)}>
-        <NavBar title="Add Link" />
+        <NavBar title={t('addLink.title')} />
       </View>
 
       <KeyboardAvoidingView
@@ -490,61 +492,61 @@ export default function AddLink() {
             )}
 
             {/* Ignore option */}
-            <OptionCard
-              title="Ignore this link"
-              description="For internal/private URLs (dashboards, localhost) that will always appear dead to an external checker. Dead link checks will be skipped."
-              checked={ignored}
-              onToggle={() => setIgnored(v => !v)}
-            />
+          <OptionCard
+            title={t('addLink.ignoreThisLink')}
+            description={t('addLink.ignoreDescription')}
+            checked={ignored}
+            onToggle={() => setIgnored(v => !v)}
+          />
 
-            {/* Remind Me section */}
-            <OptionCard
-              title="Remind me to read this"
-              description="We'll bring this link back at the right time"
-              checked={resurfaceEnabled}
-              onToggle={() => setResurfaceEnabled(v => !v)}
-            >
+          {/* Remind Me section */}
+          <OptionCard
+            title={t('addLink.remindMe')}
+            description={t('addLink.remindDescription')}
+            checked={resurfaceEnabled}
+            onToggle={() => setResurfaceEnabled(v => !v)}
+          >
               <View style={{ flexDirection: 'column', gap: 10 }}>
-                <RadioOption
-                  label="🌤  Tomorrow"
-                  selected={reminderChoice === 'tomorrow'}
-                  onPress={() => setReminderChoice('tomorrow')}
-                />
-                <RadioOption
-                  label="📅  1 week"
-                  selected={reminderChoice === '1week'}
-                  onPress={() => setReminderChoice('1week')}
-                />
-                <RadioOption
-                  label="▶  1 month"
-                  selected={reminderChoice === '1month'}
-                  onPress={() => setReminderChoice('1month')}
-                />
+            <RadioOption
+              label={t('addLink.reminderOptions.tomorrow')}
+              selected={reminderChoice === 'tomorrow'}
+              onPress={() => setReminderChoice('tomorrow')}
+            />
+            <RadioOption
+              label={t('addLink.reminderOptions.1week')}
+              selected={reminderChoice === '1week'}
+              onPress={() => setReminderChoice('1week')}
+            />
+            <RadioOption
+              label={t('addLink.reminderOptions.1month')}
+              selected={reminderChoice === '1month'}
+              onPress={() => setReminderChoice('1month')}
+            />
               </View>
             </OptionCard>
 
-            <OptionCard
-              title="Just keep it"
-              description="Save without reminders — stays in your collection"
-              checked={!resurfaceEnabled}
-              onToggle={() => setResurfaceEnabled(v => !v)}
-            />
+        <OptionCard
+          title={t('addLink.justKeepIt')}
+          description={t('addLink.justKeepDescription')}
+          checked={!resurfaceEnabled}
+          onToggle={() => setResurfaceEnabled(v => !v)}
+        />
 
             {/* Tags */}
             <View style={{ marginTop: 18 }}>
-              <FieldLabel icon="filter-outline" label="Tags" />
+              <FieldLabel icon="filter-outline" label={t('addLink.tags')} />
               <TagInput
                 tags={tags}
                 onChange={setTags}
                 allTags={allTags}
-                placeholder="Type a tag, hit Enter…"
+                placeholder={t('components.tagInput.placeholder')}
                 onFocus={() => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 350)}
               />
             </View>
 
             {/* Collection */}
             <View style={{ marginTop: 18 }}>
-              <FieldLabel icon="file-tray-full-outline" label="Collection" />
+              <FieldLabel icon="file-tray-full-outline" label={t('addLink.collection')} />
               <CollectionPicker selectedId={collectionId} onSelect={setCollectionId} />
             </View>
 
@@ -554,7 +556,7 @@ export default function AddLink() {
                 onPress={() => { clearAll(); router.back(); }}
                 style={{ flex: 1, height: 52, borderRadius: 12, backgroundColor: N.panel, borderWidth: 1, borderColor: N.line2, alignItems: 'center', justifyContent: 'center' }}
               >
-                <Text style={{ fontSize: 15, color: N.text2, fontWeight: '600' }}>Cancel</Text>
+                <Text style={{ fontSize: 15, color: N.text2, fontWeight: '600' }}>{t('common.cancel')}</Text>
               </Pressable>
               <Pressable
                 onPress={handlePaste}
@@ -562,7 +564,7 @@ export default function AddLink() {
                 style={{ flex: 1, height: 52, borderRadius: 12, backgroundColor: N.panel, borderWidth: 1, borderColor: N.line2, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6 }}
               >
                 <Ionicons name="clipboard-outline" size={15} color={isAnalyzing ? N.faint : N.accent} />
-                <Text style={{ fontSize: 15, color: isAnalyzing ? N.faint : N.accent, fontWeight: '600' }}>Paste</Text>
+                <Text style={{ fontSize: 15, color: isAnalyzing ? N.faint : N.accent, fontWeight: '600' }}>{t('addLink.paste')}</Text>
               </Pressable>
               <Pressable
                 onPress={handleSave}
@@ -579,7 +581,7 @@ export default function AddLink() {
                 }}
               >
                 <Ionicons name="add" size={15} color={canSave ? '#fff' : N.faint} />
-                <Text style={{ fontSize: 15, color: canSave ? '#fff' : N.faint, fontWeight: '600' }}>Save</Text>
+                <Text style={{ fontSize: 15, color: canSave ? '#fff' : N.faint, fontWeight: '600' }}>{t('common.save')}</Text>
               </Pressable>
             </View>
           </View>
