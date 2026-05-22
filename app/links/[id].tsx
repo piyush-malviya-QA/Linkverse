@@ -21,6 +21,7 @@ import ActionGrid from '../../components/ActionGrid';
 import PropertyRow from '../../components/PropertyRow';
 import Badge from '../../components/Badge';
 import TagChip from '../../components/TagChip';
+import { useTranslation } from 'react-i18next';
 
 // ─── Inline rich-text renderer ──────────────────────────────────────────────
 // Supports: **bold**, _italic_, and bare URLs (auto-linked)
@@ -93,17 +94,6 @@ function FormattedDescription({ text }: { text: string }) {
 }
 // ────────────────────────────────────────────────────────────────────────────
 
-function getRelativeTimeLabel(iso: string): string {
-  const diffMs = Date.now() - new Date(iso).getTime();
-  if (diffMs < 0) return 'just now';
-  const diffMins = Math.floor(diffMs / 60000);
-  const diffHours = Math.floor(diffMs / 3600000);
-  const diffDays = Math.floor(diffMs / 86400000);
-  if (diffMins < 60) return `${diffMins} min ago`;
-  if (diffHours < 24) return `${diffHours} hr${diffHours !== 1 ? 's' : ''} ago`;
-  return `${diffDays} day${diffDays !== 1 ? 's' : ''} ago`;
-}
-
 export default function LinkDetails() {
   const { id } = useLocalSearchParams();
   const router = useRouter();
@@ -113,6 +103,24 @@ export default function LinkDetails() {
   const [descExpanded, setDescExpanded] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const { insets, scale } = useResponsiveSize();
+  const { t } = useTranslation();
+
+  function getRelativeTimeLabel(iso: string): string {
+    const diffMs = Date.now() - new Date(iso).getTime();
+    if (diffMs < 0) return t('links.relativeTime.justNow');
+    const diffMins = Math.floor(diffMs / 60000);
+    const diffHours = Math.floor(diffMs / 3600000);
+    const diffDays = Math.floor(diffMs / 86400000);
+    if (diffMins < 60) return t('links.relativeTime.minAgo', { minutes: diffMins });
+    if (diffHours < 24) {
+      return diffHours === 1
+        ? t('links.relativeTime.hrAgo', { hours: diffHours })
+        : t('links.relativeTime.hrsAgo', { hours: diffHours });
+    }
+    return diffDays === 1
+      ? t('links.relativeTime.dayAgo', { days: diffDays })
+      : t('links.relativeTime.daysAgo', { days: diffDays });
+  }
 
   const toggleDesc = () => {
     setDescExpanded(v => !v);
@@ -129,7 +137,7 @@ export default function LinkDetails() {
         setCollection(null);
       }
     } catch {
-      Alert.alert('Error', 'Could not load link details');
+      Alert.alert(t('common.error'), t('links.failedLoad'));
     } finally {
       setLoading(false);
     }
@@ -148,7 +156,7 @@ export default function LinkDetails() {
     try {
       await persistUpdate({ pinned: !link.pinned });
     } catch {
-      Alert.alert('Error', 'Failed to update');
+      Alert.alert(t('common.error'), t('links.failedUpdate'));
     }
   };
 
@@ -159,7 +167,7 @@ export default function LinkDetails() {
       await persistUpdate({ state: nextState });
       router.back();
     } catch {
-      Alert.alert('Error', 'Failed to update');
+      Alert.alert(t('common.error'), t('links.failedUpdate'));
     }
   };
 
@@ -168,7 +176,7 @@ export default function LinkDetails() {
     try {
       await persistUpdate({ ignored: !link.ignored });
     } catch {
-      Alert.alert('Error', 'Failed to update');
+      Alert.alert(t('common.error'), t('links.failedUpdate'));
     }
   };
 
@@ -194,7 +202,7 @@ export default function LinkDetails() {
         setLink(prev => prev ? { ...prev, notificationId: undefined } : prev);
       }
     } catch {
-      Alert.alert('Error', 'Failed to update');
+      Alert.alert(t('common.error'), t('links.failedUpdate'));
     }
   };
 
@@ -209,22 +217,22 @@ export default function LinkDetails() {
       await updateLink(link.id, { notificationId: undefined } as any);
       setLink(prev => prev ? { ...prev, notificationId: undefined } : prev);
     } catch {
-      Alert.alert('Error', 'Failed to update');
+      Alert.alert(t('common.error'), t('links.failedUpdate'));
     }
   };
 
   const handleDelete = async () => {
-    Alert.alert('Delete Link', 'Are you sure you want to delete this link?', [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(t('links.deleteAlert.title'), t('links.deleteAlert.message'), [
+      { text: t('common.cancel'), style: 'cancel' },
       {
-        text: 'Delete',
+        text: t('common.delete'),
         style: 'destructive',
         onPress: async () => {
           try {
             await deleteLink(id as string);
             router.back();
           } catch {
-            Alert.alert('Error', 'Failed to delete link');
+            Alert.alert(t('common.error'), t('links.failedDelete'));
           }
         },
       },
@@ -257,12 +265,12 @@ export default function LinkDetails() {
       const result = await retryLinkAnalysis(link.id);
       if (result.success) {
         setLink(prev => prev ? { ...prev, ...result.updatedFields } : prev);
-        Alert.alert('Success', 'Link preview has been refreshed');
+        Alert.alert(t('common.success'), t('links.retrySuccess'));
       } else {
-        Alert.alert('Error', result.error || 'Failed to refresh preview');
+        Alert.alert(t('common.error'), result.error || t('links.retryFailed'));
       }
     } catch {
-      Alert.alert('Error', 'Failed to refresh preview');
+      Alert.alert(t('common.error'), t('links.retryFailed'));
     } finally {
       setRetrying(false);
     }
@@ -272,7 +280,7 @@ export default function LinkDetails() {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.centered}>
-          <Text style={styles.mutedText}>Loading…</Text>
+          <Text style={styles.mutedText}>{t('common.loading')}</Text>
         </View>
       </SafeAreaView>
     );
@@ -282,8 +290,8 @@ export default function LinkDetails() {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.centered}>
-          <Text style={styles.mutedText}>Link not found</Text>
-          <Button label="Go Back" variant="secondary" onPress={() => router.back()} />
+          <Text style={styles.mutedText}>{t('links.notFound')}</Text>
+          <Button label={t('links.goBack')} variant="secondary" onPress={() => router.back()} />
         </View>
       </SafeAreaView>
     );
@@ -376,17 +384,17 @@ export default function LinkDetails() {
             onPress={handleOpen}
             style={{ marginTop: 16, backgroundColor: N.accent, paddingVertical: 14, borderRadius: 12, alignItems: 'center' }}
           >
-            <Text style={{ color: '#fff', fontSize: 16, fontWeight: '600' }}>Open in browser</Text>
+            <Text style={{ color: '#fff', fontSize: 16, fontWeight: '600' }}>{t('links.openInBrowser')}</Text>
           </Pressable>
 
           {/* ActionGrid */}
           <View style={{ marginTop: 20 }}>
             <ActionGrid
               actions={[
-                { icon: link.pinned ? 'star' : 'star-outline', label: 'Pin', onPress: handleTogglePin, active: link.pinned },
-                { icon: 'share-outline', label: 'Share', onPress: handleShare },
-                { icon: isArchived ? 'arrow-undo-outline' : 'archive-outline', label: isArchived ? 'Unarchive' : 'Archive', onPress: handleToggleArchive, active: isArchived },
-                { icon: 'trash-outline', label: 'Delete', onPress: handleDelete, danger: true },
+                { icon: link.pinned ? 'star' : 'star-outline', label: t(link.pinned ? 'links.actions.unpin' : 'links.actions.pin'), onPress: handleTogglePin, active: link.pinned },
+                { icon: 'share-outline', label: t('links.actions.share'), onPress: handleShare },
+                { icon: isArchived ? 'arrow-undo-outline' : 'archive-outline', label: t(isArchived ? 'links.actions.unarchive' : 'links.actions.archive'), onPress: handleToggleArchive, active: isArchived },
+                { icon: 'trash-outline', label: t('links.actions.delete'), onPress: handleDelete, danger: true },
               ]}
             />
           </View>
@@ -394,7 +402,7 @@ export default function LinkDetails() {
           {/* Description */}
           {link.description && !isFallback ? (
             <View style={{ marginTop: 8, marginBottom: 16 }}>
-              <Text style={styles.sectionLabel}>Description</Text>
+              <Text style={styles.sectionLabel}>{t('links.description')}</Text>
               <View>
                 <View style={descExpanded ? undefined : styles.descCollapsed} pointerEvents={descExpanded ? 'auto' : 'none'}>
                   <FormattedDescription text={link.description} />
@@ -405,14 +413,14 @@ export default function LinkDetails() {
               </View>
               {link.description.split('\n').length > 5 && (
                 <View style={{ marginTop: 8 }}>
-                  <Button label={descExpanded ? 'Show Less' : 'Show More'} variant="secondary" onPress={toggleDesc} />
+                  <Button label={descExpanded ? t('links.showLess') : t('links.showMore')} variant="secondary" onPress={toggleDesc} />
                 </View>
               )}
             </View>
           ) : null}
 
           {/* Properties */}
-          <Text style={styles.sectionLabel}>Properties</Text>
+          <Text style={styles.sectionLabel}>{t('links.properties')}</Text>
           <View style={{
             backgroundColor: N.canvas,
             borderRadius: 12,
@@ -421,17 +429,17 @@ export default function LinkDetails() {
             overflow: 'hidden',
             marginBottom: 16,
           }}>
-            <PropertyRow icon="pulse-outline" label="Status" isFirst>
+            <PropertyRow icon="pulse-outline" label={t('links.propertiesLabels.status')} isFirst>
               <Badge status={link.status === 'ok' ? 'alive' : link.status === 'dead' ? 'dead' : 'unknown'} />
               {link.ignored && (
                 <View style={styles.ignoredBadge}>
-                  <Text style={styles.ignoredText}>Ignored</Text>
+                  <Text style={styles.ignoredText}>{t('links.statusBadges.ignored')}</Text>
                 </View>
               )}
             </PropertyRow>
 
             {link.tags && link.tags.length > 0 && (
-              <PropertyRow icon="pricetag-outline" label="Tags">
+              <PropertyRow icon="pricetag-outline" label={t('links.propertiesLabels.tags')}>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
                   {link.tags.map(tag => <TagChip key={tag} label={tag} />)}
                 </View>
@@ -439,18 +447,18 @@ export default function LinkDetails() {
             )}
 
             {collection && (
-              <PropertyRow icon="folder-outline" label="Collection">
+              <PropertyRow icon="folder-outline" label={t('links.propertiesLabels.collection')}>
                 <Text style={{ fontSize: 14, color: N.ink }}>{collection.name}</Text>
               </PropertyRow>
             )}
 
-            <PropertyRow icon="time-outline" label="Saved">
+            <PropertyRow icon="time-outline" label={t('links.propertiesLabels.saved')}>
               <Text style={{ fontSize: 14, color: N.ink }}>{savedAt}</Text>
             </PropertyRow>
 
-            <PropertyRow icon="checkmark-circle-outline" label="Last check" isLast>
+            <PropertyRow icon="checkmark-circle-outline" label={t('links.propertiesLabels.lastCheck')} isLast>
               <Text style={{ fontSize: 14, color: N.ink }}>
-                {link.lastCheckedAt ? getRelativeTimeLabel(link.lastCheckedAt) : 'Never'}
+                {link.lastCheckedAt ? getRelativeTimeLabel(link.lastCheckedAt) : t('links.propertiesLabels.never')}
               </Text>
             </PropertyRow>
           </View>
