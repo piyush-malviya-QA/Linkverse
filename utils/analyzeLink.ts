@@ -3,7 +3,8 @@ import { resolveUrl } from './urlResolver';
 import { fetchOEmbed } from './oEmbed';
 import { fetchLinkMetadata } from './linkPreview';
 import { getPlatform } from './getPlatform';
-import { getValidThumbnail, getFallbackThumbnail, isSvgUrl } from './imageValidator';
+import { getValidThumbnail, getFallbackThumbnail, isSvgUrl, proxySvgForAndroid } from './imageValidator';
+import { Platform } from 'react-native';
 import { getDomain } from './urlUtils';
 import i18n from '../locales';
 
@@ -75,9 +76,15 @@ export async function analyzeLink(rawUrl: string): Promise<AnalysisResult> {
   }
 
   const image = getValidThumbnail(rawImage, domain);
-  const favicon = (rawFavicon && !isSvgUrl(rawFavicon))
-    ? rawFavicon
-    : getFallbackThumbnail(domain);
+
+  let favicon: string;
+  if (!rawFavicon) {
+    favicon = getFallbackThumbnail(domain);
+  } else if (isSvgUrl(rawFavicon)) {
+    favicon = Platform.OS === 'android' ? proxySvgForAndroid(rawFavicon, 64) : rawFavicon;
+  } else {
+    favicon = rawFavicon;
+  }
 
   return {
     cleanedUrl,
