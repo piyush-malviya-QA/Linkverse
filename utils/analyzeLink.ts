@@ -68,6 +68,12 @@ export async function analyzeLink(rawUrl: string): Promise<AnalysisResult> {
   const domain = getDomain(cleanedResolved) || getDomain(cleanedUrl) || 'unknown';
   const platformInfo = getPlatform(cleanedResolved);
 
+  // Facebook packs engagement stats into og:title: "१३ लाख व्ह्यू · ७२ ह प्रतिक्रिया | <actual title> | <page>"
+  // Strip everything up to and including the first " | " to leave just the post text.
+  if (domain === 'facebook.com') {
+    title = title.replace(/^[^|]+\|\s*/, '');
+  }
+
   const image = getValidThumbnail(rawImage, domain);
   const favicon = (rawFavicon && !isSvgUrl(rawFavicon))
     ? rawFavicon
