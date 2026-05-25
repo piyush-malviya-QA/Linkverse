@@ -13,10 +13,15 @@ export const MIN_LINKS_TO_SHOW = 10;
 
 export const ON_THIS_DAY_MILESTONES = [7, 30, 365];
 
+function startOfDay(d: Date): Date {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+}
+
 export function calculateNextResurface(intervalIdx: number, baseDate: Date = new Date()): Date {
   const days = SR_INTERVALS[Math.min(intervalIdx, SR_INTERVALS.length - 1)];
   const next = new Date(baseDate);
   next.setDate(next.getDate() + days);
+  next.setHours(9, 0, 0, 0);
   return next;
 }
 
@@ -64,8 +69,8 @@ export function isEligibleForResurfacing(link: Link, now: Date = new Date()): bo
   if (link.readAt) return false;
   if (!link.nextResurfaceAt) return false;
 
-  const nextAt = new Date(link.nextResurfaceAt).getTime();
-  return nextAt <= now.getTime();
+  const nextAt = new Date(link.nextResurfaceAt);
+  return startOfDay(nextAt).getTime() <= startOfDay(now).getTime();
 }
 
 export function getTodaysPicks(links: Link[], now: Date = new Date()): Link[] {
@@ -78,7 +83,21 @@ export function getTodaysPicks(links: Link[], now: Date = new Date()): Link[] {
 
   scored.sort((a, b) => b.score - a.score);
 
-  return scored.slice(0, MAX_TODAYS_PICKS).map(s => s.link);
+  return scored.map(s => s.link);
+}
+
+export function autoSnoozeStale(links: Link[], now: Date = new Date()): { id: string; changes: Partial<Link> }[] {
+  const results: { id: string; changes: Partial<Link> }[] = [];
+  const today = startOfDay(now);
+
+  for (const link of links) {
+    if (!isEligibleForResurfacing(link, now)) continue;
+    const nextDate = startOfDay(new Date(link.nextResurfaceAt!));
+    if (nextDate.getTime() >= today.getTime()) continue;
+    results.push({ id: link.id, changes: handleLinkOpened(link) });
+  }
+
+  return results;
 }
 
 export function getOnThisDay(links: Link[], now: Date = new Date()): { milestone: number; links: Link[] }[] {
@@ -142,6 +161,15 @@ export function handleMarkRead(link: Link): Partial<Link> {
 export function handleSkipResurface(link: Link): Partial<Link> {
   return {
     skipResurface: true,
+  };
+}
+
+export function handleRequeueResurface(link: Link): Partial<Link> {
+  return {
+    skipResurface: false,
+    readAt: undefined,
+    resurfaceIntervalIdx: 0,
+    nextResurfaceAt: calculateNextResurface(0).toISOString(),
   };
 }
 

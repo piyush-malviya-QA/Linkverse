@@ -271,7 +271,12 @@
       "7days": "7 days ago",
       "30days": "30 days ago",
       "1year": "1 year ago"
-    }
+    },
+    "snoozeSnack": "Snoozed · Back in {{count}} day",
+    "snoozeSnack_other": "Snoozed · Back in {{count}} days",
+    "allCaughtUp": "All caught up! No more resurfaces",
+    "doneSnack": "All caught up! This link won't resurface anymore",
+    "requeued": "Link added back to resurface queue"
   },
   "collectionDetail": {
     "notFound": "Collection not found",
@@ -303,7 +308,11 @@
       "archive": "Archive",
       "share": "Share",
       "delete": "Delete",
-      "yesterday": "Yesterday"
+      "yesterday": "Yesterday",
+      "done": "Done",
+      "skip": "Skip",
+      "requeue": "Re-queue",
+      "snooze": "Snooze"
     },
     "collectionPicker": {
       "addToCollection": "Add to collection",

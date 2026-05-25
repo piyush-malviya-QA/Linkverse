@@ -6,22 +6,22 @@ import { getLinkById, updateLink, deleteLink, getCollectionById } from '../../ut
 import { useResponsiveSize } from '../../utils/responsive';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, Pressable, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, Pressable, View, Image } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Link as LinkType, Collection } from '../../interfaces/interfaces';
-import { N, MONO, letterColor } from '../../constants/theme';
+import { N, MONO } from '../../constants/theme';
 import { getSavedAtLabel } from '../../components/LinkCard';
-import { advanceInterval, handleMarkRead, handleSkipResurface } from '../../utils/resurfaceEngine';
+import { advanceInterval, handleMarkRead, handleRequeueResurface, handleLinkOpened } from '../../utils/resurfaceEngine';
 import { cancelLinkReminder, rescheduleOnIntervalAdvance } from '../../utils/notificationScheduler';
 import { Button } from '../../components/Button';
-import { retryLinkAnalysis } from '../../utils/retryAnalysis';
 import ActionGrid from '../../components/ActionGrid';
 import PropertyRow from '../../components/PropertyRow';
 import Badge from '../../components/Badge';
 import TagChip from '../../components/TagChip';
 import { useTranslation } from 'react-i18next';
+import { Snackbar } from 'react-native-paper';
 
 // ─── Inline rich-text renderer ──────────────────────────────────────────────
 // Supports: **bold**, _italic_, and bare URLs (auto-linked)
@@ -101,7 +101,7 @@ export default function LinkDetails() {
   const [collection, setCollection] = useState<Collection | null>(null);
   const [loading, setLoading] = useState(true);
   const [descExpanded, setDescExpanded] = useState(false);
-  const [retrying, setRetrying] = useState(false);
+  const [snackbar, setSnackbar] = useState<{ visible: boolean; message: string }>({ visible: false, message: '' });
   const { insets, scale } = useResponsiveSize();
   const { t } = useTranslation();
 
@@ -165,7 +165,6 @@ export default function LinkDetails() {
     try {
       const nextState: LinkType['state'] = link.state === 'archived' ? 'unread' : 'archived';
       await persistUpdate({ state: nextState });
-      router.back();
     } catch {
       Alert.alert(t('common.error'), t('links.failedUpdate'));
     }
@@ -201,21 +200,38 @@ export default function LinkDetails() {
         await updateLink(current.id, { notificationId: undefined });
         setLink(prev => prev ? { ...prev, notificationId: undefined } : prev);
       }
+      setSnackbar({ visible: true, message: t('resurface.doneSnack') });
     } catch {
       Alert.alert(t('common.error'), t('links.failedUpdate'));
     }
   };
 
-  const handleSkipResurfaceAction = async () => {
+  const handleRequeue = async () => {
+    if (!link) return;
+    const changes = handleRequeueResurface(link);
+    await updateLink(link.id, changes);
+    setLink(prev => prev ? { ...prev, ...changes } : prev);
+    setSnackbar({ visible: true, message: t('resurface.requeued') });
+  };
+
+  const handleSnooze = async () => {
     if (!link) return;
     try {
-      const changes = handleSkipResurface(link);
+      const changes = handleLinkOpened(link);
       await updateLink(link.id, changes);
       setLink(prev => prev ? { ...prev, ...changes } : prev);
-
-      await cancelLinkReminder(link as LinkType);
-      await updateLink(link.id, { notificationId: undefined } as any);
-      setLink(prev => prev ? { ...prev, notificationId: undefined } : prev);
+      const nextAt = changes.nextResurfaceAt ? new Date(changes.nextResurfaceAt) : null;
+      if (nextAt) {
+        const notifId = await rescheduleOnIntervalAdvance(link, nextAt);
+        if (notifId) {
+          await updateLink(link.id, { notificationId: notifId });
+          setLink(prev => prev ? { ...prev, notificationId: notifId } : prev);
+        }
+        const days = Math.ceil((nextAt.getTime() - Date.now()) / 86400000);
+        setSnackbar({ visible: true, message: t('resurface.snoozeSnack', { count: days }) });
+      } else {
+        setSnackbar({ visible: true, message: t('resurface.allCaughtUp') });
+      }
     } catch {
       Alert.alert(t('common.error'), t('links.failedUpdate'));
     }
@@ -258,24 +274,6 @@ export default function LinkDetails() {
     if (link?.url) Linking.openURL(link.url);
   };
 
-  const handleRetryAnalysis = async () => {
-    if (!link) return;
-    setRetrying(true);
-    try {
-      const result = await retryLinkAnalysis(link.id);
-      if (result.success) {
-        setLink(prev => prev ? { ...prev, ...result.updatedFields } : prev);
-        Alert.alert(t('common.success'), t('links.retrySuccess'));
-      } else {
-        Alert.alert(t('common.error'), result.error || t('links.retryFailed'));
-      }
-    } catch {
-      Alert.alert(t('common.error'), t('links.retryFailed'));
-    } finally {
-      setRetrying(false);
-    }
-  };
-
   if (loading) {
     return (
       <SafeAreaView style={styles.container}>
@@ -300,63 +298,82 @@ export default function LinkDetails() {
   const savedAt = getSavedAtLabel(link.createdAt);
   const isArchived = link.state === 'archived';
   const isFallback = !link.title || link.title === 'Link';
+  const isResurfacing = !!link.resurfaceEnabled && !link.skipResurface && !link.readAt;
   const displayTitle = isFallback ? link.url : link.title;
 
-  return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: 60 + insets.bottom }]} showsVerticalScrollIndicator={false}>
-        {/* Gradient Cover */}
-        <LinearGradient
-          colors={['#EEF0FB', '#F5E0E9']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={{ height: scale(160) }}
-        >
-          <Pressable
-            onPress={() => router.back()}
-            style={{
-              position: 'absolute',
-              top: 12,
-              left: 12,
-              width: 34,
-              height: 34,
-              borderRadius: 17,
-              backgroundColor: 'rgba(255,255,255,0.88)',
-              alignItems: 'center',
-              justifyContent: 'center',
-              shadowColor: '#000',
-              shadowOffset: { width: 0, height: 1 },
-              shadowOpacity: 0.12,
-              shadowRadius: 3,
-              elevation: 3,
-            }}
-          >
-            <Ionicons name="arrow-back" size={18} color={N.text} />
-          </Pressable>
-        </LinearGradient>
+  const isSvg = (uri?: string | null) => !!uri && uri.toLowerCase().includes('.svg');
+  const hasImage = !isSvg(link.image) && link.image?.startsWith('http');
+  const hasFavicon = !isSvg(link.favicon) && link.favicon?.startsWith('http');
 
+  const snoozeDisabled = isResurfacing && !!link.nextResurfaceAt && new Date(link.nextResurfaceAt) > new Date();
+  const snoozeDaysRemaining = link.nextResurfaceAt
+    ? Math.ceil((new Date(link.nextResurfaceAt).getTime() - Date.now()) / 86400000)
+    : 0;
+
+  return (
+    <SafeAreaView style={[styles.container, { flex: 1 }]} edges={['top']}>
+      <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: 60 + insets.bottom }]} showsVerticalScrollIndicator={false}>
+        {/* Banner: image, gradient, or nothing */}
         {!isFallback && (
-          <View style={{
-            width: 44,
-            height: 44,
-            borderRadius: 12,
-            backgroundColor: letterColor(link.domain || '?').bg,
-            borderWidth: 1,
-            borderColor: N.line2,
-            shadowColor: '#000',
-            shadowOffset: { width: 0, height: 2 },
-            shadowOpacity: 0.08,
-            shadowRadius: 4,
-            elevation: 3,
-            marginLeft: 16,
-            marginTop: -20,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}>
-            <Text style={{ fontSize: 22, fontWeight: '700', color: letterColor(link.domain || '?').fg }}>
-              {(link.domain || '?').charAt(0).toUpperCase()}
-            </Text>
-          </View>
+          hasImage ? (
+            <View style={{ position: 'relative' }}>
+              <Image
+                source={{ uri: link.image }}
+                style={{ width: '100%', height: scale(160) }}
+                resizeMode="cover"
+              />
+              <Pressable
+                onPress={() => router.back()}
+                style={{
+                  position: 'absolute',
+                  top: 12,
+                  left: 12,
+                  width: 34,
+                  height: 34,
+                  borderRadius: 17,
+                  backgroundColor: 'rgba(255,255,255,0.88)',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  shadowColor: '#000',
+                  shadowOffset: { width: 0, height: 1 },
+                  shadowOpacity: 0.12,
+                  shadowRadius: 3,
+                  elevation: 3,
+                }}
+              >
+                <Ionicons name="arrow-back" size={18} color={N.text} />
+              </Pressable>
+            </View>
+          ) : (
+            <LinearGradient
+              colors={['#EEF0FB', '#F5E0E9']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={{ height: scale(160) }}
+            >
+              <Pressable
+                onPress={() => router.back()}
+                style={{
+                  position: 'absolute',
+                  top: 12,
+                  left: 12,
+                  width: 34,
+                  height: 34,
+                  borderRadius: 17,
+                  backgroundColor: 'rgba(255,255,255,0.88)',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  shadowColor: '#000',
+                  shadowOffset: { width: 0, height: 1 },
+                  shadowOpacity: 0.12,
+                  shadowRadius: 3,
+                  elevation: 3,
+                }}
+              >
+                <Ionicons name="arrow-back" size={18} color={N.text} />
+              </Pressable>
+            </LinearGradient>
+          )
         )}
 
         <View style={{ paddingHorizontal: 16, paddingTop: 16 }}>
@@ -391,7 +408,19 @@ export default function LinkDetails() {
           <View style={{ marginTop: 20 }}>
             <ActionGrid
               actions={[
-                { icon: link.pinned ? 'star' : 'star-outline', label: t(link.pinned ? 'links.actions.unpin' : 'links.actions.pin'), onPress: handleTogglePin, active: link.pinned },
+                ...(isResurfacing ? [
+                  {
+                    icon: 'time-outline' as const,
+                    label: snoozeDisabled ? `Snoozed · ${snoozeDaysRemaining}d` : t('components.linkRow.snooze'),
+                    onPress: handleSnooze,
+                    active: isResurfacing && !snoozeDisabled,
+                    disabled: snoozeDisabled,
+                  },
+                  { icon: 'checkmark-circle-outline' as const, label: t('components.linkRow.done'),   onPress: handleMarkAsRead },
+                ] : link.resurfaceEnabled ? [
+                  { icon: 'refresh-outline' as const, label: t('components.linkRow.requeue'), onPress: handleRequeue },
+                ] : []),
+                { icon: link.pinned ? 'star' : 'star-outline', label: t(link.pinned ? 'links.actions.unpin' : 'links.actions.pin'), onPress: handleTogglePin, active: !!link.pinned },
                 { icon: 'share-outline', label: t('links.actions.share'), onPress: handleShare },
                 { icon: isArchived ? 'arrow-undo-outline' : 'archive-outline', label: t(isArchived ? 'links.actions.unarchive' : 'links.actions.archive'), onPress: handleToggleArchive, active: isArchived },
                 { icon: 'trash-outline', label: t('links.actions.delete'), onPress: handleDelete, danger: true },
@@ -464,6 +493,13 @@ export default function LinkDetails() {
           </View>
         </View>
       </ScrollView>
+      <Snackbar
+        visible={snackbar.visible}
+        onDismiss={() => setSnackbar(s => ({ ...s, visible: false }))}
+        duration={3000}
+      >
+        {snackbar.message}
+      </Snackbar>
     </SafeAreaView>
   );
 }

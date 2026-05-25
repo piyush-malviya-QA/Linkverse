@@ -10,7 +10,8 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "fix:connection": "node scripts/fix-connection-issues.js",
-    "clean": "react-native-clean-project"
+    "clean": "react-native-clean-project",
+    "test:links": "npx tsx test/link-test-runner.ts"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.1.1",

@@ -8,6 +8,7 @@ import { getLinks, getCollections, createCollection } from '../../utils/db';
 import { Link, Collection } from '../../interfaces/interfaces';
 import { N, MONO } from '../../constants/theme';
 import { useResponsiveSize } from '../../utils/responsive';
+import { isEligibleForResurfacing } from '../../utils/resurfaceEngine';
 import LargeTitle from '../../components/LargeTitle';
 import StatsBar from '../../components/StatsBar';
 import CollectionCard from '../../components/CollectionCard';
@@ -131,7 +132,7 @@ export default function CollectionsScreen() {
   const pinnedCount = links.filter(l => l.pinned).length;
   const collectionsCount = collections.length;
   const deadCount = links.filter(l => l.status === 'dead').length;
-  const resurfaceCount = links.filter(l => l.resurfaceEnabled && l.state !== 'archived').length;
+  const resurfaceCount = links.filter(l => isEligibleForResurfacing(l)).length;
 
   const stats = [
     { label: t('collections.stats.total'), value: totalLinks.toLocaleString() },

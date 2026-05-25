@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View, Text, TouchableOpacity } from 'react-native';
+import { View, Text, TouchableOpacity, Image } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
 import { Link } from '../interfaces/interfaces';
@@ -18,6 +18,9 @@ interface Props {
   onArchive?: () => void;
   onShare?: () => void;
   onDelete?: () => void;
+  onMarkDone?: () => void;
+  onReplay?: () => void;
+  onSnooze?: () => void;
   isPinned?: boolean;
   selected?: boolean;
 }
@@ -30,11 +33,19 @@ export default function LinkRow({
   onArchive,
   onShare,
   onDelete,
+  onMarkDone,
+  onReplay,
+  onSnooze,
   isPinned,
   selected,
 }: Props) {
   const { t } = useTranslation();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [faviconError, setFaviconError] = useState(false);
+
+  const isSvg = (uri?: string | null) => !!uri && uri.toLowerCase().includes('.svg');
+  const faviconUri = (!isSvg(link.favicon) && link.favicon?.startsWith('http')) ? link.favicon : null;
+  const showFavicon = faviconUri && !faviconError;
 
   function getSavedAtLabel(createdAt: string): string {
     const saved = new Date(createdAt);
@@ -50,9 +61,33 @@ export default function LinkRow({
 
   const timeLabel = getSavedAtLabel(link.createdAt);
 
-  const hasActions = onPin || onArchive || onShare || onDelete;
+  const hasActions = onPin || onArchive || onShare || onDelete || onMarkDone || onReplay || onSnooze;
 
   const actions = [
+    onMarkDone && {
+      icon: 'checkmark-circle-outline' as keyof typeof Ionicons.glyphMap,
+      label: t('components.linkRow.done'),
+      onPress: () => {
+        onMarkDone();
+        setMenuOpen(false);
+      },
+    },
+    onReplay && {
+      icon: 'repeat-outline' as keyof typeof Ionicons.glyphMap,
+      label: t('components.linkRow.skip'),
+      onPress: () => {
+        onReplay();
+        setMenuOpen(false);
+      },
+    },
+    onSnooze && {
+      icon: 'time-outline' as keyof typeof Ionicons.glyphMap,
+      label: t('components.linkRow.snooze'),
+      onPress: () => {
+        onSnooze();
+        setMenuOpen(false);
+      },
+    },
     onPin && {
       icon: (isPinned ? 'star' : 'star-outline') as keyof typeof Ionicons.glyphMap,
       label: t(isPinned ? 'components.linkRow.unpin' : 'components.linkRow.pin'),
@@ -108,7 +143,37 @@ export default function LinkRow({
         elevation: menuOpen ? 16 : 0,
       }}
     >
-      <LetterFavicon domain={link.domain} />
+      {link.platformIcon ? (
+        <View style={{
+          width: 46,
+          height: 46,
+          borderRadius: 12,
+          backgroundColor: N.panel,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}>
+          <Ionicons name={link.platformIcon as keyof typeof Ionicons.glyphMap} size={24} color={N.muted} />
+        </View>
+      ) : showFavicon ? (
+        <View style={{
+          width: 46,
+          height: 46,
+          borderRadius: 12,
+          backgroundColor: N.panel,
+          alignItems: 'center',
+          justifyContent: 'center',
+          overflow: 'hidden',
+        }}>
+          <Image
+            source={{ uri: faviconUri }}
+            style={{ width: 28, height: 28 }}
+            resizeMode="contain"
+            onError={() => setFaviconError(true)}
+          />
+        </View>
+      ) : (
+        <LetterFavicon domain={link.domain} size={46} />
+      )}
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text
           numberOfLines={1}

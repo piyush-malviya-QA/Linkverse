@@ -294,11 +294,31 @@ export function generateReport(results: LinkTestResult[], outputPath: string): v
     .controls { margin-bottom: 20px; display: flex; gap: 8px; flex-wrap: wrap; }
     .controls button { background: #334155; color: #e2e8f0; border: 1px solid #475569; padding: 6px 14px; border-radius: 6px; cursor: pointer; font-size: 13px; }
     .controls button:hover { background: #475569; }
+    .controls button.active { background: #2563eb; border-color: #3b82f6; }
   </style>
   <script>
+    let activeFilter = null;
+    function showAll() {
+      activeFilter = null;
+      document.querySelectorAll('.link-section').forEach(el => el.style.display = '');
+      updateFilterButtons();
+    }
+    function filterByStatus(status) {
+      activeFilter = status;
+      document.querySelectorAll('.link-section').forEach(el => {
+        const badge = el.querySelector('.status-badge');
+        const elStatus = badge ? badge.textContent.trim() : '';
+        el.style.display = elStatus === status ? '' : 'none';
+      });
+      updateFilterButtons();
+    }
+    function updateFilterButtons() {
+      document.querySelectorAll('.controls button[data-filter]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.filter === activeFilter);
+      });
+    }
     function expandAll() { document.querySelectorAll('.link-section').forEach(el => el.classList.add('expanded')); }
     function collapseAll() { document.querySelectorAll('.link-section').forEach(el => el.classList.remove('expanded')); }
-    function expandByStatus(status) { document.querySelectorAll('.link-section').forEach(el => { const badge = el.querySelector('.status-badge'); if (badge && badge.textContent.trim() === status) el.classList.add('expanded'); else el.classList.remove('expanded'); }); }
   </script>
 </head>
 <body>
@@ -307,9 +327,10 @@ export function generateReport(results: LinkTestResult[], outputPath: string): v
   <div class="controls">
     <button onclick="expandAll()">Expand All</button>
     <button onclick="collapseAll()">Collapse All</button>
-    <button onclick="expandByStatus('ok')">Show OK</button>
-    <button onclick="expandByStatus('dead')">Show Dead</button>
-    <button onclick="expandByStatus('unknown')">Show Unknown</button>
+    <button onclick="showAll()">Show All</button>
+    <button data-filter="ok" onclick="filterByStatus('ok')">Show OK</button>
+    <button data-filter="dead" onclick="filterByStatus('dead')">Show Dead</button>
+    <button data-filter="unknown" onclick="filterByStatus('unknown')">Show Unknown</button>
   </div>
 
   <div class="summary">
