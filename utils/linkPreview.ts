@@ -81,22 +81,41 @@ function extractFromJsonLd(head: string, url: string): Partial<JsonLdData> {
     const data = Array.isArray(raw) ? raw[0] : raw;
     if (!data || typeof data !== 'object') return {};
 
-    let image = '';
-    if (data.image) {
-      const rawImg = typeof data.image === 'string'
-        ? data.image
-        : (data.image.url ?? (Array.isArray(data.image) ? data.image[0] : ''));
-      if (rawImg) {
-        try { image = new URL(rawImg, url).href; } catch { image = rawImg; }
+    const items: Record<string, unknown>[] = [];
+    if (Array.isArray(data['@graph'])) {
+      items.push(...data['@graph']);
+    }
+    items.push(data);
+
+    const result: Partial<JsonLdData> = {};
+
+    for (const item of items) {
+      if (!item || typeof item !== 'object') continue;
+
+      if (!result.title) {
+        result.title = String(item.headline || item.name || '');
+      }
+      if (!result.description) {
+        result.description = String(item.description || '');
+      }
+      if (!result.image) {
+        const rawImg = typeof item.image === 'string'
+          ? item.image
+          : ((item.image as Record<string, unknown>)?.url
+            ?? (Array.isArray(item.image) ? String(item.image[0]) : ''));
+        if (rawImg) {
+          try { result.image = new URL(rawImg, url).href; } catch { result.image = rawImg; }
+        }
+      }
+      if (!result.author) {
+        const authorObj = item.author as Record<string, unknown> | undefined;
+        result.author = authorObj?.name
+          ? String(authorObj.name)
+          : (typeof item.author === 'string' ? item.author : '');
       }
     }
 
-    return {
-      title: data.headline || data.name || '',
-      description: data.description || '',
-      image,
-      author: data.author?.name || (typeof data.author === 'string' ? data.author : ''),
-    };
+    return result;
   } catch {
     return {};
   }
@@ -105,35 +124,55 @@ function extractFromJsonLd(head: string, url: string): Partial<JsonLdData> {
 // ── Streaming fetch ─────────────────────────────────────────────────────────
 
 async function fetchHeadOnly(url: string): Promise<string> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT);
+  let controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> = setTimeout(() => controller.abort(), FETCH_TIMEOUT);
 
-  const defaultHeaders = {
-    'User-Agent': 'Mozilla/5.0 (compatible; LinkBot/1.0)',
-    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-    'Accept-Encoding': 'identity',
+  const makeHeaders = () => {
+    const h = getHeadersWithUserAgent();
+    h['Accept-Encoding'] = 'identity';
+    return h;
   };
 
   console.log('[fetchHeadOnly] ▶ URL:', url);
 
   try {
-    let response = await fetch(url, {
-      signal: controller.signal,
-      headers: defaultHeaders,
-      redirect: 'follow',
-    });
+    let response: Response;
+    let headers = makeHeaders();
 
-    console.log('[fetchHeadOnly] first attempt status:', response.status);
-
-    if (!response.ok) {
-      const rotatedHeaders = getHeadersWithUserAgent();
-      rotatedHeaders['Accept-Encoding'] = 'identity';
+    try {
       response = await fetch(url, {
         signal: controller.signal,
-        headers: rotatedHeaders,
+        headers,
         redirect: 'follow',
       });
-      console.log('[fetchHeadOnly] rotated UA attempt status:', response.status);
+    } catch {
+      console.log('[fetchHeadOnly] first attempt failed, retrying with fresh controller');
+      clearTimeout(timer);
+      controller = new AbortController();
+      timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT);
+      headers = makeHeaders();
+      try {
+        response = await fetch(url, {
+          signal: controller.signal,
+          headers,
+          redirect: 'follow',
+        });
+      } catch (retryErr) {
+        console.warn('[fetchHeadOnly] retry also failed:', retryErr);
+        throw retryErr;
+      }
+    }
+
+    console.log('[fetchHeadOnly] attempt status:', response.status);
+
+    if (!response.ok) {
+      headers = makeHeaders();
+      response = await fetch(url, {
+        signal: controller.signal,
+        headers,
+        redirect: 'follow',
+      });
+      console.log('[fetchHeadOnly] rotated UA retry status:', response.status);
     }
 
     if (!response.body) {
