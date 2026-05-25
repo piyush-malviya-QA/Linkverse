@@ -6,37 +6,22 @@ import { getLinkById, updateLink, deleteLink, getCollectionById } from '../../ut
 import { useResponsiveSize } from '../../utils/responsive';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Image, ScrollView, StyleSheet, Text, Pressable, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, Pressable, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Link as LinkType, Collection } from '../../interfaces/interfaces';
-import { N } from '../../constants/theme';
+import { N, MONO, letterColor } from '../../constants/theme';
 import { getSavedAtLabel } from '../../components/LinkCard';
 import { advanceInterval, handleMarkRead, handleSkipResurface } from '../../utils/resurfaceEngine';
 import { cancelLinkReminder, rescheduleOnIntervalAdvance } from '../../utils/notificationScheduler';
 import { Button } from '../../components/Button';
 import { retryLinkAnalysis } from '../../utils/retryAnalysis';
-
-function PropertyRow({
-  icon,
-  label,
-  children,
-}: {
-  icon: keyof typeof Ionicons.glyphMap;
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <View style={styles.propRow}>
-      <View style={styles.propLabelCol}>
-        <Ionicons name={icon} size={13} color={N.inkMuted} />
-        <Text style={styles.propLabel}>{label}</Text>
-      </View>
-      <View style={styles.propValue}>{children}</View>
-    </View>
-  );
-}
+import ActionGrid from '../../components/ActionGrid';
+import PropertyRow from '../../components/PropertyRow';
+import Badge from '../../components/Badge';
+import TagChip from '../../components/TagChip';
+import { useTranslation } from 'react-i18next';
 
 // ─── Inline rich-text renderer ──────────────────────────────────────────────
 // Supports: **bold**, _italic_, and bare URLs (auto-linked)
@@ -118,6 +103,24 @@ export default function LinkDetails() {
   const [descExpanded, setDescExpanded] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const { insets, scale } = useResponsiveSize();
+  const { t } = useTranslation();
+
+  function getRelativeTimeLabel(iso: string): string {
+    const diffMs = Date.now() - new Date(iso).getTime();
+    if (diffMs < 0) return t('links.relativeTime.justNow');
+    const diffMins = Math.floor(diffMs / 60000);
+    const diffHours = Math.floor(diffMs / 3600000);
+    const diffDays = Math.floor(diffMs / 86400000);
+    if (diffMins < 60) return t('links.relativeTime.minAgo', { minutes: diffMins });
+    if (diffHours < 24) {
+      return diffHours === 1
+        ? t('links.relativeTime.hrAgo', { hours: diffHours })
+        : t('links.relativeTime.hrsAgo', { hours: diffHours });
+    }
+    return diffDays === 1
+      ? t('links.relativeTime.dayAgo', { days: diffDays })
+      : t('links.relativeTime.daysAgo', { days: diffDays });
+  }
 
   const toggleDesc = () => {
     setDescExpanded(v => !v);
@@ -134,7 +137,7 @@ export default function LinkDetails() {
         setCollection(null);
       }
     } catch {
-      Alert.alert('Error', 'Could not load link details');
+      Alert.alert(t('common.error'), t('links.failedLoad'));
     } finally {
       setLoading(false);
     }
@@ -153,7 +156,7 @@ export default function LinkDetails() {
     try {
       await persistUpdate({ pinned: !link.pinned });
     } catch {
-      Alert.alert('Error', 'Failed to update');
+      Alert.alert(t('common.error'), t('links.failedUpdate'));
     }
   };
 
@@ -164,7 +167,7 @@ export default function LinkDetails() {
       await persistUpdate({ state: nextState });
       router.back();
     } catch {
-      Alert.alert('Error', 'Failed to update');
+      Alert.alert(t('common.error'), t('links.failedUpdate'));
     }
   };
 
@@ -173,7 +176,7 @@ export default function LinkDetails() {
     try {
       await persistUpdate({ ignored: !link.ignored });
     } catch {
-      Alert.alert('Error', 'Failed to update');
+      Alert.alert(t('common.error'), t('links.failedUpdate'));
     }
   };
 
@@ -199,7 +202,7 @@ export default function LinkDetails() {
         setLink(prev => prev ? { ...prev, notificationId: undefined } : prev);
       }
     } catch {
-      Alert.alert('Error', 'Failed to update');
+      Alert.alert(t('common.error'), t('links.failedUpdate'));
     }
   };
 
@@ -214,22 +217,22 @@ export default function LinkDetails() {
       await updateLink(link.id, { notificationId: undefined } as any);
       setLink(prev => prev ? { ...prev, notificationId: undefined } : prev);
     } catch {
-      Alert.alert('Error', 'Failed to update');
+      Alert.alert(t('common.error'), t('links.failedUpdate'));
     }
   };
 
   const handleDelete = async () => {
-    Alert.alert('Delete Link', 'Are you sure you want to delete this link?', [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(t('links.deleteAlert.title'), t('links.deleteAlert.message'), [
+      { text: t('common.cancel'), style: 'cancel' },
       {
-        text: 'Delete',
+        text: t('common.delete'),
         style: 'destructive',
         onPress: async () => {
           try {
             await deleteLink(id as string);
             router.back();
           } catch {
-            Alert.alert('Error', 'Failed to delete link');
+            Alert.alert(t('common.error'), t('links.failedDelete'));
           }
         },
       },
@@ -262,12 +265,12 @@ export default function LinkDetails() {
       const result = await retryLinkAnalysis(link.id);
       if (result.success) {
         setLink(prev => prev ? { ...prev, ...result.updatedFields } : prev);
-        Alert.alert('Success', 'Link preview has been refreshed');
+        Alert.alert(t('common.success'), t('links.retrySuccess'));
       } else {
-        Alert.alert('Error', result.error || 'Failed to refresh preview');
+        Alert.alert(t('common.error'), result.error || t('links.retryFailed'));
       }
     } catch {
-      Alert.alert('Error', 'Failed to refresh preview');
+      Alert.alert(t('common.error'), t('links.retryFailed'));
     } finally {
       setRetrying(false);
     }
@@ -277,7 +280,7 @@ export default function LinkDetails() {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.centered}>
-          <Text style={styles.mutedText}>Loading…</Text>
+          <Text style={styles.mutedText}>{t('common.loading')}</Text>
         </View>
       </SafeAreaView>
     );
@@ -287,148 +290,119 @@ export default function LinkDetails() {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.centered}>
-          <Text style={styles.mutedText}>Link not found</Text>
-          <Button label="Go Back" variant="secondary" onPress={() => router.back()} />
+          <Text style={styles.mutedText}>{t('links.notFound')}</Text>
+          <Button label={t('links.goBack')} variant="secondary" onPress={() => router.back()} />
         </View>
       </SafeAreaView>
     );
   }
 
-  const isFaviconUrl = link.favicon?.startsWith('http');
-  const hasImage = !!link.image;
   const savedAt = getSavedAtLabel(link.createdAt);
   const isArchived = link.state === 'archived';
-  const platformLabel = link.platform || link.domain;
-  const faviconServiceUri = `https://www.google.com/s2/favicons?domain=${link.domain}&sz=32`;
   const isFallback = !link.title || link.title === 'Link';
   const displayTitle = isFallback ? link.url : link.title;
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      {/* Sticky header */}
-      <View style={styles.header}>
-        <Pressable onPress={() => router.back()} style={styles.headerBack}>
-          <Ionicons name="arrow-back" size={22} color={N.inkMuted} />
-        </Pressable>
-      </View>
-
       <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: 60 + insets.bottom }]} showsVerticalScrollIndicator={false}>
-        {/* Cover */}
-        {isFallback ? (
-          <View style={[styles.cover, { height: scale(180), backgroundColor: N.panel }]} />
-        ) : hasImage ? (
-          <Image source={{ uri: link.image! }} style={[styles.cover, { height: scale(180) }]} resizeMode="cover" />
-        ) : (
-          <LinearGradient colors={[N.tagBlue, N.tagPurple]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.cover, { height: scale(180) }]} />
-        )}
+        {/* Gradient Cover */}
+        <LinearGradient
+          colors={['#EEF0FB', '#F5E0E9']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={{ height: scale(160) }}
+        >
+          <Pressable
+            onPress={() => router.back()}
+            style={{
+              position: 'absolute',
+              top: 12,
+              left: 12,
+              width: 34,
+              height: 34,
+              borderRadius: 17,
+              backgroundColor: 'rgba(255,255,255,0.88)',
+              alignItems: 'center',
+              justifyContent: 'center',
+              shadowColor: '#000',
+              shadowOffset: { width: 0, height: 1 },
+              shadowOpacity: 0.12,
+              shadowRadius: 3,
+              elevation: 3,
+            }}
+          >
+            <Ionicons name="arrow-back" size={18} color={N.text} />
+          </Pressable>
+        </LinearGradient>
 
-        {/* Large emoji favicon — hidden when thumbnail image is present or fallback */}
-        {!hasImage && !isFallback && (
-          <View style={[styles.emojiWrap, { width: scale(72), height: scale(72) }]}>
-            <Text style={styles.emojiLarge}>
-              {!isFaviconUrl ? (link.favicon || '🔗') : '🔗'}
+        {!isFallback && (
+          <View style={{
+            width: 44,
+            height: 44,
+            borderRadius: 12,
+            backgroundColor: letterColor(link.domain || '?').bg,
+            borderWidth: 1,
+            borderColor: N.line2,
+            shadowColor: '#000',
+            shadowOffset: { width: 0, height: 2 },
+            shadowOpacity: 0.08,
+            shadowRadius: 4,
+            elevation: 3,
+            marginLeft: 16,
+            marginTop: -20,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}>
+            <Text style={{ fontSize: 22, fontWeight: '700', color: letterColor(link.domain || '?').fg }}>
+              {(link.domain || '?').charAt(0).toUpperCase()}
             </Text>
           </View>
         )}
 
-        <View style={styles.body}>
+        <View style={{ paddingHorizontal: 16, paddingTop: 16 }}>
           {/* Title */}
           <Text style={[styles.title, isFallback && styles.titleFallback]} numberOfLines={3}>
             {displayTitle}
           </Text>
 
-          {/* Properties */}
-          <View style={styles.props}>
-            <PropertyRow icon="link-outline" label="URL">
-              <Pressable onPress={handleOpen}>
-                <Text style={styles.urlText} numberOfLines={2}>
-                  {link.url.length > 60 ? link.url.slice(0, 60) + '…' : link.url}
-                </Text>
-              </Pressable>
-            </PropertyRow>
+          {/* URL row */}
+          <Pressable
+            onPress={handleOpen}
+            style={{ marginTop: 8, flexDirection: 'row', alignItems: 'center', gap: 6 }}
+          >
+            <Ionicons name="link-outline" size={12} color={N.accent} />
+            <Text style={{ fontSize: 12, color: N.accent, fontFamily: MONO }} numberOfLines={1}>
+              {(() => {
+                const u = link.url.replace(/^https?:\/\//, '');
+                return u.length > 52 ? u.slice(0, 52) + '…' : u;
+              })()}
+            </Text>
+          </Pressable>
 
-            <PropertyRow icon="globe-outline" label={link.platform ? 'Platform' : 'Domain'}>
-              <View style={styles.platformRow}>
-                <Image source={{ uri: faviconServiceUri }} style={styles.faviconIcon} />
-                <Text style={styles.propValueText}>{platformLabel}</Text>
-              </View>
-            </PropertyRow>
+          {/* Open in browser CTA */}
+          <Pressable
+            onPress={handleOpen}
+            style={{ marginTop: 16, backgroundColor: N.accent, paddingVertical: 14, borderRadius: 12, alignItems: 'center' }}
+          >
+            <Text style={{ color: '#fff', fontSize: 16, fontWeight: '600' }}>{t('links.openInBrowser')}</Text>
+          </Pressable>
 
-            {link.author ? (
-              <PropertyRow icon="person-outline" label="Author">
-                <Text style={styles.propValueText}>{link.author}</Text>
-              </PropertyRow>
-            ) : null}
-
-            <PropertyRow icon="time-outline" label="Saved">
-              <Text style={styles.propValueText}>{savedAt}</Text>
-            </PropertyRow>
-
-            {link.tags && link.tags.length > 0 && (
-              <PropertyRow icon="pricetag-outline" label="Tags">
-                <View style={styles.tagsRow}>
-                  {link.tags.map(tag => (
-                    <View key={tag} style={styles.tagChip}>
-                      <Text style={styles.tagText}>{tag}</Text>
-                    </View>
-                  ))}
-                </View>
-              </PropertyRow>
-            )}
-
-            {collection && (
-              <PropertyRow icon="folder-outline" label="Collection">
-                <View style={[styles.collectionPill, { backgroundColor: collection.color || N.rule }]}>
-                  <Text style={styles.collectionPillText}>{collection.name}</Text>
-                </View>
-              </PropertyRow>
-            )}
-
-            <PropertyRow icon="pulse-outline" label="Health">
-              <View style={styles.healthRow}>
-                <View style={[
-                  styles.statusBadge,
-                  link.status === 'ok' ? styles.healthAlive :
-                  link.status === 'dead' ? styles.healthDead : styles.healthUnknown,
-                ]}>
-                  <Text style={[
-                    styles.statusText,
-                    link.status === 'ok' ? styles.healthAliveText :
-                    link.status === 'dead' ? styles.healthDeadText : styles.healthUnknownText,
-                  ]}>
-                    {link.status === 'ok' ? 'Alive' : link.status === 'dead' ? 'Dead' : 'Unknown'}
-                  </Text>
-                </View>
-                {link.ignored && (
-                  <View style={styles.ignoredBadge}>
-                    <Text style={styles.ignoredText}>Ignored</Text>
-                  </View>
-                )}
-              </View>
-            </PropertyRow>
-
-            {link.status === 'dead' && (
-              <PropertyRow icon="file-tray-outline" label="Wayback">
-                <Button label="Wayback Machine" variant="tertiary" onPress={() => Linking.openURL(`https://web.archive.org/web/*/${link.url}`)} />
-              </PropertyRow>
-            )}
-
-            {link.lastCheckedAt ? (
-              <PropertyRow icon="checkmark-circle-outline" label="Checked">
-                <Text style={styles.propValueText}>
-                  {new Date(link.lastCheckedAt).toLocaleString(undefined, {
-                    month: 'short', day: 'numeric', year: 'numeric',
-                    hour: '2-digit', minute: '2-digit',
-                  })}
-                </Text>
-              </PropertyRow>
-            ) : null}
+          {/* ActionGrid */}
+          <View style={{ marginTop: 20 }}>
+            <ActionGrid
+              actions={[
+                { icon: link.pinned ? 'star' : 'star-outline', label: t(link.pinned ? 'links.actions.unpin' : 'links.actions.pin'), onPress: handleTogglePin, active: link.pinned },
+                { icon: 'share-outline', label: t('links.actions.share'), onPress: handleShare },
+                { icon: isArchived ? 'arrow-undo-outline' : 'archive-outline', label: t(isArchived ? 'links.actions.unarchive' : 'links.actions.archive'), onPress: handleToggleArchive, active: isArchived },
+                { icon: 'trash-outline', label: t('links.actions.delete'), onPress: handleDelete, danger: true },
+              ]}
+            />
           </View>
 
           {/* Description */}
           {link.description && !isFallback ? (
-            <>
-              <Text style={styles.sectionLabel}>Description</Text>
+            <View style={{ marginTop: 8, marginBottom: 16 }}>
+              <Text style={styles.sectionLabel}>{t('links.description')}</Text>
               <View>
                 <View style={descExpanded ? undefined : styles.descCollapsed} pointerEvents={descExpanded ? 'auto' : 'none'}>
                   <FormattedDescription text={link.description} />
@@ -438,90 +412,55 @@ export default function LinkDetails() {
                 )}
               </View>
               {link.description.split('\n').length > 5 && (
-                <Button label={descExpanded ? 'Show Less' : 'Show More'} variant="secondary" onPress={toggleDesc} />
+                <View style={{ marginTop: 8 }}>
+                  <Button label={descExpanded ? t('links.showLess') : t('links.showMore')} variant="secondary" onPress={toggleDesc} />
+                </View>
               )}
-            </>
+            </View>
           ) : null}
 
-          {/* "Open original" callout */}
-          <View style={styles.callout}>
-            <Text style={styles.calloutEmoji}>💡</Text>
-            <Text style={styles.calloutText}>Open the original link to read/view.</Text>
-            <Button label="Open" variant="primary" onPress={handleOpen} />
-          </View>
-
-          {/* Action icon rows */}
-          <View style={styles.actionGrid}>
-            <View style={styles.actionRow}>
-              <Pressable onPress={handleMarkAsRead} style={styles.actionIcon}>
-                <Ionicons name="checkmark-circle" size={22} color={link.readAt ? N.success : N.ink} />
-                <Text style={styles.actionLabel}>Done</Text>
-              </Pressable>
-              <Pressable onPress={handleSkipResurfaceAction} style={styles.actionIcon}>
-                <Ionicons
-                  name={link.skipResurface ? 'notifications-off' : 'notifications-off-outline'}
-                  size={22}
-                  color={link.skipResurface ? N.warning : N.ink}
-                />
-                <Text style={styles.actionLabel}>Mute</Text>
-              </Pressable>
-              <Pressable onPress={handleTogglePin} style={styles.actionIcon}>
-                <Ionicons
-                  name={link.pinned ? 'star' : 'star-outline'}
-                  size={22}
-                  color={link.pinned ? N.pinYellowText : N.ink}
-                />
-                <Text style={styles.actionLabel}>Pin</Text>
-              </Pressable>
-              <Pressable onPress={handleCopy} style={styles.actionIcon}>
-                <Ionicons name="copy-outline" size={22} color={N.ink} />
-                <Text style={styles.actionLabel}>Copy</Text>
-              </Pressable>
-            </View>
-            <View style={styles.actionRow}>
-              <Pressable onPress={handleShare} style={styles.actionIcon}>
-                <Ionicons name="share-outline" size={22} color={N.ink} />
-                <Text style={styles.actionLabel}>Share</Text>
-              </Pressable>
-              <Pressable onPress={handleToggleArchive} style={styles.actionIcon}>
-                <Ionicons
-                  name={isArchived ? 'arrow-undo-outline' : 'archive-outline'}
-                  size={22}
-                  color={N.ink}
-                />
-                <Text style={styles.actionLabel}>{isArchived ? 'Unarchive' : 'Archive'}</Text>
-              </Pressable>
-              <Pressable onPress={handleToggleIgnore} style={styles.actionIcon}>
-                <Ionicons
-                  name={link.ignored ? 'eye-off' : 'eye-outline'}
-                  size={22}
-                  color={link.ignored ? N.warning : N.ink}
-                />
-                <Text style={styles.actionLabel}>{link.ignored ? 'Unignore' : 'Ignore'}</Text>
-              </Pressable>
-              <Pressable onPress={handleDelete} style={styles.actionIcon}>
-                <Ionicons name="trash-outline" size={22} color={N.danger} />
-                <Text style={[styles.actionLabel, { color: N.danger }]}>Delete</Text>
-              </Pressable>
-            </View>
-          </View>
-
-          {/* Retry Analysis — temporary button */}
-          <View style={styles.retrySection}>
-            <Pressable
-              onPress={handleRetryAnalysis}
-              disabled={retrying}
-              style={[styles.retryButton, retrying && styles.retryButtonDisabled]}
-            >
-              {retrying ? (
-                <ActivityIndicator size="small" color={N.inkMuted} />
-              ) : (
-                <Ionicons name="refresh-outline" size={18} color={N.accent} />
+          {/* Properties */}
+          <Text style={styles.sectionLabel}>{t('links.properties')}</Text>
+          <View style={{
+            backgroundColor: N.canvas,
+            borderRadius: 12,
+            borderWidth: 1,
+            borderColor: N.line,
+            overflow: 'hidden',
+            marginBottom: 16,
+          }}>
+            <PropertyRow icon="pulse-outline" label={t('links.propertiesLabels.status')} isFirst>
+              <Badge status={link.status === 'ok' ? 'alive' : link.status === 'dead' ? 'dead' : 'unknown'} />
+              {link.ignored && (
+                <View style={styles.ignoredBadge}>
+                  <Text style={styles.ignoredText}>{t('links.statusBadges.ignored')}</Text>
+                </View>
               )}
-              <Text style={[styles.retryLabel, retrying && styles.retryLabelDisabled]}>
-                {retrying ? 'Refreshing preview…' : 'Refresh Preview'}
+            </PropertyRow>
+
+            {link.tags && link.tags.length > 0 && (
+              <PropertyRow icon="pricetag-outline" label={t('links.propertiesLabels.tags')}>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
+                  {link.tags.map(tag => <TagChip key={tag} label={tag} />)}
+                </View>
+              </PropertyRow>
+            )}
+
+            {collection && (
+              <PropertyRow icon="folder-outline" label={t('links.propertiesLabels.collection')}>
+                <Text style={{ fontSize: 14, color: N.ink }}>{collection.name}</Text>
+              </PropertyRow>
+            )}
+
+            <PropertyRow icon="time-outline" label={t('links.propertiesLabels.saved')}>
+              <Text style={{ fontSize: 14, color: N.ink }}>{savedAt}</Text>
+            </PropertyRow>
+
+            <PropertyRow icon="checkmark-circle-outline" label={t('links.propertiesLabels.lastCheck')} isLast>
+              <Text style={{ fontSize: 14, color: N.ink }}>
+                {link.lastCheckedAt ? getRelativeTimeLabel(link.lastCheckedAt) : t('links.propertiesLabels.never')}
               </Text>
-            </Pressable>
+            </PropertyRow>
           </View>
         </View>
       </ScrollView>
@@ -534,56 +473,16 @@ const styles = StyleSheet.create({
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32 },
   mutedText: { fontSize: 18, color: N.inkMuted },
 
-  // Header
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: N.rule,
-    backgroundColor: N.bg,
-  },
-  headerBack: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
-  headerActions: { flexDirection: 'row', gap: 0 },
-  headerBtn: { padding: 6, borderRadius: 4 },
-
   // Scroll content
   scrollContent: {},
 
-  // Cover
-  cover: {
-    borderRadius: 0,
-    marginBottom: 10,
-  },
-
-  // Emoji
-  emojiWrap: {
-    marginTop: -38,
-    marginLeft: 20,
-    marginBottom: 14,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#faf9f7',
-    borderRadius: 14,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  emojiLarge: { fontSize: 56, lineHeight: 58 },
-
-  // Body
-  body: { paddingHorizontal: 16 },
+  // Title
   title: {
     fontSize: 24,
     fontWeight: '700',
     color: N.ink,
-    letterSpacing: -0.3,
+    letterSpacing: -0.03 * 24,
     lineHeight: 30,
-    marginBottom: 0,
   },
   titleFallback: {
     fontSize: 14,
@@ -591,61 +490,6 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     lineHeight: 20,
   },
-
-  // Properties
-  props: { marginBottom: 10 },
-  propRow: { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 6, minHeight: 30 },
-  propLabelCol: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    width: 88,
-    flexShrink: 0,
-    gap: 6,
-    paddingTop: 4,
-    paddingRight: 8,
-  },
-  propLabel: { fontSize: 13, color: N.inkMuted, fontWeight: '500' },
-  propValue: { flex: 1, minWidth: 0, paddingTop: 4 },
-  propValueText: { fontSize: 15, color: N.ink },
-  platformRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  faviconIcon: { width: 14, height: 14, borderRadius: 3 },
-  urlText: { fontSize: 14, color: N.accent, fontWeight: '500' },
-
-  // Tags in property
-  tagsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  tagChip: { backgroundColor: '#d3e5ef', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 6, borderWidth: 0.5, borderColor: 'rgba(0,0,0,0.06)' },
-  tagText: { fontSize: 12, color: '#183347', fontWeight: '600' },
-
-  // Collection
-  collectionPill: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 6, borderWidth: 0.5, borderColor: 'rgba(0,0,0,0.08)' },
-  collectionPillText: { fontSize: 12, color: '#ffffff', fontWeight: '600' },
-
-  // Status badge
-  statusBadge: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6 },
-  statusInbox: { backgroundColor: '#dbeddb' },
-  statusArchived: { backgroundColor: '#faf9f7' },
-  statusText: { fontSize: 13, fontWeight: '600' },
-  statusInboxText: { color: '#1c3a1c' },
-  statusArchivedText: { color: '#767468' },
-
-  // Health badge
-  healthAlive: { backgroundColor: '#dbeddb' },
-  healthDead: { backgroundColor: '#fef2f2' },
-  healthUnknown: { backgroundColor: N.bg },
-  healthAliveText: { color: '#1c3a1c' },
-  healthDeadText: { color: '#dc2626' },
-  healthUnknownText: { color: N.inkMuted },
-  healthRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  ignoredBadge: {
-    backgroundColor: '#fef3c7',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-  },
-  ignoredText: { fontSize: 13, color: '#92400e', fontWeight: '600' },
-
-  // Divider
-  divider: { height: 1, backgroundColor: N.rule, marginVertical: 12 },
 
   // Section label / body
   sectionLabel: {
@@ -655,6 +499,7 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     letterSpacing: 0.6,
     marginBottom: 8,
+    marginTop: 4,
   },
   bodyText: { fontSize: 15, lineHeight: 23, color: N.ink },
 
@@ -677,77 +522,12 @@ const styles = StyleSheet.create({
   italic: { fontStyle: 'italic', color: N.ink },
   inlineLink: { color: N.accent, fontWeight: '500' },
 
-  // Callout
-  callout: {
-    backgroundColor: '#faf9f7',
-    borderRadius: 10,
-    padding: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginBottom: 16,
-    marginTop: 16,
-    borderWidth: 1,
-    borderColor: N.rule,
+  // Ignored badge
+  ignoredBadge: {
+    backgroundColor: N.amberSoft,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
   },
-  calloutEmoji: { fontSize: 20 },
-  calloutText: { flex: 1, fontSize: 14, color: N.ink },
-
-  // Action icon rows
-  actionGrid: {
-    marginBottom: 10,
-    marginHorizontal: 4,
-    gap: 6,
-  },
-  actionRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    backgroundColor: '#faf9f7',
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 12,
-  },
-  actionIcon: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: 8,
-    borderRadius: 8,
-    gap: 4,
-  },
-  actionLabel: {
-    fontSize: 10,
-    color: N.inkMuted,
-    textAlign: 'center',
-  },
-
-  // Retry section
-  retrySection: {
-    marginHorizontal: 4,
-    marginTop: 12,
-    marginBottom: 8,
-  },
-  retryButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: N.accent,
-    backgroundColor: 'transparent',
-  },
-  retryButtonDisabled: {
-    borderColor: N.inkMuted,
-    opacity: 0.5,
-  },
-  retryLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: N.accent,
-  },
-  retryLabelDisabled: {
-    color: N.inkMuted,
-  },
+  ignoredText: { fontSize: 13, color: '#92400e', fontWeight: '600' },
 });

@@ -86,8 +86,8 @@ When working on any feature or issue, **only modify files directly related to th
 
 ### Build process
 
-- Always build using `./gradlew` (e.g., `./gradlew assembleDebug` or `./gradlew assembleRelease`).
-- **Always set `SENTRY_DISABLE_AUTO_UPLOAD=true`** before building: `SENTRY_DISABLE_AUTO_UPLOAD=true ./gradlew assembleDebug`
+- Always build using `./gradlew` (e.g., `./gradlew `./gradlew assembleRelease`).
+- **Always set `SENTRY_DISABLE_AUTO_UPLOAD=true`** before building: `SENTRY_DISABLE_AUTO_UPLOAD=true ./gradlew assembleRelease`
 - If the gradle build fails, **do not attempt to fix the issue automatically**. Instead:
   1. Inform the user about the build error.
   2. List which files would need to be changed to fix it.

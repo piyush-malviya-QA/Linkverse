@@ -1,90 +1,102 @@
-import { StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { View, Text, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { N } from '../constants/theme';
+import IOSToggle from './iOSToggle';
 
-export interface SettingsRowProps {
-  label: string;
+interface Props {
+  icon?: keyof typeof Ionicons.glyphMap;
+  iconBg?: string;
+  iconColor?: string;
+  title?: string;
+  label?: string;
   description?: string;
-  value: boolean;
-  onToggle: () => void;
-  type?: 'toggle' | 'picker';
+  right?: 'chevron' | 'toggle' | React.ReactNode;
+  onPress?: () => void;
+  toggleValue?: boolean;
+  value?: boolean;
+  onToggleChange?: (v: boolean) => void;
+  onToggle?: (v: boolean) => void;
+  type?: string;
   pickerLabel?: string;
-  pickerIcon?: keyof typeof Ionicons.glyphMap;
   onPickerPress?: () => void;
 }
 
 export function SettingsRow({
+  icon,
+  iconBg,
+  iconColor,
+  title,
   label,
   description,
+  right,
+  onPress,
+  toggleValue,
   value,
+  onToggleChange,
   onToggle,
-  type = 'toggle',
+  type,
   pickerLabel,
-  pickerIcon = 'ellipsis-horizontal',
   onPickerPress,
-}: SettingsRowProps) {
-  return (
-    <View style={styles.row}>
-      <View style={styles.labelCol}>
-        <Text style={styles.label}>{label}</Text>
-        {description ? (
-          <Text style={styles.description}>{description}</Text>
-        ) : null}
-      </View>
-      {type === 'toggle' ? (
-        <Switch
-          value={value}
-          onValueChange={onToggle}
-          trackColor={{ false: N.rule, true: N.accent }}
-          thumbColor={value ? '#ffffff' : '#f4f3f4'}
-        />
-      ) : (
-        <TouchableOpacity style={styles.picker} onPress={onPickerPress} activeOpacity={0.7}>
-          <Ionicons name={pickerIcon} size={16} color={N.inkMuted} />
-          <Text style={styles.pickerLabel}>{pickerLabel}</Text>
-          <Ionicons name="chevron-forward" size={16} color={N.inkFaint} />
-        </TouchableOpacity>
+}: Props) {
+  const displayTitle = title ?? label ?? '';
+  const toggleVal = toggleValue ?? value ?? false;
+  const handleToggle = onToggleChange ?? onToggle;
+
+  const content = (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+        padding: 14,
+        minHeight: 54,
+      }}
+    >
+      {icon && (
+        <View
+          style={{
+            width: 30,
+            height: 30,
+            borderRadius: 8,
+            backgroundColor: iconBg ?? N.panel2,
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexShrink: 0,
+          }}
+        >
+          <Ionicons name={icon} size={16} color={iconColor ?? N.muted} />
+        </View>
       )}
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={{ fontSize: 14, fontWeight: '500', color: N.text }}>{displayTitle}</Text>
+        {description && <Text style={{ fontSize: 12, color: N.muted, marginTop: 1 }}>{description}</Text>}
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        {right === 'chevron' && <Ionicons name="chevron-forward" size={16} color={N.faint} />}
+        {right === 'toggle' && handleToggle && (
+          <IOSToggle value={toggleVal} onValueChange={handleToggle} />
+        )}
+        {typeof right !== 'string' && right}
+        {type === 'picker' && onPickerPress && (
+          <TouchableOpacity onPress={onPickerPress} activeOpacity={0.7}>
+            <Text style={{ fontSize: 13, color: N.accent }}>{pickerLabel}</Text>
+          </TouchableOpacity>
+        )}
+        {type !== 'picker' && handleToggle && right !== 'toggle' && right !== 'chevron' && !right && (
+          <IOSToggle value={toggleVal} onValueChange={handleToggle} />
+        )}
+      </View>
     </View>
   );
+
+  if (onPress) {
+    return (
+      <TouchableOpacity onPress={onPress} activeOpacity={0.7}>
+        {content}
+      </TouchableOpacity>
+    );
+  }
+  return content;
 }
 
-const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 14,
-    paddingHorizontal: 20,
-    borderBottomWidth: 1,
-    borderBottomColor: N.rule,
-  },
-  labelCol: {
-    flex: 1,
-    marginRight: 16,
-  },
-  label: {
-    fontSize: 16,
-    fontWeight: '500',
-    color: N.ink,
-  },
-  description: {
-    fontSize: 13,
-    color: N.inkMuted,
-    marginTop: 3,
-    lineHeight: 18,
-  },
-  picker: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: 8,
-    backgroundColor: N.bg,
-  },
-  pickerLabel: {
-    fontSize: 14,
-    color: N.inkMuted,
-  },
-});
+export default SettingsRow;

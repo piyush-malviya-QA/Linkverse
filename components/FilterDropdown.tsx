@@ -3,6 +3,7 @@ import {
   View, Text, TouchableOpacity, Modal, Pressable,
   TextInput, StyleSheet, FlatList,
 } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
 import { N } from '../constants/theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -22,6 +23,7 @@ interface FilterDropdownProps {
 }
 
 export function FilterDropdown({ label, icon, options, selectedId, onSelect }: FilterDropdownProps) {
+  const { t } = useTranslation();
   const [visible, setVisible] = useState(false);
   const [searchText, setSearchText] = useState('');
   const insets = useSafeAreaInsets();
@@ -70,7 +72,7 @@ export function FilterDropdown({ label, icon, options, selectedId, onSelect }: F
               <TextInput
                 value={searchText}
                 onChangeText={setSearchText}
-                placeholder="Search..."
+                placeholder={t('components.filterDropdown.search')}
                 placeholderTextColor={N.inkFaint}
                 style={styles.searchInput}
                 autoCapitalize="none"
@@ -87,7 +89,7 @@ export function FilterDropdown({ label, icon, options, selectedId, onSelect }: F
               style={[styles.option, selectedId === null && styles.optionSelected]}
               onPress={() => handleSelect(null)}
             >
-              <Text style={[styles.optionText, selectedId === null && styles.optionTextSelected]}>All</Text>
+              <Text style={[styles.optionText, selectedId === null && styles.optionTextSelected]}>{t('components.filterDropdown.all')}</Text>
               {selectedId === null && <Ionicons name="checkmark" size={16} color={N.accent} />}
             </TouchableOpacity>
 
@@ -107,7 +109,7 @@ export function FilterDropdown({ label, icon, options, selectedId, onSelect }: F
                 </TouchableOpacity>
               )}
               ListEmptyComponent={
-                <View style={styles.empty}><Text style={styles.emptyText}>No results</Text></View>
+                <View style={styles.empty}><Text style={styles.emptyText}>{t('components.filterDropdown.noResults')}</Text></View>
               }
               style={styles.list}
             />

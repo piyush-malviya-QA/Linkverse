@@ -1,28 +1,20 @@
 import { useIsFocused } from '@react-navigation/native';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { getLinks, deleteLinks } from '../utils/db';
-import {
-  Alert,
-  FlatList,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-  Image,
-} from 'react-native';
+import { getLinks, deleteLinks, updateLink } from '../utils/db';
+import { Alert, FlatList, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import { useTranslation } from 'react-i18next';
 import { Link as LinkType } from '../interfaces/interfaces';
-import { N } from '../constants/theme';
-import { getSavedAtLabel } from '../components/LinkCard';
+import { N, letterColor, MONO } from '../constants/theme';
 import { useResponsiveSize } from '../utils/responsive';
-import { Button } from '../components/Button';
+import NavBar from '../components/NavBar';
+import NavIconButton from '../components/NavIconButton';
+import AlertBanner from '../components/AlertBanner';
 
 export default function DeadLinks() {
+  const { t } = useTranslation();
   const [links, setLinks] = useState<LinkType[]>([]);
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const isFocused = useIsFocused();
   const { insets } = useResponsiveSize();
 
@@ -39,40 +31,21 @@ export default function DeadLinks() {
     if (isFocused) fetchLinks();
   }, [isFocused]);
 
-  const toggleSelect = (id: string) => {
-    setSelectedIds(prev => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
-
-  const toggleSelectAll = () => {
-    if (selectedIds.size === links.length) {
-      setSelectedIds(new Set());
-    } else {
-      setSelectedIds(new Set(links.map(l => l.id)));
-    }
-  };
-
-  const handleDeleteSelected = () => {
-    const count = selectedIds.size;
+  const handleDeleteLink = (id: string) => {
     Alert.alert(
-      'Delete Dead Links',
-      `Delete ${count} link${count > 1 ? 's' : ''}? This cannot be undone.`,
+      t('deadLinks.deleteAlert.title'),
+      t('deadLinks.deleteAlert.message'),
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: t('common.cancel'), style: 'cancel' },
         {
-          text: 'Delete',
+          text: t('common.delete'),
           style: 'destructive',
           onPress: async () => {
             try {
-              await deleteLinks([...selectedIds]);
-              setLinks(prev => prev.filter(l => !selectedIds.has(l.id)));
-              setSelectedIds(new Set());
+              await deleteLinks([id]);
+              setLinks(prev => prev.filter(l => l.id !== id));
             } catch {
-              Alert.alert('Error', 'Failed to delete links');
+              Alert.alert(t('common.error'), t('errors.failedDelete'));
             }
           },
         },
@@ -80,181 +53,191 @@ export default function DeadLinks() {
     );
   };
 
-  const allSelected = links.length > 0 && selectedIds.size === links.length;
-  const someSelected = selectedIds.size > 0;
+  const handleArchiveLink = (id: string) => {
+    Alert.alert(
+      t('deadLinks.archiveAlert.title'),
+      t('deadLinks.archiveAlert.message'),
+      [
+        { text: t('common.cancel'), style: 'cancel' },
+        {
+          text: t('deadLinks.actions.archive'),
+          onPress: async () => {
+            try {
+              await updateLink(id, { ignored: true });
+              setLinks(prev => prev.filter(l => l.id !== id));
+            } catch {
+              Alert.alert(t('common.error'), t('errors.failedArchive'));
+            }
+          },
+        },
+      ]
+    );
+  };
 
-  const renderItem = ({ item }: { item: LinkType }) => {
-    const isSelected = selectedIds.has(item.id);
-    const faviconUri = item.favicon?.startsWith('http')
-      ? item.favicon
-      : `https://www.google.com/s2/favicons?domain=${item.domain}&sz=32`;
-    const savedAt = getSavedAtLabel(item.createdAt);
-
-    return (
-      <View style={styles.row}>
-        <TouchableOpacity onPress={() => toggleSelect(item.id)} style={styles.checkbox}>
-          <Ionicons
-            name={isSelected ? 'checkbox' : 'square-outline'}
-            size={22}
-            color={isSelected ? N.accent : N.inkFaint}
-          />
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          onPress={() => router.push(`/links/${item.id}`)}
-          style={styles.rowContent}
-          activeOpacity={0.75}
-        >
-          <Image source={{ uri: faviconUri }} style={styles.favicon} />
-          <View style={styles.textCol}>
-            <Text style={styles.title} numberOfLines={1}>{item.title}</Text>
-            <Text style={styles.subtitle} numberOfLines={1}>
-              {item.domain} · {savedAt}
-            </Text>
-          </View>
-          <Ionicons name="chevron-forward" size={16} color={N.inkFaint} />
-        </TouchableOpacity>
-      </View>
+  const handleDeleteAll = () => {
+    Alert.alert(
+      t('deadLinks.deleteAllAlert.title'),
+      t('deadLinks.deleteAllAlert.message', { count: links.length }),
+      [
+        { text: t('common.cancel'), style: 'cancel' },
+        {
+          text: t('common.delete'),
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await deleteLinks(links.map(l => l.id));
+              setLinks([]);
+            } catch {
+              Alert.alert(t('common.error'), t('errors.failedDelete'));
+            }
+          },
+        },
+      ]
     );
   };
 
   if (links.length === 0) {
     return (
-      <SafeAreaView style={styles.container} edges={['top']}>
-        <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-            <Ionicons name="arrow-back" size={22} color={N.inkMuted} />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>Dead Links</Text>
-          <View style={styles.backBtn} />
-        </View>
-        <ScrollView style={styles.emptyScroll} contentContainerStyle={styles.emptyStateCenter} showsVerticalScrollIndicator={false}>
-          <Text style={styles.emptyEmoji}>🎉</Text>
-          <Text style={styles.emptyTitle}>No dead links</Text>
-          <Text style={styles.emptySubtitle}>All your saved links are healthy.</Text>
+      <SafeAreaView style={{ flex: 1, backgroundColor: N.surface }} edges={['top']}>
+        <NavBar
+          title={t('deadLinks.title')}
+          onBack={() => router.back()}
+          rightActions={<NavIconButton icon="ellipsis-horizontal" color={N.muted} />}
+        />
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={{
+            flexGrow: 1,
+            justifyContent: 'center',
+            alignItems: 'center',
+            padding: 32,
+          }}
+          showsVerticalScrollIndicator={false}
+        >
+          <Text style={{ fontSize: 48, marginBottom: 12 }}>🎉</Text>
+          <Text style={{ fontSize: 20, fontWeight: '600', color: N.ink, marginBottom: 6 }}>
+            {t('deadLinks.noDeadLinks')}
+          </Text>
+          <Text style={{ fontSize: 15, color: N.muted, textAlign: 'center' }}>
+            {t('deadLinks.allHealthy')}
+          </Text>
 
-          <View style={[styles.infoCard, styles.infoCardCentered]}>
-            <View style={styles.infoContent}>
-              <Text style={styles.infoTitle}>How dead links are detected</Text>
-              <Text style={styles.infoText}>
-                Any link that is found dead is moved here. Links older than 7 days are rechecked
-                automatically. A link is marked dead when the server returns 404 (Not Found),
-                410 (Gone), a 5xx error, or the connection times out.
-              </Text>
-              <Text style={styles.infoTitle}>What you can do</Text>
-              <Text style={styles.infoText}>
-                Tap any link to view its detail page, where you'll find a{' '}
-                <Text style={styles.infoBold}>View archived version</Text> button that opens the
-                page from web.archive.org — the Internet Archive's Wayback Machine, if Available.
-              </Text>
-            </View>
+          <View
+            style={{
+              marginTop: 24,
+              width: '100%',
+              backgroundColor: N.blueSoft,
+              borderRadius: 10,
+              padding: 14,
+              borderWidth: 1,
+              borderColor: N.line,
+            }}
+          >
+            <Text style={{ fontSize: 13, fontWeight: '700', color: N.blue, marginBottom: 4, marginTop: 8 }}>
+              {t('deadLinks.howDetected')}
+            </Text>
+            <Text style={{ fontSize: 13, lineHeight: 20, color: N.blue }}>
+              {t('deadLinks.howDetectedBody')}
+            </Text>
+            <Text style={{ fontSize: 13, fontWeight: '700', color: N.blue, marginBottom: 4, marginTop: 8 }}>
+              {t('deadLinks.whatYouCanDo')}
+            </Text>
+            <Text style={{ fontSize: 13, lineHeight: 20, color: N.blue }}>
+              {t('deadLinks.whatYouCanDoBody')}
+            </Text>
           </View>
         </ScrollView>
       </SafeAreaView>
     );
   }
 
-  return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-          <Ionicons name="arrow-back" size={22} color={N.inkMuted} />
+  const renderItem = ({ item }: { item: LinkType }) => {
+    const colors = letterColor(item.domain || '');
+    return (
+      <View>
+        <TouchableOpacity
+          onPress={() => router.push(`/links/${item.id}`)}
+          activeOpacity={0.7}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 12,
+            paddingHorizontal: 16,
+            paddingVertical: 12,
+            borderBottomWidth: 1,
+            borderBottomColor: N.line,
+            backgroundColor: N.canvas,
+          }}
+        >
+          <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ fontSize: 15, fontWeight: '700', color: colors.fg }}>
+              {(item.domain || '?').charAt(0).toUpperCase()}
+            </Text>
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: '500', color: N.text }}>
+              {item.title || item.url}
+            </Text>
+            <Text numberOfLines={1} style={{ fontSize: 12, color: N.red, fontFamily: MONO, marginTop: 2 }}>
+              {item.url}
+            </Text>
+          </View>
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Dead Links</Text>
-        <TouchableOpacity onPress={toggleSelectAll} style={styles.backBtn}>
-          <Text style={styles.selectAllText}>{allSelected ? 'Deselect All' : 'Select All'}</Text>
-        </TouchableOpacity>
+        <View
+          style={{
+            flexDirection: 'row',
+            gap: 8,
+            paddingHorizontal: 16,
+            paddingVertical: 8,
+            borderBottomWidth: 1,
+            borderBottomColor: N.line,
+            backgroundColor: N.canvas,
+          }}
+        >
+          <TouchableOpacity onPress={() => router.push(`/links/${item.id}`)} activeOpacity={0.7}>
+            <Text style={{ fontSize: 12, color: N.accent, fontWeight: '500', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6, borderWidth: 1, borderColor: '#C8CEEC', backgroundColor: N.accentSoft }}>{t('deadLinks.actions.fixUrl')}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => handleArchiveLink(item.id)} activeOpacity={0.7}>
+            <Text style={{ fontSize: 12, color: N.text2, fontWeight: '500', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6, borderWidth: 1, borderColor: N.line2, backgroundColor: N.canvas }}>{t('deadLinks.actions.archive')}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => handleDeleteLink(item.id)} activeOpacity={0.7}>
+            <Text style={{ fontSize: 12, color: N.red, fontWeight: '500', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6, borderWidth: 1, borderColor: N.redSoft, backgroundColor: N.canvas }}>{t('deadLinks.actions.delete')}</Text>
+          </TouchableOpacity>
+        </View>
       </View>
+    );
+  };
 
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: N.surface }} edges={['top']}>
+      <NavBar
+        title={t('deadLinks.title')}
+        onBack={() => router.back()}
+        rightActions={<NavIconButton icon="ellipsis-horizontal" color={N.muted} />}
+      />
+      <AlertBanner
+        message={t('deadLinks.brokenBanner', { count: links.length })}
+      />
+      <Text style={{ paddingHorizontal: 16, paddingVertical: 10, fontSize: 12, color: N.muted, fontFamily: MONO }}>
+        {t('deadLinks.lastChecked', { count: links.length })}
+      </Text>
       <FlatList
         data={links}
         renderItem={renderItem}
         keyExtractor={item => item.id}
-        contentContainerStyle={[styles.listContent, { paddingBottom: 80 + insets.bottom }]}
+        contentContainerStyle={{ paddingBottom: 24 + insets.bottom }}
       />
-
-      {someSelected && (
-        <View style={[styles.footer, { bottom: 8 + insets.bottom }]}>
-          <Text style={styles.footerCount}>{selectedIds.size} selected</Text>
-          <Button label="Delete" variant="primary" onPress={handleDeleteSelected} />
-        </View>
-      )}
+      <View style={{ margin: 16, backgroundColor: N.panel, borderRadius: 12, padding: 12, alignItems: 'center' }}>
+        <Text style={{ fontSize: 13, fontWeight: '600', color: N.text, marginBottom: 4 }}>{t('deadLinks.bulkActions')}</Text>
+        <Text style={{ fontSize: 12, color: N.muted, marginBottom: 10 }}>{t('deadLinks.bulkHint')}</Text>
+        <TouchableOpacity
+          onPress={handleDeleteAll}
+          activeOpacity={0.7}
+          style={{ height: 36, paddingHorizontal: 16, borderRadius: 8, borderWidth: 1, borderColor: N.line2, backgroundColor: N.canvas, alignItems: 'center', justifyContent: 'center' }}
+        >
+          <Text style={{ fontSize: 13, color: N.red, fontWeight: '500' }}>{t('deadLinks.deleteAll', { count: links.length })}</Text>
+        </TouchableOpacity>
+      </View>
     </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: N.surface },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: N.rule,
-  },
-  backBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
-  headerTitle: { fontSize: 18, fontWeight: '600', color: N.ink },
-  selectAllText: { fontSize: 14, color: N.accent, fontWeight: '500' },
-  infoCard: {
-    backgroundColor: '#eff6ff',
-    borderRadius: 10,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: '#bfdbfe',
-  },
-  infoContent: { flex: 1 },
-  infoTitle: { fontSize: 13, fontWeight: '700', color: '#1e40af', marginBottom: 4, marginTop: 8 },
-  infoText: { fontSize: 13, lineHeight: 20, color: '#1e3a5f' },
-  infoBold: { fontWeight: '700', color: '#1e40af' },
-  listContent: { paddingHorizontal: 12 },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#faf9f7',
-    borderRadius: 10,
-    paddingVertical: 8,
-    paddingRight: 8,
-    marginBottom: 8,
-    borderWidth: 1,
-    borderColor: N.rule,
-  },
-  checkbox: { padding: 10 },
-  rowContent: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    minWidth: 0,
-  },
-  favicon: { width: 20, height: 20, borderRadius: 4, flexShrink: 0 },
-  textCol: { flex: 1, minWidth: 0 },
-  title: { fontSize: 15, fontWeight: '600', color: N.ink },
-  subtitle: { fontSize: 12, color: N.inkMuted, marginTop: 2 },
-  emptyState: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32 },
-  emptyScroll: { flex: 1 },
-  emptyStateCenter: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 32 },
-  infoCardCentered: { marginTop: 24, width: '100%' },
-  emptyEmoji: { fontSize: 48, marginBottom: 12 },
-  emptyTitle: { fontSize: 20, fontWeight: '600', color: N.ink, marginBottom: 6 },
-  emptySubtitle: { fontSize: 15, color: N.inkMuted, textAlign: 'center' },
-  footer: {
-    position: 'absolute',
-    left: 16,
-    right: 16,
-    backgroundColor: N.ink,
-    borderRadius: 12,
-    paddingVertical: 12,
-    paddingHorizontal: 20,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 6,
-  },
-  footerCount: { fontSize: 14, color: N.inkFaint, fontWeight: '500' },
-});

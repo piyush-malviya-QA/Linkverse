@@ -4,22 +4,13 @@ import * as SplashScreen from 'expo-splash-screen';
 import ShareModule from '../modules/share-module';
 import { QuickSaveCore } from './quicksave';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { extractUrl } from '../utils/urlExtractor';
 
 // ShareDialogActivity uses Theme.App.SplashScreen so there's no white flash
 // during JS load. The splash overlay stays until JS asks it to hide; in the
 // share flow nothing else triggers that, so do it here as soon as the entry
 // component mounts.
 SplashScreen.hideAsync().catch(() => {});
-
-// Extract the first http(s) URL from share-intent text. Some apps include
-// decorations like "Source: Foo https://..." in EXTRA_TEXT; without this,
-// quicksave's URL validation rejects the whole string.
-function extractUrl(raw: string | null): string | null {
-  if (!raw) return null;
-  const match = raw.match(/https?:\/\/[^\s]+/);
-  if (!match) return null;
-  return match[0].replace(/[.,)>\]'"!?]+$/, '');
-}
 
 function QuicksaveEntry() {
   const [sharedUrl, setSharedUrl] = useState<string | null>(null);
@@ -42,7 +33,7 @@ function QuicksaveEntry() {
       .then((raw) => {
         if (cancelled) return;
         clearTimeout(timeoutTimer);
-        const url = extractUrl(raw);
+        const url = raw ? extractUrl(raw) : null;
         console.log('[quicksaveEntry] getSharedUrl resolved:', raw, '→ extracted:', url);
         if (url) {
           setSharedUrl(url);
@@ -76,3 +67,7 @@ const styles = StyleSheet.create({
 });
 
 AppRegistry.registerComponent('quicksaveEntry', () => QuicksaveEntry);
+
+// Not a router screen — registered via AppRegistry for the Android share activity.
+// Default export silences Expo Router's missing-export warning.
+export default function QuicksaveEntryRoute() { return null; }

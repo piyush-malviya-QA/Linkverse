@@ -10,9 +10,15 @@ module.exports = {
       lg: '414',
       xl: '768',
     },
+    fontFamily: {
+      sans: ['Satoshi-Variable', 'Satoshi-Regular', 'system-ui', 'sans-serif'],
+    },
     extend: {
       colors: {
         beige: '#FBD8A0',
+      },
+      fontFamily: {
+        satoshi: ['Satoshi-Variable', 'Satoshi-Regular', 'system-ui', 'sans-serif'],
       },
     },
   },

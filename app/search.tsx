@@ -7,10 +7,13 @@ import { LinkCard } from '../components/LinkCard';
 import { SearchBar } from '../components/SearchBar';
 import { FilterBar } from '../components/FilterBar';
 import { Link as LinkType, Collection } from '../interfaces/interfaces';
+import LargeTitle from '../components/LargeTitle';
 import { N } from '../constants/theme';
+import { useTranslation } from 'react-i18next';
 import { getLinks, getDistinctTags, getCollections, getDistinctDomains } from '../utils/db';
 
 export default function SearchScreen() {
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const [links, setLinks] = useState<LinkType[]>([]);
   const [allTags, setAllTags] = useState<string[]>([]);
@@ -18,7 +21,7 @@ export default function SearchScreen() {
   const [allDomains, setAllDomains] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
-  const [selectedCollectionId, setSelectedCollectionId] = useState<string | null | undefined>(undefined);
+  const [selectedCollectionId, setSelectedCollectionId] = useState<string | null>(null);
   const [selectedDomain, setSelectedDomain] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -51,7 +54,7 @@ export default function SearchScreen() {
   const filteredLinks = useMemo(() => {
     const hasQuery = searchQuery.trim().length > 0;
     const hasTag = selectedTag !== null;
-    const hasCollection = selectedCollectionId !== undefined;
+    const hasCollection = selectedCollectionId !== null;
     const hasDomain = selectedDomain !== null;
 
     if (!hasQuery && !hasTag && !hasCollection && !hasDomain) return [];
@@ -67,11 +70,7 @@ export default function SearchScreen() {
     }
 
     if (hasCollection) {
-      if (selectedCollectionId === null) {
-        result = result.filter(l => !l.collectionId);
-      } else {
-        result = result.filter(l => l.collectionId === selectedCollectionId);
-      }
+      result = result.filter(l => l.collectionId === selectedCollectionId);
     }
 
     if (hasDomain) {
@@ -83,11 +82,11 @@ export default function SearchScreen() {
 
   const handleClearAll = () => {
     setSelectedTag(null);
-    setSelectedCollectionId(undefined);
+    setSelectedCollectionId(null);
     setSelectedDomain(null);
   };
 
-  const hasActiveFilter = searchQuery.trim().length > 0 || selectedTag !== null || selectedCollectionId !== undefined || selectedDomain !== null;
+  const hasActiveFilter = searchQuery.trim().length > 0 || selectedTag !== null || selectedCollectionId !== null || selectedDomain !== null;
 
   const renderItem = ({ item }: { item: LinkType }) => (
     <LinkCard link={item} onOpen={id => router.push(`/links/${id}`)} />
@@ -96,11 +95,14 @@ export default function SearchScreen() {
   if (loading) {
     return (
       <View style={[styles.container, { paddingTop: insets.top }]}>
+              <LargeTitle
+                title={t('search.title')}
+              />
         <View style={styles.header}>
           <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
             <Ionicons name="arrow-back" size={22} color={N.ink} />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>Search</Text>
+          <Text style={styles.headerTitle}>{t('search.title')}</Text>
           <View style={{ width: 22 }} />
         </View>
         <View style={styles.loadingCenter}>
@@ -112,11 +114,14 @@ export default function SearchScreen() {
 
   return (
     <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+                    <LargeTitle
+                title={t('search.title')}
+              />
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={22} color={N.ink} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Search</Text>
+        <Text style={styles.headerTitle}>{t('search.title')}</Text>
         <View style={{ width: 22 }} />
       </View>
 
@@ -144,16 +149,16 @@ export default function SearchScreen() {
           ListEmptyComponent={
             <View style={styles.emptyState}>
               <Text style={styles.emptyEmoji}>🔍</Text>
-              <Text style={styles.emptyTitle}>No results</Text>
-              <Text style={styles.emptySubtitle}>Try a different search or clear filters</Text>
+              <Text style={styles.emptyTitle}>{t('search.noResults')}</Text>
+              <Text style={styles.emptySubtitle}>{t('search.tryDifferentAlt')}</Text>
             </View>
           }
         />
       ) : (
         <View style={styles.emptyState}>
           <Text style={styles.emptyEmoji}>🔍</Text>
-          <Text style={styles.emptyTitle}>Search your links</Text>
-          <Text style={styles.emptySubtitle}>Type to search by title, or use filters below</Text>
+          <Text style={styles.emptyTitle}>{t('search.startTyping')}</Text>
+          <Text style={styles.emptySubtitle}>{t('search.searchYourLinks')}</Text>
         </View>
       )}
     </View>

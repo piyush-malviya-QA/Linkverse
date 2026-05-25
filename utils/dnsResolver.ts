@@ -1,19 +1,27 @@
-const PRIVATE_IP_RE = /^(127\.|10\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.|0\.0\.0\.0|::1$|fc00:|fd)/;
+import ipaddr from 'ipaddr.js';
+import { TTLCache } from './cache';
+
+const dnsCache = new TTLCache<string>(24 * 60 * 60 * 1000, 1000); // 24h TTL
 
 function isPrivateIP(ip: string): boolean {
-  return PRIVATE_IP_RE.test(ip);
+  try {
+    const addr = ipaddr.process(ip); // handles IPv4-mapped IPv6 too
+    const range = addr.range();
+    return range === 'private'
+      || range === 'loopback'
+      || range === 'linkLocal'
+      || range === 'uniqueLocal'
+      || range === 'unspecified';
+  } catch {
+    return false;
+  }
 }
-
-const dnsCache = new Map<string, { ip: string; timestamp: number }>();
-const DNS_TTL_MS = 24 * 60 * 60 * 1000;
 
 export async function resolveDNSHost(url: string): Promise<string> {
   const { hostname } = new URL(url);
 
   const cached = dnsCache.get(hostname);
-  if (cached && Date.now() - cached.timestamp < DNS_TTL_MS) {
-    return cached.ip;
-  }
+  if (cached) return cached;
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 4000);
@@ -32,7 +40,7 @@ export async function resolveDNSHost(url: string): Promise<string> {
     if (!ip) return hostname;
     if (isPrivateIP(ip)) throw new Error('URL resolves to a private address');
 
-    dnsCache.set(hostname, { ip, timestamp: Date.now() });
+    dnsCache.set(hostname, ip);
     return ip;
   } catch (e) {
     if ((e as Error).message === 'URL resolves to a private address') throw e;

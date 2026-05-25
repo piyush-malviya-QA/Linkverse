@@ -1,0 +1,14 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Run Android" type="js.build_tools.npm">
+    <package-json value="$PROJECT_DIR$/package.json" />
+    <command value="run" />
+    <scripts>
+      <script value="android" />
+    </scripts>
+    <node-interpreter value="project" />
+    <envs>
+      <env name="SENTRY_DISABLE_AUTO_UPLOAD" value="true" />
+    </envs>
+    <method v="2" />
+  </configuration>
+</component>

@@ -19,7 +19,7 @@
               "com.save.linkverse"
             ]
           }
-        ],
+        ]
       }
     },
     "android": {
@@ -83,7 +83,8 @@
       ],
       "./plugins/withShareIntentFix",
       "./plugins/withShareDialogActivity",
-      "./plugins/withNativeShareFix"
+      "./plugins/withNativeShareFix",
+      "expo-localization"
     ],
     "experiments": {
       "typedRoutes": true

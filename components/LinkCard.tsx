@@ -5,6 +5,7 @@ import { Link } from '../interfaces/interfaces';
 import { N } from '../constants/theme';
 import { useResponsiveSize } from '../utils/responsive';
 import { decodeHtmlEntities } from '../utils/sanitizeText';
+import i18n from '../locales';
 
 interface LinkRowProps {
   link: Link;
@@ -41,10 +42,10 @@ export function getSavedAtLabel(createdAt: string): string {
   const day = getSavedDay(createdAt);
   const saved = new Date(createdAt);
   if (day === 'today') {
-    return saved.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    return saved.toLocaleTimeString(i18n.language || 'en-US', { hour: 'numeric', minute: '2-digit' });
   }
-  if (day === 'yesterday') return 'Yesterday';
-  return saved.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  if (day === 'yesterday') return i18n.t('components.linkRow.yesterday');
+  return saved.toLocaleDateString(i18n.language || 'en-US', { month: 'short', day: 'numeric' });
 }
 
 export const LinkCard: React.FC<LinkRowProps> = ({ link, onOpen }) => {

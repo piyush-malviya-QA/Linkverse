@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { View, TextInput, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { N } from '../constants/theme';
+import { useTranslation } from 'react-i18next';
 
 interface SearchBarProps {
   onSearch: (query: string) => void;
@@ -9,7 +10,8 @@ interface SearchBarProps {
   debounceMs?: number;
 }
 
-export function SearchBar({ onSearch, placeholder = 'Search by title...', debounceMs = 200 }: SearchBarProps) {
+export function SearchBar({ onSearch, placeholder, debounceMs = 200 }: SearchBarProps) {
+  const { t } = useTranslation();
   const [text, setText] = useState('');
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -34,7 +36,7 @@ export function SearchBar({ onSearch, placeholder = 'Search by title...', deboun
       <TextInput
         value={text}
         onChangeText={setText}
-        placeholder={placeholder}
+        placeholder={placeholder ?? t('search.placeholder')}
         placeholderTextColor={N.inkFaint}
         style={styles.input}
         autoCapitalize="none"

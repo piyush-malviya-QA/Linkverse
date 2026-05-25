@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+
 const CDN_EXPIRY_INDICATORS = [
     'Expires',
     'Signature',
@@ -49,7 +51,7 @@ function hasExpiryParams(url: URL): boolean {
 
 function isCdnDomain(url: URL): boolean {
     const hostname = url.hostname.toLowerCase();
-    return CDN_DOMAINS.some(domain => hostname.endsWith(domain) || hostname.includes(domain));
+    return CDN_DOMAINS.some(domain => hostname === domain || hostname.endsWith('.' + domain));
 }
 
 export function isSvgUrl(url: string): boolean {
@@ -69,9 +71,10 @@ export function getValidThumbnail(imageUrl: string | null | undefined, domain: s
 
     console.log('[imageValidator] ▶ checking:', imageUrl);
 
-    if (isSvgUrl(imageUrl)) {
-        console.log('[imageValidator] ✗ SVG image rejected (not renderable on Android)');
-        return undefined;
+    if (Platform.OS === 'android' && isSvgUrl(imageUrl)) {
+        const proxied = proxySvgForAndroid(imageUrl, 256);
+        console.log('[imageValidator] SVG on Android → proxying via weserv:', proxied);
+        return proxied;
     }
 
     try {
@@ -93,6 +96,10 @@ export function getValidThumbnail(imageUrl: string | null | undefined, domain: s
         console.warn('[imageValidator] ✗ failed to parse image URL, rejecting:', e);
         return undefined;
     }
+}
+
+export function proxySvgForAndroid(svgUrl: string, size = 256): string {
+    return `https://images.weserv.nl/?url=${encodeURIComponent(svgUrl)}&output=png&w=${size}&h=${size}`;
 }
 
 export function getFallbackThumbnail(domain: string): string {

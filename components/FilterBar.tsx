@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
 import { N } from '../constants/theme';
 import { FilterDropdown } from './FilterDropdown';
@@ -10,10 +11,10 @@ interface FilterBarProps {
   collections: Collection[];
   domains: string[];
   selectedTag: string | null;
-  selectedCollectionId: string | null | undefined;
+  selectedCollectionId: string | null;
   selectedDomain: string | null;
   onTagChange: (tag: string | null) => void;
-  onCollectionChange: (id: string | null | undefined) => void;
+  onCollectionChange: (id: string | null) => void;
   onDomainChange: (domain: string | null) => void;
   onClearAll: () => void;
 }
@@ -24,7 +25,8 @@ export function FilterBar({
   onTagChange, onCollectionChange, onDomainChange,
   onClearAll,
 }: FilterBarProps) {
-  const hasActiveFilter = selectedTag !== null || selectedCollectionId !== undefined || selectedDomain !== null;
+  const { t } = useTranslation();
+  const hasActiveFilter = selectedTag !== null || selectedCollectionId !== null || selectedDomain !== null;
 
   const tagOptions = useMemo(() => tags.map(t => ({ id: t, label: t })), [tags]);
   const collectionOptions = useMemo(() =>
@@ -41,15 +43,15 @@ export function FilterBar({
     <View style={styles.container}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
         <FilterDropdown
-          label="Tag" icon="pricetag-outline"
+          label={t('components.filterBar.tag')} icon="pricetag-outline"
           options={tagOptions} selectedId={selectedTag} onSelect={onTagChange}
         />
         <FilterDropdown
-          label="Collection" icon="folder-outline"
+          label={t('components.filterBar.collection')} icon="folder-outline"
           options={collectionOptions} selectedId={selectedCollectionId} onSelect={onCollectionChange}
         />
         <FilterDropdown
-          label="Domain" icon="globe-outline"
+          label={t('components.filterBar.domain')} icon="globe-outline"
           options={domainOptions} selectedId={selectedDomain} onSelect={onDomainChange}
         />
       </ScrollView>
@@ -57,7 +59,7 @@ export function FilterBar({
       {hasActiveFilter && (
         <TouchableOpacity onPress={onClearAll} activeOpacity={0.6} style={styles.clearAllBtn}>
           <Ionicons name="close-circle-outline" size={16} color={N.accent} />
-          <Text style={styles.clearAllText}>Clear</Text>
+          <Text style={styles.clearAllText}>{t('components.filterBar.clear')}</Text>
         </TouchableOpacity>
       )}
     </View>

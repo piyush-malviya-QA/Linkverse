@@ -1,4 +1,7 @@
 import { getHeadersWithUserAgent } from './userAgentManager';
+import { fetchWithTimeout } from './fetchUtils';
+import { TTLCache } from './cache';
+import { getDomain } from './urlUtils';
 
 const SHORTENER_DOMAINS = new Set([
     'bit.ly', 't.co', 'tinyurl.com', 'ow.ly', 'rebrand.ly',
@@ -10,13 +13,12 @@ const SHORTENER_DOMAINS = new Set([
 const FIRST_ATTEMPT_TIMEOUT_MS = 5000;
 const RETRY_TIMEOUT_MS = 10000;
 
+// 5-minute cache — avoids re-resolving the same shortener on every edit/retry
+const resolveCache = new TTLCache<{ status: number; responseURL: string }>(5 * 60 * 1000, 200);
+
 function isShortenerDomain(url: string): boolean {
-    try {
-        const hostname = new URL(url).hostname.toLowerCase().replace(/^www\./, '');
-        return SHORTENER_DOMAINS.has(hostname);
-    } catch {
-        return false;
-    }
+    const hostname = getDomain(url);
+    return hostname ? SHORTENER_DOMAINS.has(hostname) : false;
 }
 
 function evaluateStatus(code: number): {
@@ -36,49 +38,33 @@ function evaluateStatus(code: number): {
     return { status: 'unknown', httpStatus: code, isAuthGated: false };
 }
 
-function doXHR(url: string, timeoutMs: number): Promise<{ status: number; responseURL: string }> {
-    return new Promise((resolve, reject) => {
-        const xhr = new XMLHttpRequest();
-
-        const timer = setTimeout(() => {
-            xhr.abort();
-            reject(new Error('XHR timeout'));
-        }, timeoutMs);
-
-        xhr.onreadystatechange = () => {
-            if (xhr.readyState === XMLHttpRequest.HEADERS_RECEIVED) {
-                clearTimeout(timer);
-                xhr.abort();
-                resolve({
-                    status: xhr.status,
-                    responseURL: xhr.responseURL || url,
-                });
-            }
-        };
-
-        xhr.onerror = () => {
-            clearTimeout(timer);
-            resolve({ status: 0, responseURL: url });
-        };
-
-        xhr.ontimeout = () => {
-            clearTimeout(timer);
-            reject(new Error('XHR timeout'));
-        };
-
-        xhr.open('GET', url, true);
-        const headers = getHeadersWithUserAgent();
-        Object.entries(headers).forEach(([key, value]) => {
-            xhr.setRequestHeader(key, value);
-        });
-        xhr.send();
+async function doFetch(url: string, timeoutMs: number): Promise<{ status: number; responseURL: string }> {
+    const response = await fetchWithTimeout(url, timeoutMs, {
+        method: 'HEAD',
+        redirect: 'follow',
+        headers: getHeadersWithUserAgent(),
     });
+
+    // Some sites (e.g. Facebook) block HEAD with 403 but serve the page fine via GET.
+    // Retry with GET so we get the real status and the correct resolved URL.
+    if (response.status === 403) {
+        const getResponse = await fetchWithTimeout(url, timeoutMs, {
+            method: 'GET',
+            redirect: 'follow',
+            headers: { ...getHeadersWithUserAgent(), 'Accept-Encoding': 'identity' },
+        });
+        return { status: getResponse.status, responseURL: getResponse.url || url };
+    }
+
+    return { status: response.status, responseURL: response.url || url };
 }
 
-function xhrWithRetry(url: string): Promise<{ status: number; responseURL: string }> {
-    return doXHR(url, FIRST_ATTEMPT_TIMEOUT_MS).catch(() => {
-        return doXHR(url, RETRY_TIMEOUT_MS);
-    });
+async function fetchWithRetry(url: string): Promise<{ status: number; responseURL: string }> {
+    try {
+        return await doFetch(url, FIRST_ATTEMPT_TIMEOUT_MS);
+    } catch {
+        return doFetch(url, RETRY_TIMEOUT_MS);
+    }
 }
 
 export async function resolveUrl(url: string): Promise<{
@@ -90,16 +76,23 @@ export async function resolveUrl(url: string): Promise<{
     isAuthGated: boolean;
 }> {
     console.log('[resolveUrl] ▶ input:', url);
-    console.log('[resolveUrl] input length:', url.length);
     const isShortened = isShortenerDomain(url);
     console.log('[resolveUrl] isShortened:', isShortened);
 
+    const cached = resolveCache.get(url);
+    if (cached) {
+        console.log('[resolveUrl] cache hit');
+        const evalResult = evaluateStatus(cached.status);
+        return { resolvedUrl: cached.responseURL, originalUrl: url, isShortened, ...evalResult };
+    }
+
     try {
-        console.log('[resolveUrl] attempting XHR request...');
-        const result = await xhrWithRetry(url);
-        console.log('[resolveUrl] XHR response status:', result.status, 'responseURL:', result.responseURL);
+        console.log('[resolveUrl] attempting fetch...');
+        const result = await fetchWithRetry(url);
+        console.log('[resolveUrl] status:', result.status, 'resolvedUrl:', result.responseURL);
+        resolveCache.set(url, result);
         const evalResult = evaluateStatus(result.status);
-        console.log('[resolveUrl]', result.status >= 200 && result.status < 400 ? '✓' : '✗', 'status:', evalResult.status, 'httpStatus:', evalResult.httpStatus, 'resolvedUrl:', result.responseURL);
+        console.log('[resolveUrl]', evalResult.status === 'ok' ? '✓' : '✗', 'status:', evalResult.status);
         return {
             resolvedUrl: result.responseURL,
             originalUrl: url,
@@ -107,7 +100,7 @@ export async function resolveUrl(url: string): Promise<{
             ...evalResult,
         };
     } catch (e) {
-        console.warn('[resolveUrl] XHR attempt failed, error:', e);
+        console.warn('[resolveUrl] fetch failed:', e);
         return {
             resolvedUrl: url,
             originalUrl: url,
@@ -125,7 +118,7 @@ export async function checkUrlStatus(url: string): Promise<{
     isAuthGated: boolean;
 }> {
     try {
-        const result = await xhrWithRetry(url);
+        const result = await fetchWithRetry(url);
         return evaluateStatus(result.status);
     } catch {
         return { status: 'unknown', httpStatus: 0, isAuthGated: false };

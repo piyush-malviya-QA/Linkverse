@@ -1,11 +1,20 @@
 import { Stack, router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Platform, View, Text } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import * as Device from 'expo-device';
-import * as Notifications from 'expo-notifications';
+import { I18nextProvider } from 'react-i18next';
+import i18n, { initLanguage } from '@/locales';
 import * as BackgroundTask from 'expo-background-task';
+import * as Font from 'expo-font';
+
+let Notifications: typeof import('expo-notifications') | null = null;
+try {
+  Notifications = require('expo-notifications');
+} catch {
+  // expo-notifications unavailable in Expo Go on Android SDK 53+
+}
 import '../utils/polyfills';
 import './quicksaveEntry';
 import { setupDeepLinking, setupShareIntents } from '../utils/shareHandler';
@@ -29,7 +38,7 @@ Sentry.init({
   // spotlight: __DEV__,
 });
 
-Notifications.setNotificationHandler({
+Notifications?.setNotificationHandler({
   handleNotification: async () => ({
     shouldShowAlert: true,
     shouldPlaySound: false,
@@ -40,9 +49,10 @@ Notifications.setNotificationHandler({
 });
 
 async function requestNotificationPermission(): Promise<void> {
+  if (!Notifications) return;
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync('default', {
-      name: 'Default',
+      name: i18n.t('notifications.channelName'),
       importance: Notifications.AndroidImportance.DEFAULT,
     });
   }
@@ -64,16 +74,20 @@ async function requestBackgroundTaskPermission(): Promise<boolean> {
 }
 
 export default Sentry.wrap(function RootLayout() {
-  const [isEmulator, setIsEmulator] = useState(false);
   const [dbInitError, setDbInitError] = useState<string | null>(null);
+  const { t } = useTranslation();
 
   useEffect(() => {
-    if (!Device.isDevice) {
-      setIsEmulator(true);
-    }
+    Font.loadAsync({
+      'Satoshi-Variable': require('../assets/fonts/Satoshi-Variable.ttf'),
+      'Satoshi-VariableItalic': require('../assets/fonts/Satoshi-VariableItalic.ttf'),
+      'Satoshi-Regular': require('../assets/fonts/Satoshi-Regular.otf'),
+      'Satoshi-Bold': require('../assets/fonts/Satoshi-Bold.otf'),
+    }).catch(err => console.warn('Font loading error:', err));
   }, []);
 
   useEffect(() => {
+    initLanguage().catch(() => {});
     initDb().then(async (justRanV8) => {
       if (justRanV8) {
         try {
@@ -88,12 +102,12 @@ export default Sentry.wrap(function RootLayout() {
       }
     }).catch(err => {
       console.error('[RootLayout] DB init failed:', err);
-      setDbInitError(err instanceof Error ? err.message : 'Database initialization failed');
+      setDbInitError(err instanceof Error ? err.message : t('errors.dbInitFailed'));
     });
     requestNotificationPermission().catch(() => {});
     requestBackgroundTaskPermission().catch(() => {});
 
-    const responseSub = Notifications.addNotificationResponseReceivedListener(response => {
+    const responseSub = Notifications?.addNotificationResponseReceivedListener(response => {
       const data = response.notification.request.content.data as {
         type: 'success' | 'duplicate' | 'failure' | 'resurface' | 'reminder' | 'deadLinks';
         linkId?: string;
@@ -127,42 +141,46 @@ export default Sentry.wrap(function RootLayout() {
 
     return () => {
       clearTimeout(timer);
-      responseSub.remove();
+      responseSub?.remove();
     };
   }, []);
 
   return (
+    <I18nextProvider i18n={i18n}>
     <SafeAreaProvider>
-      {dbInitError && (
-        <View style={styles.errorOverlay}>
-          <Text style={styles.errorTitle}>Database Error</Text>
-          <Text style={styles.errorMessage}>{dbInitError}</Text>
-          <Button
-            label="Retry"
-            variant="primary"
-            onPress={() => {
-              setDbInitError(null);
-              initDb().catch(err => {
-                console.error('[RootLayout] DB retry failed:', err);
-                setDbInitError(err instanceof Error ? err.message : 'Database initialization failed');
-              });
-            }}
-          />
-        </View>
-      )}
-      <GestureHandlerRootView style={styles.root}>
-        <Stack screenOptions={{ headerShown: false }}>
-          <Stack.Screen name="index" options={{ headerShown: false }} />
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="links/[id]" options={{ headerShown: false, animation: 'fade' }} />
-          <Stack.Screen name="quicksave" options={{ headerShown: false }} />
-          <Stack.Screen name="deadlinks" options={{ headerShown: false }} />
-          <Stack.Screen name="resurface" options={{ headerShown: false, animation: 'fade' }} />
-          <Stack.Screen name="addlink" options={{ headerShown: false }} />
-          <Stack.Screen name="settings" options={{ headerShown: false }} />
-        </Stack>
-      </GestureHandlerRootView>
+      <View style={styles.appContainer}>
+        {dbInitError && (
+          <View style={styles.errorOverlay}>
+            <Text style={styles.errorTitle}>{t('errors.dbError')}</Text>
+            <Text style={styles.errorMessage}>{dbInitError}</Text>
+            <Button
+              label={t('common.retry')}
+              variant="primary"
+              onPress={() => {
+                setDbInitError(null);
+                initDb().catch(err => {
+                  console.error('[RootLayout] DB retry failed:', err);
+                  setDbInitError(err instanceof Error ? err.message : t('errors.dbInitFailed'));
+                });
+              }}
+            />
+          </View>
+        )}
+        <GestureHandlerRootView style={styles.root}>
+          <Stack screenOptions={{ headerShown: false }}>
+            <Stack.Screen name="index" options={{ headerShown: false }} />
+            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen name="links/[id]" options={{ headerShown: false, animation: 'fade' }} />
+            <Stack.Screen name="quicksave" options={{ headerShown: false }} />
+            <Stack.Screen name="deadlinks" options={{ headerShown: false }} />
+            <Stack.Screen name="resurface" options={{ headerShown: false, animation: 'fade' }} />
+            <Stack.Screen name="addlink" options={{ headerShown: false }} />
+            <Stack.Screen name="settings" options={{ headerShown: false }} />
+          </Stack>
+        </GestureHandlerRootView>
+      </View>
     </SafeAreaProvider>
+    </I18nextProvider>
   );
   /*
   slide_from_right	Current 
@@ -175,6 +193,10 @@ export default Sentry.wrap(function RootLayout() {
 });
 
 const styles = StyleSheet.create({
+  appContainer: {
+    flex: 1,
+    fontFamily: 'Satoshi-Variable',
+  },
   root: { flex: 1 },
   errorOverlay: {
     position: 'absolute',
