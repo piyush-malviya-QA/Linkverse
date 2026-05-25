@@ -72,8 +72,9 @@ export function getValidThumbnail(imageUrl: string | null | undefined, domain: s
     console.log('[imageValidator] ▶ checking:', imageUrl);
 
     if (Platform.OS === 'android' && isSvgUrl(imageUrl)) {
-        console.log('[imageValidator] ✗ SVG image rejected on Android (not renderable)');
-        return undefined;
+        const proxied = proxySvgForAndroid(imageUrl, 256);
+        console.log('[imageValidator] SVG on Android → proxying via weserv:', proxied);
+        return proxied;
     }
 
     try {
@@ -95,6 +96,10 @@ export function getValidThumbnail(imageUrl: string | null | undefined, domain: s
         console.warn('[imageValidator] ✗ failed to parse image URL, rejecting:', e);
         return undefined;
     }
+}
+
+export function proxySvgForAndroid(svgUrl: string, size = 256): string {
+    return `https://images.weserv.nl/?url=${encodeURIComponent(svgUrl)}&output=png&w=${size}&h=${size}`;
 }
 
 export function getFallbackThumbnail(domain: string): string {
