@@ -47,7 +47,7 @@ async function doFetch(url: string, timeoutMs: number): Promise<{ status: number
 
     // Some sites (e.g. Facebook) block HEAD with 403 but serve the page fine via GET.
     // Retry with GET so we get the real status and the correct resolved URL.
-    if (response.status === 403) {
+    if (response.status !== 200) {
         const getResponse = await fetchWithTimeout(url, timeoutMs, {
             method: 'GET',
             redirect: 'follow',
