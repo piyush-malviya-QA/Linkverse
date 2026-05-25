@@ -13,12 +13,9 @@ import ShareModule from '../modules/share-module';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import validator from 'validator';
-import { fetchLinkMetadata } from '../utils/linkPreview';
+import { analyzeLink } from '../utils/analyzeLink';
 import { Link } from '../interfaces/interfaces';
 import { generateLinkId } from '../utils/idGenerator';
-import { resolveUrl } from '../utils/urlResolver';
-import { fetchOEmbed } from '../utils/oEmbed';
-import { getPlatform } from '../utils/getPlatform';
 import { saveLinkWithDuplicateCheck, getDistinctTags, waitForDb, getCollectionById, findByUrl } from '../utils/db';
 import { TagInput } from '../components/TagInput';
 import { CollectionPicker } from '../components/CollectionPicker';
@@ -31,8 +28,6 @@ import { Button } from '../components/Button';
 import { PreviewCardSkeleton } from '../components/PreviewCardSkeleton';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { scheduleLinkReminder } from '../utils/notificationScheduler';
-import { cleanUrl } from '../utils/urlCleaner';
-import { getValidThumbnail, getFallbackThumbnail, isSvgUrl } from '../utils/imageValidator';
 import { useTranslation } from 'react-i18next';
 
 type Phase = 'idle' | 'analyzing' | 'ready' | 'saving';
@@ -99,90 +94,33 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
         return;
       }
 
-      const cleanedUrl = cleanUrl(formatted);
-      console.log('[quicksave analyze] cleanedUrl:', cleanedUrl);
+      const result = await analyzeLink(formatted);
 
-      const { resolvedUrl, originalUrl, isShortened, status, httpStatus, isAuthGated } = await resolveUrl(cleanedUrl);
-      console.log('[quicksave analyze] resolveUrl → resolvedUrl:', resolvedUrl, '| originalUrl:', originalUrl, '| isShortened:', isShortened, '| status:', status, '| httpStatus:', httpStatus, '| isAuthGated:', isAuthGated);
-
-      const cleanedResolved = cleanUrl(resolvedUrl);
-      console.log('[quicksave analyze] cleanedResolved:', cleanedResolved);
-
-      const [existing, existingResolved, oEmbed] = await Promise.all([
-        findByUrl(cleanedUrl),
-        findByUrl(cleanedResolved),
-        fetchOEmbed(cleanedResolved),
+      const [existing, existingResolved] = await Promise.all([
+        findByUrl(result.cleanedUrl),
+        findByUrl(result.resolvedUrl),
       ]);
-      console.log('[quicksave analyze] findByUrl(original) →', existing ? JSON.stringify(existing) : 'null');
-      if (existing) {
+      if (existing || existingResolved) {
         setError(t('quickSave.alreadySaved'));
         setPhase('idle');
         return;
-      }
-
-      console.log('[quicksave analyze] findByUrl(resolved) →', existingResolved ? JSON.stringify(existingResolved) : 'null');
-      if (existingResolved) {
-        setError(t('quickSave.alreadySaved'));
-        setPhase('idle');
-        return;
-      }
-
-      console.log('[quicksave analyze] oEmbed → provider:', oEmbed?.provider, '| title:', oEmbed?.title, '| author:', oEmbed?.author, '| thumbnail:', oEmbed?.thumbnail);
-
-      let pTitle = t('notifications.fallbackTitle');
-      let pDesc = '';
-      let pImage: string | null = null;
-      let favicon: string | null = null;
-      let oEmbedAuthor: string | null = null;
-
-      if (oEmbed) {
-        oEmbedAuthor = oEmbed.author;
-        pTitle = oEmbed.title || t('notifications.fallbackTitle');
-        pImage = oEmbed.thumbnail;
-      } else {
-        console.log('[quicksave analyze] oEmbed → no provider matched, falling back to streaming parser');
-        try {
-          const result = await fetchLinkMetadata(cleanedResolved);
-          console.log('[quicksave analyze] linkPreview → title:', result.title, '| description:', result.description, '| images:', result.images, '| favicons:', result.favicons);
-          pTitle = result.title || t('notifications.fallbackTitle');
-          pDesc = result.description || '';
-          pImage = result.images?.[0] || null;
-          favicon = result.favicons?.[0] || null;
-        } catch (e) {
-          console.warn('[quicksave analyze] linkPreview failed:', e);
-        }
       }
 
       if (!isMountedRef.current) return;
 
-      let domain = 'unknown';
-      try {
-        domain = new URL(cleanedResolved).hostname.replace(/^www\./, '');
-      } catch (e) {
-        console.warn('[quicksave analyze] failed to extract domain from:', cleanedResolved, e);
-        domain = new URL(cleanedUrl).hostname.replace(/^www\./, '');
-      }
-      const platformInfo = getPlatform(cleanedResolved);
-      console.log('[quicksave analyze] platform → domain:', domain, '| platform:', platformInfo?.name ?? 'none');
-
-      const validImage = getValidThumbnail(pImage, domain);
-      const finalImage = validImage || undefined;
-      const finalFavicon = (favicon && !isSvgUrl(favicon)) ? favicon : getFallbackThumbnail(domain);
-      console.log('[quicksave analyze] thumbnail → validImage:', validImage ?? 'none (using fallback)', '| favicon:', finalFavicon);
-
       const previewData: Partial<Link> = {
         id: await generateLinkId(),
-        title: pTitle,
-        description: pDesc,
-        author: oEmbedAuthor ?? undefined,
-        url: cleanedResolved,
-        originalUrl: originalUrl !== cleanedResolved ? originalUrl : undefined,
-        status: isAuthGated ? 'unknown' : status,
-        domain,
-        platform: platformInfo?.name,
-        platformIcon: platformInfo?.icon,
-        image: finalImage,
-        favicon: finalFavicon,
+        title: result.title,
+        description: result.description,
+        author: result.author,
+        url: result.resolvedUrl,
+        originalUrl: result.originalUrl !== result.resolvedUrl ? result.originalUrl : undefined,
+        status: result.isAuthGated ? 'unknown' : result.status,
+        domain: result.domain,
+        platform: result.platform,
+        platformIcon: result.platformIcon,
+        image: result.image,
+        favicon: result.favicon,
         createdAt: new Date().toISOString(),
       };
       console.log('[quicksave analyze] ◀ final data:', JSON.stringify(previewData, null, 2));

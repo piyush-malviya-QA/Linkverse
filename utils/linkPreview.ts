@@ -1,22 +1,19 @@
-import { load } from 'cheerio';
-import { resolveDNSHost } from './dnsResolver';
+import { Parser, DomHandler } from 'htmlparser2';
+import { findAll, getElementsByTagName, getAttributeValue, textContent } from 'domutils';
+import normalizeUrl from 'normalize-url';
 import { getHeadersWithUserAgent } from './userAgentManager';
 import { decodeHtmlEntities } from './sanitizeText';
+import { TTLCache } from './cache';
 import i18n from '../locales';
 
 const HEAD_END_RE = /<\/head\s*>/i;
 const BUFFER_LIMIT = 65536; // 64KB safety cap
-const CACHE_TTL = 3_600_000; // 1 hour
 const FETCH_TIMEOUT = 10000; // 10s
 
 // ── Cache ───────────────────────────────────────────────────────────────────
 
-interface CacheEntry<T> {
-  data: T;
-  expires: number;
-}
-
-const cache = new Map<string, CacheEntry<LinkPreviewResult>>();
+const cache = new TTLCache<LinkPreviewResult>(3_600_000, 500); // 1h TTL, max 500 entries
+const inFlight = new Map<string, Promise<LinkPreviewResult>>();
 
 // ── Types ───────────────────────────────────────────────────────────────────
 
@@ -25,17 +22,85 @@ export interface LinkPreviewResult {
   description: string;
   images: string[];
   favicons: string[];
+  author?: string;
 }
 
-// ── Regex patterns (fast path) ──────────────────────────────────────────────
+// ── Regex helpers ───────────────────────────────────────────────────────────
+// Each metaRe covers both attribute orderings: property/name before content, and content before property/name.
 
-const OG_TITLE_RE = /<meta[^>]+(?:property|name)=["']og:title["'][^>]+content=["']([^"']+)["']/i;
-const OG_DESC_RE = /<meta[^>]+(?:property|name)=["']og:description["'][^>]+content=["']([^"']+)["']/i;
-const OG_IMAGE_RE = /<meta[^>]+(?:property|name)=["']og:image["'][^>]+content=["']([^"']+)["']/i;
-const META_DESC_RE = /<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i;
-const TITLE_TAG_RE = /<title[^>]*>([\s\S]*?)<\/title>/i;
-const FAVICON_RE = /<link[^>]+rel=["'](?:icon|shortcut icon|apple-touch-icon)["'][^>]+href=["']([^"']+)["']/i;
-const FAVICON_RE_ALT = /<link[^>]+href=["']([^"']+)["'][^>]+rel=["'](?:icon|shortcut icon|apple-touch-icon)["']/i;
+function metaRe(attr: string): RegExp {
+  return new RegExp(
+    `<meta[^>]+(?:` +
+      `(?:property|name)=["']${attr}["'][^>]+content=["']([^"']+)["']` +
+      `|content=["']([^"']+)["'][^>]+(?:property|name)=["']${attr}["']` +
+    `)`,
+    'i'
+  );
+}
+
+function metaMatch(head: string, re: RegExp): string {
+  const m = head.match(re);
+  return m ? (m[1] ?? m[2] ?? '') : '';
+}
+
+// ── OG tag patterns ─────────────────────────────────────────────────────────
+
+const OG_TITLE_RE        = metaRe('og:title');
+const OG_DESC_RE         = metaRe('og:description');
+const OG_IMAGE_RE        = metaRe('og:image');
+const OG_ARTICLE_AUTH_RE = metaRe('og:article:author');
+const META_DESC_RE       = metaRe('description');
+const META_AUTHOR_RE     = metaRe('author');
+const TITLE_TAG_RE       = /<title[^>]*>([\s\S]*?)<\/title>/i;
+const FAVICON_RE         = /<link[^>]+rel=["'](?:icon|shortcut icon|apple-touch-icon)["'][^>]+href=["']([^"']+)["']/i;
+const FAVICON_RE_ALT     = /<link[^>]+href=["']([^"']+)["'][^>]+rel=["'](?:icon|shortcut icon|apple-touch-icon)["']/i;
+
+// ── Twitter Card patterns ───────────────────────────────────────────────────
+
+const TW_TITLE_RE   = metaRe('twitter:title');
+const TW_DESC_RE    = metaRe('twitter:description');
+const TW_IMAGE_RE   = metaRe('twitter:image');
+const TW_CREATOR_RE = metaRe('twitter:creator');
+
+// ── JSON-LD ─────────────────────────────────────────────────────────────────
+
+const JSONLD_RE = /<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/i;
+
+interface JsonLdData {
+  title: string;
+  description: string;
+  image: string;
+  author: string;
+}
+
+function extractFromJsonLd(head: string, url: string): Partial<JsonLdData> {
+  const match = head.match(JSONLD_RE);
+  if (!match?.[1]) return {};
+  try {
+    const raw = JSON.parse(match[1]);
+    const data = Array.isArray(raw) ? raw[0] : raw;
+    if (!data || typeof data !== 'object') return {};
+
+    let image = '';
+    if (data.image) {
+      const rawImg = typeof data.image === 'string'
+        ? data.image
+        : (data.image.url ?? (Array.isArray(data.image) ? data.image[0] : ''));
+      if (rawImg) {
+        try { image = new URL(rawImg, url).href; } catch { image = rawImg; }
+      }
+    }
+
+    return {
+      title: data.headline || data.name || '',
+      description: data.description || '',
+      image,
+      author: data.author?.name || (typeof data.author === 'string' ? data.author : ''),
+    };
+  } catch {
+    return {};
+  }
+}
 
 // ── Streaming fetch ─────────────────────────────────────────────────────────
 
@@ -71,48 +136,49 @@ async function fetchHeadOnly(url: string): Promise<string> {
       console.log('[fetchHeadOnly] rotated UA attempt status:', response.status);
     }
 
-    // If response.body is not available (older RN), fall back to text()
     if (!response.body) {
       console.log('[fetchHeadOnly] no response.body, falling back to text()');
       const fullText = await response.text();
       const headMatch = fullText.match(HEAD_END_RE);
       if (headMatch) {
-        console.log('[fetchHeadOnly] found </head> at index:', headMatch.index);
         return fullText.substring(0, headMatch.index! + headMatch[0].length);
       }
-      console.log('[fetchHeadOnly] no </head> found, returning first', BUFFER_LIMIT, 'chars');
       return fullText.substring(0, BUFFER_LIMIT);
     }
 
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
-    let buffer = '';
+    const chunks: string[] = [];
+    let totalLen = 0;
 
     try {
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
 
-        buffer += decoder.decode(value, { stream: true });
+        const chunk = decoder.decode(value, { stream: true });
+        chunks.push(chunk);
+        totalLen += chunk.length;
 
-        if (HEAD_END_RE.test(buffer)) {
+        // Check only the tail to avoid O(n²) full-buffer regex on every chunk
+        const tail = chunks.length > 1 ? chunks[chunks.length - 2] + chunk : chunk;
+        if (HEAD_END_RE.test(tail)) {
           controller.abort();
-          console.log('[fetchHeadOnly] found </head>, buffer size:', buffer.length);
-          return buffer;
+          console.log('[fetchHeadOnly] found </head>, total size:', totalLen);
+          return chunks.join('');
         }
 
-        if (buffer.length > BUFFER_LIMIT) {
+        if (totalLen > BUFFER_LIMIT) {
           controller.abort();
-          console.log('[fetchHeadOnly] hit buffer limit, buffer size:', buffer.length);
-          return buffer;
+          console.log('[fetchHeadOnly] hit buffer limit:', totalLen);
+          return chunks.join('');
         }
       }
     } finally {
       reader.releaseLock();
     }
 
-    console.log('[fetchHeadOnly] stream ended naturally, buffer size:', buffer.length);
-    return buffer;
+    return chunks.join('');
   } catch (e) {
     console.warn('[fetchHeadOnly] ✗ error:', e);
     throw e;
@@ -121,7 +187,7 @@ async function fetchHeadOnly(url: string): Promise<string> {
   }
 }
 
-// ── Regex extraction (fast path) ────────────────────────────────────────────
+// ── URL helper ──────────────────────────────────────────────────────────────
 
 function resolveUrlRelative(relative: string, baseUrl: string): string {
   try {
@@ -131,116 +197,151 @@ function resolveUrlRelative(relative: string, baseUrl: string): string {
   }
 }
 
+// ── Regex extraction (fast path) ────────────────────────────────────────────
+
 function extractWithRegex(head: string, url: string): LinkPreviewResult {
-  let title = '';
-  const ogTitle = head.match(OG_TITLE_RE);
-  if (ogTitle && ogTitle[1]?.trim()) {
-    title = decodeHtmlEntities(ogTitle[1].trim());
-  } else {
-    const titleTag = head.match(TITLE_TAG_RE);
-    if (titleTag && titleTag[1]?.trim()) {
-      title = decodeHtmlEntities(titleTag[1].trim().replace(/\s+/g, ' '));
-    }
-  }
+  // Title: og:title → twitter:title → <title>
+  const rawTitle = metaMatch(head, OG_TITLE_RE) || metaMatch(head, TW_TITLE_RE);
+  const title = rawTitle
+    ? decodeHtmlEntities(rawTitle.trim())
+    : (() => {
+        const t = head.match(TITLE_TAG_RE);
+        return t?.[1]?.trim() ? decodeHtmlEntities(t[1].trim().replace(/\s+/g, ' ')) : '';
+      })();
 
-  let description = '';
-  const ogDesc = head.match(OG_DESC_RE);
-  if (ogDesc && ogDesc[1]?.trim()) {
-    description = decodeHtmlEntities(ogDesc[1].trim());
-  } else {
-    const metaDesc = head.match(META_DESC_RE);
-    if (metaDesc && metaDesc[1]?.trim()) {
-      description = decodeHtmlEntities(metaDesc[1].trim());
-    }
-  }
+  // Description: og:description → twitter:description → meta description
+  const rawDesc = metaMatch(head, OG_DESC_RE)
+    || metaMatch(head, TW_DESC_RE)
+    || metaMatch(head, META_DESC_RE);
+  const description = rawDesc ? decodeHtmlEntities(rawDesc.trim()) : '';
 
+  // Image: og:image → twitter:image
   const images: string[] = [];
-  const ogImage = head.match(OG_IMAGE_RE);
-  if (ogImage && ogImage[1]?.trim()) {
-    images.push(resolveUrlRelative(decodeHtmlEntities(ogImage[1].trim()), url));
+  const rawImage = metaMatch(head, OG_IMAGE_RE) || metaMatch(head, TW_IMAGE_RE);
+  if (rawImage?.trim()) {
+    images.push(resolveUrlRelative(decodeHtmlEntities(rawImage.trim()), url));
   }
 
+  // Favicon
   const favicons: string[] = [];
   const favicon = head.match(FAVICON_RE) || head.match(FAVICON_RE_ALT);
-  if (favicon && favicon[1]?.trim()) {
+  if (favicon?.[1]?.trim()) {
     favicons.push(resolveUrlRelative(decodeHtmlEntities(favicon[1].trim()), url));
   }
 
-  return { title, description, images, favicons };
+  // Author: twitter:creator → og:article:author → meta author
+  const rawAuthor = metaMatch(head, TW_CREATOR_RE)
+    || metaMatch(head, OG_ARTICLE_AUTH_RE)
+    || metaMatch(head, META_AUTHOR_RE);
+  const author = rawAuthor ? decodeHtmlEntities(rawAuthor.trim()) : undefined;
+
+  return { title, description, images, favicons, author };
 }
 
-// ── Cheerio fallback (slow path) ────────────────────────────────────────────
+// ── htmlparser2 fallback (slow path) ────────────────────────────────────────
 
-function extractWithCheerio(head: string, url: string): LinkPreviewResult {
-  const doc = load(`<html><head>${head}</head><body></body></html>`, { baseURI: url });
+function parseHtml(html: string) {
+  const handler = new DomHandler();
+  const parser = new Parser(handler, { decodeEntities: true });
+  parser.write(html);
+  parser.end();
+  return handler.dom;
+}
 
-  let title = doc(`meta[property="og:title"]`).attr('content')
-    || doc(`meta[name="og:title"]`).attr('content')
-    || doc('head > title').text().trim()
-    || '';
+function metaAttr(dom: ReturnType<typeof parseHtml>, attr: string, value: string): string {
+  const metas = findAll(
+    el => el.type === 'tag' && el.name === 'meta'
+      && (getAttributeValue(el, 'property') === value || getAttributeValue(el, 'name') === value),
+    dom
+  );
+  return metas[0] ? (getAttributeValue(metas[0], 'content') ?? '') : '';
+}
 
-  let description = doc(`meta[name="description"]`).attr('content')
-    || doc(`meta[property="og:description"]`).attr('content')
-    || '';
+function linkAttr(dom: ReturnType<typeof parseHtml>, relValue: string): string {
+  const links = findAll(
+    el => el.type === 'tag' && el.name === 'link'
+      && (getAttributeValue(el, 'rel') ?? '').split(/\s+/).some(r => r === relValue),
+    dom
+  );
+  return links[0] ? (getAttributeValue(links[0], 'href') ?? '') : '';
+}
 
-  const images: string[] = [];
-  const ogImage = doc(`meta[property="og:image"]`).attr('content')
-    || doc(`meta[name="og:image"]`).attr('content');
-  if (ogImage) {
-    images.push(resolveUrlRelative(ogImage, url));
+function extractWithHtmlParser(head: string, url: string): LinkPreviewResult {
+  try {
+    const dom = parseHtml(`<html><head>${head}</head><body></body></html>`);
+
+    const title = metaAttr(dom, 'property', 'og:title')
+      || metaAttr(dom, 'name', 'twitter:title')
+      || (() => {
+          const titleEls = getElementsByTagName('title', dom);
+          return titleEls[0] ? textContent(titleEls[0]).trim() : '';
+        })();
+
+    const description = metaAttr(dom, 'property', 'og:description')
+      || metaAttr(dom, 'name', 'twitter:description')
+      || metaAttr(dom, 'name', 'description');
+
+    const images: string[] = [];
+    const ogImage = metaAttr(dom, 'property', 'og:image')
+      || metaAttr(dom, 'name', 'twitter:image');
+    if (ogImage) images.push(resolveUrlRelative(ogImage, url));
+
+    const favicons: string[] = [];
+    const faviconHref = linkAttr(dom, 'apple-touch-icon')
+      || linkAttr(dom, 'icon')
+      || linkAttr(dom, 'shortcut icon');
+    if (faviconHref) favicons.push(resolveUrlRelative(faviconHref, url));
+
+    const author = metaAttr(dom, 'name', 'twitter:creator')
+      || metaAttr(dom, 'property', 'og:article:author')
+      || metaAttr(dom, 'name', 'author')
+      || undefined;
+
+    return { title, description, images, favicons, author: author || undefined };
+  } catch (e) {
+    console.warn('[extractWithHtmlParser] parse error:', e);
+    return { title: '', description: '', images: [], favicons: [] };
   }
-
-  const favicons: string[] = [];
-  const favicon = doc('link[rel="icon"]').attr('href')
-    || doc('link[rel="shortcut icon"]').attr('href')
-    || doc('link[rel="apple-touch-icon"]').attr('href');
-  if (favicon) {
-    favicons.push(resolveUrlRelative(favicon, url));
-  }
-
-  return { title, description, images, favicons };
 }
 
 // ── Parse pipeline ──────────────────────────────────────────────────────────
 
 function parseHead(head: string, url: string): LinkPreviewResult {
   console.log('[parseHead] head length:', head.length);
-  const regexResult = extractWithRegex(head, url);
 
-  if (regexResult.title && regexResult.favicons.length > 0) {
-    console.log('[parseHead] using regex path, title:', regexResult.title);
-    return regexResult;
+  const regexResult = extractWithRegex(head, url);
+  const jsonLd = extractFromJsonLd(head, url);
+
+  // Merge JSON-LD into any gaps left by regex
+  const merged: LinkPreviewResult = {
+    title: regexResult.title || jsonLd.title || '',
+    description: regexResult.description || jsonLd.description || '',
+    images: regexResult.images.length
+      ? regexResult.images
+      : jsonLd.image ? [jsonLd.image] : [],
+    favicons: regexResult.favicons,
+    author: regexResult.author || jsonLd.author || undefined,
+  };
+
+  if (merged.title && merged.favicons.length > 0) {
+    console.log('[parseHead] using regex+jsonld path, title:', merged.title);
+    return merged;
   }
 
-  console.log('[parseHead] regex missing title or favicon, falling back to cheerio');
-  const cheerioResult = extractWithCheerio(head, url);
+  console.log('[parseHead] regex missing title or favicon, falling back to htmlparser2');
+  const cheerioResult = extractWithHtmlParser(head, url);
   return {
-    title: regexResult.title || cheerioResult.title,
-    description: regexResult.description || cheerioResult.description,
-    images: regexResult.images.length ? regexResult.images : cheerioResult.images,
-    favicons: regexResult.favicons.length ? regexResult.favicons : cheerioResult.favicons,
+    title: merged.title || cheerioResult.title,
+    description: merged.description || cheerioResult.description,
+    images: merged.images.length ? merged.images : cheerioResult.images,
+    favicons: merged.favicons.length ? merged.favicons : cheerioResult.favicons,
+    author: merged.author || cheerioResult.author,
   };
 }
 
 // ── Public API ──────────────────────────────────────────────────────────────
 
-export async function fetchLinkMetadata(url: string): Promise<LinkPreviewResult> {
-  console.log('[fetchLinkMetadata] ▶ URL:', url);
-
-  const cached = cache.get(url);
-  if (cached && cached.expires > Date.now()) {
-    console.log('[fetchLinkMetadata] cache hit');
-    return cached.data;
-  }
-  console.log('[fetchLinkMetadata] cache miss');
-
-  try {
-    await resolveDNSHost(url);
-  } catch {
-    console.warn('[fetchLinkMetadata] DNS resolution failed, returning defaults');
-    return { title: i18n.t('notifications.fallbackTitle'), description: '', images: [], favicons: [] };
-  }
-
+async function _fetchLinkMetadata(url: string, cacheKey: string): Promise<LinkPreviewResult> {
   let head: string;
   try {
     head = await fetchHeadOnly(url);
@@ -250,17 +351,33 @@ export async function fetchLinkMetadata(url: string): Promise<LinkPreviewResult>
   }
 
   const result = parseHead(head, url);
-  console.log('[fetchLinkMetadata] ◀ title:', result.title, '| desc:', result.description?.slice(0, 80), '| images:', result.images.length, '| favicons:', result.favicons.length);
+  console.log('[fetchLinkMetadata] ◀ title:', result.title, '| author:', result.author, '| images:', result.images.length, '| favicons:', result.favicons.length);
 
-  cache.set(url, { data: result, expires: Date.now() + CACHE_TTL });
-
+  cache.set(cacheKey, result);
   return result;
 }
 
-export function clearLinkPreviewCache(): void {
-  cache.clear();
-}
+export function fetchLinkMetadata(url: string): Promise<LinkPreviewResult> {
+  console.log('[fetchLinkMetadata] ▶ URL:', url);
 
-export function getCacheSize(): number {
-  return cache.size;
+  let cacheKey = url;
+  try { cacheKey = normalizeUrl(url, { stripWWW: false, removeTrailingSlash: false }); } catch {}
+
+  const cached = cache.get(cacheKey);
+  if (cached) {
+    console.log('[fetchLinkMetadata] cache hit');
+    return Promise.resolve(cached);
+  }
+
+  // Dedup: return existing in-flight promise for the same URL
+  const existing = inFlight.get(cacheKey);
+  if (existing) {
+    console.log('[fetchLinkMetadata] dedup: joining in-flight request');
+    return existing;
+  }
+
+  const promise = _fetchLinkMetadata(url, cacheKey);
+  inFlight.set(cacheKey, promise);
+  promise.finally(() => inFlight.delete(cacheKey));
+  return promise;
 }

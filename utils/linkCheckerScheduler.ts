@@ -1,7 +1,6 @@
 import { getLinks, updateLink } from './db';
 import { checkUrlStatus } from './urlResolver';
 import { Link } from '../interfaces/interfaces';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import i18n from '../locales';
 
 let Notifications: typeof import('expo-notifications') | null = null;
@@ -16,24 +15,12 @@ const BATCH_SIZE = 5;
 const INITIAL_DELAY_MS = 1000;
 const BACKOFF_MULTIPLIER = 2;
 
-const LAST_CHECK_BATCH_KEY = 'last_check_batch';
-
 export async function checkStaleLinks(options: {
   now: Date;
   deadlineMs: number;
   notifyOnDead: boolean;
 }): Promise<{ deadCount: number; totalChecked: number }> {
   const { now, deadlineMs, notifyOnDead } = options;
-
-  const lastBatchRaw = await AsyncStorage.getItem(LAST_CHECK_BATCH_KEY);
-  if (lastBatchRaw) {
-    const lastBatch = new Date(lastBatchRaw).getTime();
-    if (now.getTime() - lastBatch < 30_000) {
-      return { deadCount: 0, totalChecked: 0 };
-    }
-  }
-
-  await AsyncStorage.setItem(LAST_CHECK_BATCH_KEY, now.toISOString());
 
   const links = await getLinks();
   const deadline = now.getTime() + deadlineMs;
@@ -46,9 +33,16 @@ export async function checkStaleLinks(options: {
 
   if (stale.length === 0) return { deadCount: 0, totalChecked: 0 };
 
+  // Shuffle for uniform coverage across the link library each run
+  for (let i = stale.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [stale[i], stale[j]] = [stale[j], stale[i]];
+  }
+
   let newDeadCount = 0;
   let totalChecked = 0;
   let delayMs = INITIAL_DELAY_MS;
+  const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 
   for (let i = 0; i < stale.length; i += BATCH_SIZE) {
     if (Date.now() > deadline) break;
@@ -58,12 +52,18 @@ export async function checkStaleLinks(options: {
       batch.map(async link => {
         try {
           const { status } = await checkUrlStatus(link.url);
-          const lastCheckedAt = new Date().toISOString();
-          const changes: Partial<Link> = { lastCheckedAt };
-          if ((link.status ?? 'unknown') !== status) changes.status = status;
+          const statusChanged = (link.status ?? 'unknown') !== status;
+          const lastChecked = link.lastCheckedAt ? new Date(link.lastCheckedAt).getTime() : 0;
+          const longOverdue = now.getTime() - lastChecked > THIRTY_DAYS_MS;
+
+          if (statusChanged || longOverdue) {
+            const changes: Partial<Link> = { lastCheckedAt: new Date().toISOString() };
+            if (statusChanged) changes.status = status;
+            await updateLink(link.id, changes);
+          }
+
           if (status === 'dead' && link.status !== 'dead') newDeadCount++;
           totalChecked++;
-          await updateLink(link.id, changes);
         } catch (error) {
           console.error('Failed to check link:', link.id, error);
         }

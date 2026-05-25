@@ -19,10 +19,7 @@ import { Ionicons } from '@expo/vector-icons';
 import validator from 'validator';
 import { Link } from '../interfaces/interfaces';
 import { generateLinkId } from '../utils/idGenerator';
-import { fetchLinkMetadata } from '../utils/linkPreview';
-import { resolveUrl } from '../utils/urlResolver';
-import { fetchOEmbed } from '../utils/oEmbed';
-import { getPlatform } from '../utils/getPlatform';
+import { analyzeLink } from '../utils/analyzeLink';
 import { N, letterColor, MONO } from '../constants/theme';
 import { LinearGradient } from 'expo-linear-gradient';
 import { TagInput } from '../components/TagInput';
@@ -30,8 +27,6 @@ import { CollectionPicker } from '../components/CollectionPicker';
 import { prepareResurfaceOnSave } from '../utils/resurfaceEngine';
 import { extractUrl } from '../utils/urlExtractor';
 import { useResponsiveSize } from '../utils/responsive';
-import { cleanUrl } from '../utils/urlCleaner';
-import { getValidThumbnail, getFallbackThumbnail, isSvgUrl } from '../utils/imageValidator';
 import i18n from '../locales';
 import NavBar from '../components/NavBar';
 import OptionCard from '../components/OptionCard';
@@ -142,20 +137,12 @@ export default function AddLink() {
     try {
       console.log('[analyzeUrl] ▶ input:', validation.url);
 
-      const cleanedUrl = cleanUrl(validation.url!);
-      console.log('[analyzeUrl] cleanedUrl:', cleanedUrl);
-
-      const { resolvedUrl, originalUrl, isShortened, status, isAuthGated } = await resolveUrl(cleanedUrl);
+      const result = await analyzeLink(validation.url!);
       if (!isMountedRef.current) return;
-      console.log('[analyzeUrl] resolveUrl → resolvedUrl:', resolvedUrl, '| originalUrl:', originalUrl, '| isShortened:', isShortened, '| status:', status, '| isAuthGated:', isAuthGated);
 
-      const cleanedResolved = cleanUrl(resolvedUrl);
-      console.log('[analyzeUrl] cleanedResolved:', cleanedResolved);
-
-      const [existingByOriginal, existingByResolved, oEmbed] = await Promise.all([
-        findByUrl(cleanedUrl),
-        findByUrl(cleanedResolved),
-        fetchOEmbed(cleanedResolved),
+      const [existingByOriginal, existingByResolved] = await Promise.all([
+        findByUrl(result.cleanedUrl),
+        findByUrl(result.resolvedUrl),
       ]);
       if (existingByOriginal || existingByResolved) {
         setUrlError(t('addLink.duplicate'));
@@ -167,9 +154,7 @@ export default function AddLink() {
         return;
       }
 
-      console.log('[analyzeUrl] status:', status, '| authGated:', isAuthGated);
-
-      if (status === 'dead') {
+      if (result.status === 'dead') {
         if (!ignored) {
           setUrlError(t('addLink.deadUrl'));
           setIsAnalyzing(false);
@@ -178,70 +163,30 @@ export default function AddLink() {
         showSnack(t('addLink.deadSaving'));
       }
 
-      if (isAuthGated) showSnack(t('addLink.authGated'));
+      if (result.isAuthGated) showSnack(t('addLink.authGated'));
 
-      let preview = { title: i18n.t('notifications.fallbackTitle'), description: '', image: null as string | null };
-      let favicon: string | null = null;
-
-      let oEmbedAuthor: string | null = null;
-      if (oEmbed) {
-        console.log('[oEmbed] ✓ provider:', oEmbed.provider, '| title:', oEmbed.title, '| author:', oEmbed.author, '| thumbnail:', oEmbed.thumbnail);
-        oEmbedAuthor = oEmbed.author;
-          preview = {
-            title: oEmbed.title || i18n.t('notifications.fallbackTitle'),
-          description: '',
-          image: oEmbed.thumbnail,
-        };
-      } else {
-        console.log('[oEmbed] ✗ no provider matched — falling back to streaming parser');
-        try {
-          const result = await fetchLinkMetadata(cleanedResolved);
-          console.log('[linkPreview] ✓ title:', result.title, '| description:', result.description, '| images:', result.images, '| favicons:', result.favicons);
-          const isSubstackNote = /substack\.com\/@[^/]+\/note\//.test(cleanedResolved);
-          const firstDescLine = result.description?.split('\n').find(l => l.trim()) || '';
-          preview = {
-            title: isSubstackNote && firstDescLine ? firstDescLine : (result.title || i18n.t('notifications.fallbackTitle')),
-            description: result.description || '',
-            image: result.images?.[0] || null,
-          };
-          favicon = result.favicons?.[0] || null;
-        } catch (e) {
-          console.warn('[linkPreview] ✗ failed:', e);
-        }
-      }
-
-      let domain = 'unknown';
-      try {
-        domain = new URL(cleanedResolved).hostname.replace(/^www\./, '');
-      } catch (e) {
-        console.warn('[analyzeUrl] failed to extract domain from:', cleanedResolved, e);
-        domain = new URL(cleanedUrl).hostname.replace(/^www\./, '');
-      }
-      const platformInfo = getPlatform(cleanedResolved);
-      console.log('[platform] domain:', domain, '| platform:', platformInfo?.name ?? 'none');
-
-      const validImage = getValidThumbnail(preview.image, domain);
-      const finalImage = validImage || undefined;
-      const finalFavicon = (favicon && !isSvgUrl(favicon)) ? favicon : getFallbackThumbnail(domain);
-      console.log('[analyzeUrl] thumbnail → validImage:', validImage ?? 'none (using fallback)', '| favicon:', finalFavicon);
+      // Substack notes: use first line of description as title
+      const isSubstackNote = /substack\.com\/@[^/]+\/note\//.test(result.resolvedUrl);
+      const firstDescLine = result.description?.split('\n').find(l => l.trim()) || '';
+      const finalTitle = isSubstackNote && firstDescLine ? firstDescLine : result.title;
 
       const newLinkData: Partial<Link> = {
         id: await generateLinkId(),
-        title: preview.title,
-        description: preview.description,
-        author: oEmbedAuthor ?? undefined,
-        url: cleanedResolved,
-        originalUrl: originalUrl !== cleanedResolved ? originalUrl : undefined,
-        status,
-        domain,
-        platform: platformInfo?.name,
-        platformIcon: platformInfo?.icon,
-        image: finalImage,
-        favicon: finalFavicon,
+        title: finalTitle,
+        description: result.description,
+        author: result.author,
+        url: result.resolvedUrl,
+        originalUrl: result.originalUrl !== result.resolvedUrl ? result.originalUrl : undefined,
+        status: result.status,
+        domain: result.domain,
+        platform: result.platform,
+        platformIcon: result.platformIcon,
+        image: result.image,
+        favicon: result.favicon,
         createdAt: new Date().toISOString(),
         ignored,
       };
-      console.log('[analyzeUrl]  final data:', JSON.stringify(newLinkData, null, 2));
+      console.log('[analyzeUrl] ◀ final data:', JSON.stringify(newLinkData, null, 2));
 
       if (!isMountedRef.current) return;
       setLinkData(newLinkData);

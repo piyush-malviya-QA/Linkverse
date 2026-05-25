@@ -1,3 +1,5 @@
+import normalizeUrl from 'normalize-url';
+
 const TRACKING_PARAMS = new Set([
     // UTM parameters
     'utm_source',
@@ -67,14 +69,23 @@ export function cleanUrl(url: string): string {
 
             keysToRemove.forEach(key => params.delete(key));
 
-            const cleaned = parsed.toString();
+            const cleaned = normalizeUrl(parsed.toString(), {
+                stripWWW: false,
+                removeTrailingSlash: false,
+                sortQueryParameters: false,
+            });
             const removedCount = keysToRemove.length;
             console.log('[cleanUrl] ◀ removed', removedCount, 'tracking params →', cleaned);
             return cleaned;
         }
 
-        console.log('[cleanUrl] ◀ no query params to clean →', url);
-        return url;
+        const normalized = normalizeUrl(url, {
+            stripWWW: false,
+            removeTrailingSlash: false,
+            sortQueryParameters: false,
+        });
+        console.log('[cleanUrl] ◀ normalized →', normalized);
+        return normalized;
     } catch (e) {
         console.warn('[cleanUrl] ✗ failed to parse URL, returning original:', e);
         return url;

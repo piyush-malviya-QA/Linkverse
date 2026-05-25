@@ -31,9 +31,13 @@ async function backgroundTask(): Promise<BackgroundTask.BackgroundTaskResult> {
 export async function registerBackgroundTask(): Promise<void> {
   TaskManager.defineTask(TASK_NAME, backgroundTask);
 
-  await BackgroundTask.registerTaskAsync(TASK_NAME, {
-    minimumInterval: 1440,
-  });
+  try {
+    await BackgroundTask.registerTaskAsync(TASK_NAME, {
+      minimumInterval: 1440,
+    });
+  } catch (e) {
+    console.warn('[backgroundLinkChecker] failed to register background task:', e);
+  }
 }
 
 export async function unregisterBackgroundTask(): Promise<void> {
