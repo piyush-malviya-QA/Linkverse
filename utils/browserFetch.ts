@@ -63,7 +63,9 @@ export async function browserFetch(
       stopMarker: opts.stopMarker,
       followRedirects: opts.followRedirects ?? true,
     };
-    return BrowserFetchNative.fetch(nativeOpts);
+    const result = await BrowserFetchNative.fetch(nativeOpts);
+    console.log('[browserFetch] protocol:', result.negotiatedProtocol, 'url:', url);
+    return result;
   }
   return nodeFetchAdapter(url, opts);
 }
