@@ -2,7 +2,7 @@ import { Parser, DomHandler } from 'htmlparser2';
 import { findAll, getElementsByTagName, getAttributeValue, textContent } from 'domutils';
 import normalizeUrl from 'normalize-url';
 import { decodeHtmlEntities } from './sanitizeText';
-import { TTLCache } from './cache';
+import { PersistentTTLCache } from './cache';
 import { browserFetch, getCoherentNavigationHeaders } from './browserFetch';
 import i18n from '../locales';
 
@@ -11,7 +11,7 @@ const FETCH_TIMEOUT = 10000; // 10s
 
 // ── Cache ───────────────────────────────────────────────────────────────────
 
-const cache = new TTLCache<LinkPreviewResult>(3_600_000, 500); // 1h TTL, max 500 entries
+const cache = new PersistentTTLCache<LinkPreviewResult>(3_600_000, 500); // 1h TTL, max 500 entries
 const inFlight = new Map<string, Promise<LinkPreviewResult>>();
 
 // ── Types ───────────────────────────────────────────────────────────────────
@@ -335,20 +335,20 @@ async function _fetchLinkMetadata(url: string, cacheKey: string): Promise<LinkPr
   };
 
   console.log('[fetchLinkMetadata] ◀ title:', full.title, '| resolvedUrl:', full.resolvedUrl, '| httpStatus:', full.httpStatus);
-  cache.set(cacheKey, full);
+  await cache.setAsync(cacheKey, full);
   return full;
 }
 
-export function fetchLinkMetadata(url: string): Promise<LinkPreviewResult> {
+export async function fetchLinkMetadata(url: string): Promise<LinkPreviewResult> {
   console.log('[fetchLinkMetadata] ▶ URL:', url);
 
   let cacheKey = url;
   try { cacheKey = normalizeUrl(url, { stripWWW: false, removeTrailingSlash: false }); } catch {}
 
-  const cached = cache.get(cacheKey);
+  const cached = await cache.getAsync(cacheKey);
   if (cached) {
     console.log('[fetchLinkMetadata] cache hit');
-    return Promise.resolve(cached);
+    return cached;
   }
 
   // Dedup: return existing in-flight promise for the same URL

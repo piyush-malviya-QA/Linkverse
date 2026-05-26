@@ -14,6 +14,7 @@ const MIGRATION_KEY_V6 = 'db_migrated_v6';
 const MIGRATION_KEY_V7 = 'db_migrated_v7';
 const MIGRATION_KEY_V8 = 'db_migrated_v8';
 const MIGRATION_KEY_V9 = 'db_migrated_v9';
+const MIGRATION_KEY_V10 = 'db_migrated_v10';
 const LEGACY_FILE_URI = FileSystem.documentDirectory + 'links.json';
 
 let _dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
@@ -74,6 +75,7 @@ export async function initDb(): Promise<boolean> {
   await runMigrationV7(db);
   const justRanV8 = await runMigrationV8(db);
   await runMigrationV9(db);
+  await runMigrationV10(db);
   return justRanV8;
   })();
   return _initPromise;
@@ -300,6 +302,27 @@ async function runMigrationV9(db: SQLite.SQLiteDatabase): Promise<void> {
   }
 
   await AsyncStorage.setItem(MIGRATION_KEY_V9, 'true');
+}
+
+async function runMigrationV10(db: SQLite.SQLiteDatabase): Promise<void> {
+  const already = await AsyncStorage.getItem(MIGRATION_KEY_V10);
+  if (already === 'true') return;
+
+  try {
+    await db.execAsync(`
+      CREATE TABLE IF NOT EXISTS metadata_cache (
+        url_hash TEXT PRIMARY KEY,
+        url      TEXT NOT NULL,
+        data     TEXT NOT NULL,
+        cached_at  INTEGER NOT NULL,
+        expires_at INTEGER NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_metadata_cache_expires ON metadata_cache(expires_at);
+    `);
+  } catch {
+    // Table already exists — safe to ignore
+  }
+  await AsyncStorage.setItem(MIGRATION_KEY_V10, 'true');
 }
 
 function rowToLink(row: Record<string, unknown>): Link {
@@ -694,4 +717,32 @@ export async function getLinksSavedOnDay(targetDate: Date): Promise<Link[]> {
     if (link.status === 'dead' && !link.ignored) return false;
     return true;
   });
+}
+
+export async function getMetadataCache(urlHash: string): Promise<string | null> {
+  const db = await getDb();
+  const row = await db.getFirstAsync<{ data: string }>(
+    'SELECT data FROM metadata_cache WHERE url_hash = ? AND expires_at > ?',
+    [urlHash, Date.now()]
+  );
+  return row?.data ?? null;
+}
+
+export async function setMetadataCache(urlHash: string, url: string, data: string, ttlMs: number): Promise<void> {
+  const db = await getDb();
+  const now = Date.now();
+  await db.runAsync(
+    'INSERT OR REPLACE INTO metadata_cache (url_hash, url, data, cached_at, expires_at) VALUES (?, ?, ?, ?, ?)',
+    [urlHash, url, data, now, now + ttlMs]
+  );
+}
+
+export async function pruneMetadataCache(): Promise<void> {
+  const db = await getDb();
+  await db.runAsync(`
+    DELETE FROM metadata_cache WHERE url_hash NOT IN (
+      SELECT url_hash FROM metadata_cache ORDER BY cached_at DESC LIMIT 2000
+    )
+  `);
+  await db.runAsync('DELETE FROM metadata_cache WHERE expires_at <= ?', [Date.now()]);
 }
