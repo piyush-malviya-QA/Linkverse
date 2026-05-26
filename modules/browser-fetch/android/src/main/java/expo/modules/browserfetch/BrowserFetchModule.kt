@@ -1,0 +1,208 @@
+package expo.modules.browserfetch
+
+import android.util.Log
+import expo.modules.kotlin.Promise
+import expo.modules.kotlin.modules.Module
+import expo.modules.kotlin.modules.ModuleDefinition
+import expo.modules.kotlin.records.Field
+import expo.modules.kotlin.records.Record
+import org.chromium.net.CronetEngine
+import org.chromium.net.CronetException
+import org.chromium.net.UrlRequest
+import org.chromium.net.UrlResponseInfo
+import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+
+private const val TAG = "BrowserFetch"
+private const val DEFAULT_TIMEOUT_MS = 10_000L
+private const val DEFAULT_MAX_BYTES = 256 * 1024  // 256 KB
+private const val READ_BUFFER_BYTES = 16 * 1024   // 16 KB per read
+
+class BrowserFetchOptions : Record {
+  @Field var url: String = ""
+  @Field var method: String? = null
+  @Field var headers: Map<String, String>? = null
+  @Field var timeoutMs: Double? = null
+  @Field var maxBytes: Double? = null
+  @Field var stopMarker: String? = null
+  @Field var followRedirects: Boolean? = null
+}
+
+class BrowserFetchModule : Module() {
+  override fun definition() = ModuleDefinition {
+    Name("BrowserFetch")
+
+    AsyncFunction("fetch") { opts: BrowserFetchOptions, promise: Promise ->
+      try {
+        execute(opts, promise)
+      } catch (t: Throwable) {
+        Log.e(TAG, "fetch threw synchronously", t)
+        promise.reject("BROWSER_FETCH_ERROR", t.message ?: "unknown", t)
+      }
+    }
+  }
+
+  // Cronet engine is expensive to build and intended to be reused across
+  // requests. Lazy + @Volatile gives us a single instance per process.
+  private val engine: CronetEngine by lazy {
+    val ctx = appContext.reactContext
+      ?: throw IllegalStateException("BrowserFetch: no react context to build CronetEngine")
+    CronetEngine.Builder(ctx)
+      .enableHttp2(true)
+      .enableQuic(true)
+      .enableBrotli(true)
+      .setUserAgent("")  // empty -> Cronet won't append its own UA; caller's UA wins
+      .build()
+  }
+
+  private val executor = Executors.newCachedThreadPool()
+  private val timeoutScheduler: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor()
+
+  private fun execute(opts: BrowserFetchOptions, promise: Promise) {
+    val url = opts.url
+    if (url.isEmpty()) {
+      promise.reject("BROWSER_FETCH_ERROR", "url is required", null)
+      return
+    }
+
+    val method = (opts.method ?: "GET").uppercase()
+    val headers = opts.headers ?: emptyMap()
+    val timeoutMs = opts.timeoutMs?.toLong() ?: DEFAULT_TIMEOUT_MS
+    val maxBytes = opts.maxBytes?.toInt() ?: DEFAULT_MAX_BYTES
+    val stopMarker = opts.stopMarker
+    val followRedirects = opts.followRedirects ?: true
+
+    val resolved = AtomicBoolean(false)
+    val callback = StreamingCallback(
+      promise = promise,
+      maxBytes = maxBytes,
+      stopMarker = stopMarker,
+      followRedirects = followRedirects,
+      resolved = resolved,
+    )
+
+    val builder = engine.newUrlRequestBuilder(url, callback, executor)
+      .setHttpMethod(method)
+    for ((k, v) in headers) builder.addHeader(k, v)
+    val request = builder.build()
+    callback.request = request
+
+    val timeoutFuture = timeoutScheduler.schedule({
+      if (resolved.compareAndSet(false, true)) {
+        Log.w(TAG, "request timeout after ${timeoutMs}ms: $url")
+        request.cancel()
+        promise.reject("BROWSER_FETCH_TIMEOUT", "request timed out after ${timeoutMs}ms", null)
+      }
+    }, timeoutMs, TimeUnit.MILLISECONDS)
+    callback.timeoutFuture = timeoutFuture
+
+    request.start()
+  }
+
+  private class StreamingCallback(
+    val promise: Promise,
+    val maxBytes: Int,
+    val stopMarker: String?,
+    val followRedirects: Boolean,
+    val resolved: AtomicBoolean,
+  ) : UrlRequest.Callback() {
+    var request: UrlRequest? = null
+    var timeoutFuture: java.util.concurrent.ScheduledFuture<*>? = null
+    private val buffer = ByteArrayOutputStream()
+    private val aborted = AtomicBoolean(false)
+
+    override fun onRedirectReceived(
+      request: UrlRequest,
+      info: UrlResponseInfo,
+      newLocationUrl: String,
+    ) {
+      if (followRedirects) request.followRedirect() else request.cancel()
+    }
+
+    override fun onResponseStarted(request: UrlRequest, info: UrlResponseInfo) {
+      request.read(ByteBuffer.allocateDirect(READ_BUFFER_BYTES))
+    }
+
+    override fun onReadCompleted(
+      request: UrlRequest,
+      info: UrlResponseInfo,
+      byteBuffer: ByteBuffer,
+    ) {
+      byteBuffer.flip()
+      val len = byteBuffer.remaining()
+      val bytes = ByteArray(len)
+      byteBuffer.get(bytes)
+      buffer.write(bytes)
+
+      if (stopMarker != null) {
+        // Cheap-ish: only scan the latest window (marker + new chunk) instead
+        // of the whole buffer. The marker is typically </head> (~7 bytes), so
+        // we only need to look at the last (chunk + marker.length) bytes.
+        val all = buffer.toByteArray()
+        val scanStart = (all.size - len - stopMarker.length).coerceAtLeast(0)
+        val tail = String(all, scanStart, all.size - scanStart, Charsets.UTF_8)
+        if (tail.contains(stopMarker)) {
+          aborted.set(true)
+          finish(info)
+          request.cancel()
+          return
+        }
+      }
+
+      if (buffer.size() >= maxBytes) {
+        aborted.set(true)
+        finish(info)
+        request.cancel()
+        return
+      }
+
+      byteBuffer.clear()
+      request.read(byteBuffer)
+    }
+
+    override fun onSucceeded(request: UrlRequest, info: UrlResponseInfo) {
+      finish(info)
+    }
+
+    override fun onFailed(request: UrlRequest, info: UrlResponseInfo?, error: CronetException) {
+      if (!resolved.compareAndSet(false, true)) return
+      timeoutFuture?.cancel(false)
+      Log.w(TAG, "request failed: ${error.message}")
+      promise.reject("BROWSER_FETCH_FAILED", error.message ?: "request failed", error)
+    }
+
+    override fun onCanceled(request: UrlRequest, info: UrlResponseInfo?) {
+      // If we aborted intentionally via stopMarker/maxBytes, finish() already
+      // resolved. Otherwise (timeout, explicit cancel), the timeout path handled it.
+      if (aborted.get()) return
+      if (resolved.compareAndSet(false, true)) {
+        timeoutFuture?.cancel(false)
+        promise.reject("BROWSER_FETCH_CANCELED", "request canceled", null)
+      }
+    }
+
+    private fun finish(info: UrlResponseInfo) {
+      if (!resolved.compareAndSet(false, true)) return
+      timeoutFuture?.cancel(false)
+
+      val body = buffer.toString(Charsets.UTF_8)
+      val headersMap = mutableMapOf<String, String>()
+      for ((k, vs) in info.allHeaders) {
+        if (vs.isNotEmpty()) headersMap[k] = vs.joinToString(", ")
+      }
+
+      val result = mapOf(
+        "status" to info.httpStatusCode,
+        "finalUrl" to info.url,
+        "headers" to headersMap,
+        "body" to body,
+        "negotiatedProtocol" to (info.negotiatedProtocol ?: ""),
+      )
+      promise.resolve(result)
+    }
+  }
+}

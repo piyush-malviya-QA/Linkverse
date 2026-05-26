@@ -1,0 +1,7 @@
+{
+  "name": "browser-fetch",
+  "version": "1.0.0",
+  "description": "Native HTTP client with browser TLS fingerprint (Cronet on Android, curl-impersonate on iOS).",
+  "main": "index.ts",
+  "private": true
+}
