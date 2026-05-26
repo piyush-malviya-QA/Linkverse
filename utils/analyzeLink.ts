@@ -1,5 +1,6 @@
 import { cleanUrl } from './urlCleaner';
-import { resolveUrl } from './urlResolver';
+import { isShortenerDomain } from './urlResolver';
+import type { LinkErrorDetail } from './urlResolver';
 import { fetchOEmbed } from './oEmbed';
 import { fetchLinkMetadata } from './linkPreview';
 import { getPlatform } from './getPlatform';
@@ -15,6 +16,7 @@ export interface AnalysisResult {
   isShortened: boolean;
   status: 'ok' | 'dead' | 'unknown';
   isAuthGated: boolean;
+  errorDetail?: LinkErrorDetail;
   title: string;
   description: string;
   author?: string;
@@ -25,21 +27,46 @@ export interface AnalysisResult {
   platformIcon?: string;
 }
 
+function classifyStatus(httpStatus: number): {
+  status: 'ok' | 'dead' | 'unknown';
+  isAuthGated: boolean;
+  errorDetail?: LinkErrorDetail;
+} {
+  if (httpStatus === 0) return { status: 'unknown', isAuthGated: false, errorDetail: 'connection_failed' };
+  if (httpStatus === 401) return { status: 'unknown', isAuthGated: true, errorDetail: 'auth_gated' };
+  if (httpStatus === 403) return { status: 'unknown', isAuthGated: true, errorDetail: 'bot_blocked' };
+  if (httpStatus === 429) return { status: 'unknown', isAuthGated: true, errorDetail: 'rate_limited' };
+  if (httpStatus === 400) return { status: 'unknown', isAuthGated: false, errorDetail: 'bad_request' };
+  if (httpStatus === 404 || httpStatus === 410 || httpStatus >= 500) return { status: 'dead', isAuthGated: false };
+  if (httpStatus >= 200 && httpStatus < 400) {
+    return { status: 'ok', isAuthGated: false };
+  }
+  return { status: 'unknown', isAuthGated: false };
+}
+
 export async function analyzeLink(rawUrl: string): Promise<AnalysisResult> {
   const cleanedUrl = cleanUrl(rawUrl);
+  const isShortened = isShortenerDomain(cleanedUrl);
 
-  const { resolvedUrl, originalUrl, isShortened, status, isAuthGated } = await resolveUrl(cleanedUrl);
-
-  const cleanedResolved = cleanUrl(resolvedUrl);
-
-  // Fire oEmbed and metadata fetch in parallel — prefer oEmbed result, use metadata as fallback
-  const [oEmbedSettled, metadataSettled] = await Promise.allSettled([
-    fetchOEmbed(cleanedResolved),
-    fetchLinkMetadata(cleanedResolved),
+  const [metadataSettled, oEmbedSettled] = await Promise.allSettled([
+    fetchLinkMetadata(cleanedUrl),
+    fetchOEmbed(cleanedUrl),
   ]);
 
-  const oEmbed = oEmbedSettled.status === 'fulfilled' ? oEmbedSettled.value : null;
   const metadata = metadataSettled.status === 'fulfilled' ? metadataSettled.value : null;
+  const resolvedUrl = cleanUrl(metadata?.resolvedUrl ?? cleanedUrl);
+  const httpStatus = metadata?.httpStatus ?? 0;
+
+  let oEmbed = oEmbedSettled.status === 'fulfilled' ? oEmbedSettled.value : null;
+  if (!oEmbed && resolvedUrl !== cleanedUrl) {
+    try {
+      oEmbed = await fetchOEmbed(resolvedUrl);
+    } catch {
+      oEmbed = null;
+    }
+  }
+
+  const { status, isAuthGated, errorDetail } = classifyStatus(httpStatus);
 
   let title = i18n.t('notifications.fallbackTitle');
   let description = '';
@@ -57,7 +84,6 @@ export async function analyzeLink(rawUrl: string): Promise<AnalysisResult> {
   if (metadata) {
     console.log('[analyzeLink] metadata ✓ title:', metadata.title, '| author:', metadata.author);
     if (!oEmbed) {
-      // Only take title/desc/image from metadata if oEmbed didn't provide them
       title = metadata.title || title;
       description = metadata.description || '';
       rawImage = metadata.images?.[0] ?? null;
@@ -66,11 +92,9 @@ export async function analyzeLink(rawUrl: string): Promise<AnalysisResult> {
     if (!author && metadata.author) author = metadata.author;
   }
 
-  const domain = getDomain(cleanedResolved) || getDomain(cleanedUrl) || 'unknown';
-  const platformInfo = getPlatform(cleanedResolved);
+  const domain = getDomain(resolvedUrl) || getDomain(cleanedUrl) || 'unknown';
+  const platformInfo = getPlatform(resolvedUrl);
 
-  // Facebook packs engagement stats into og:title: "१३ लाख व्ह्यू · ७२ ह प्रतिक्रिया | <actual title> | <page>"
-  // Strip everything up to and including the first " | " to leave just the post text.
   if (domain === 'facebook.com') {
     title = title.replace(/^[^|]+\|\s*/, '');
   }
@@ -88,11 +112,12 @@ export async function analyzeLink(rawUrl: string): Promise<AnalysisResult> {
 
   return {
     cleanedUrl,
-    resolvedUrl: cleanedResolved,
-    originalUrl,
+    resolvedUrl,
+    originalUrl: cleanedUrl,
     isShortened,
     status,
     isAuthGated,
+    errorDetail,
     title,
     description,
     author,

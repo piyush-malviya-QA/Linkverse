@@ -16,7 +16,9 @@ const RETRY_TIMEOUT_MS = 10000;
 // 5-minute cache — avoids re-resolving the same shortener on every edit/retry
 const resolveCache = new TTLCache<{ status: number; responseURL: string }>(5 * 60 * 1000, 200);
 
-function isShortenerDomain(url: string): boolean {
+export type LinkErrorDetail = 'connection_failed' | 'auth_gated' | 'bot_blocked' | 'rate_limited' | 'bad_request';
+
+export function isShortenerDomain(url: string): boolean {
     const hostname = getDomain(url);
     return hostname ? SHORTENER_DOMAINS.has(hostname) : false;
 }
