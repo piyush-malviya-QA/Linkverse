@@ -3,6 +3,7 @@ export interface PlatformEntry {
   domains: string[];
   icon: string;
   oEmbedEndpoint?: (url: string) => string;
+  oEmbedComplete?: boolean;
 }
 
 export const PLATFORMS: PlatformEntry[] = [
@@ -12,30 +13,35 @@ export const PLATFORMS: PlatformEntry[] = [
     domains: ['youtube.com', 'youtu.be'],
     icon: 'youtube',
     oEmbedEndpoint: (url) => `https://www.youtube.com/oembed?url=${encodeURIComponent(url)}&format=json`,
+    oEmbedComplete: true,
   },
   {
     name: 'Vimeo',
     domains: ['vimeo.com'],
     icon: 'vimeo',
     oEmbedEndpoint: (url) => `https://vimeo.com/api/oembed.json?url=${encodeURIComponent(url)}`,
+    oEmbedComplete: true,
   },
   {
     name: 'TikTok',
     domains: ['tiktok.com', 'vm.tiktok.com'],
     icon: 'music-note',
     oEmbedEndpoint: (url) => `https://www.tiktok.com/oembed?url=${encodeURIComponent(url)}`,
+    oEmbedComplete: true,
   },
   {
     name: 'Twitch',
     domains: ['twitch.tv'],
     icon: 'twitch',
     oEmbedEndpoint: (url) => `https://www.twitch.tv/services/oembed?url=${encodeURIComponent(url)}`,
+    oEmbedComplete: true,
   },
   {
     name: 'Dailymotion',
     domains: ['dailymotion.com', 'dai.ly'],
     icon: 'play-circle',
     oEmbedEndpoint: (url) => `https://www.dailymotion.com/services/oembed?url=${encodeURIComponent(url)}&format=json`,
+    oEmbedComplete: true,
   },
   {
     name: 'Wistia',
@@ -55,6 +61,7 @@ export const PLATFORMS: PlatformEntry[] = [
     domains: ['open.spotify.com', 'spotify.com'],
     icon: 'spotify',
     oEmbedEndpoint: (url) => `https://open.spotify.com/oembed?url=${encodeURIComponent(url)}`,
+    oEmbedComplete: true,
   },
   {
     name: 'SoundCloud',

@@ -26,6 +26,8 @@ import { TagInput } from '../components/TagInput';
 import { CollectionPicker } from '../components/CollectionPicker';
 import { prepareResurfaceOnSave } from '../utils/resurfaceEngine';
 import { extractUrl } from '../utils/urlExtractor';
+import { preConnect } from '../utils/browserFetch';
+import { cleanUrl } from '../utils/urlCleaner';
 import { useResponsiveSize } from '../utils/responsive';
 import i18n from '../locales';
 import NavBar from '../components/NavBar';
@@ -292,6 +294,7 @@ export default function AddLink() {
           require_valid_protocol: true,
           allow_underscores: true,
         })) {
+          preConnect(cleanUrl(formattedForValidation));
           timeoutRef.current = setTimeout(() => {
             Keyboard.dismiss();
             analyzeUrl(urlToUse);
@@ -318,6 +321,7 @@ export default function AddLink() {
     });
 
     if (directCheck) {
+        preConnect(cleanUrl(trimmed.startsWith('http') ? trimmed : 'https://' + trimmed));
       timeoutRef.current = setTimeout(() => {
         Keyboard.dismiss();
         analyzeUrl(trimmed);
@@ -342,6 +346,8 @@ export default function AddLink() {
     if (sharedUrl && typeof sharedUrl === 'string' && sharedUrl !== processedSharedUrlRef.current) {
       processedSharedUrlRef.current = sharedUrl;
       setUrl(sharedUrl);
+      const formatted = sharedUrl.startsWith('http') ? sharedUrl : 'https://' + sharedUrl;
+      preConnect(cleanUrl(formatted));
       sharedUrlTimeoutRef.current = setTimeout(() => {
         analyzeUrl(sharedUrl).catch((e) => console.warn('[analyzeUrl] unhandled in sharedUrl timeout:', e));
       }, 500);

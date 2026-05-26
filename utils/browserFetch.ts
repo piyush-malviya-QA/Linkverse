@@ -63,9 +63,19 @@ export async function browserFetch(
       stopMarker: opts.stopMarker,
       followRedirects: opts.followRedirects ?? true,
     };
-    return BrowserFetchNative.fetch(nativeOpts);
+    const result = await BrowserFetchNative.fetch(nativeOpts);
+    console.log('[browserFetch] protocol:', result.negotiatedProtocol, 'url:', url);
+    return result;
   }
   return nodeFetchAdapter(url, opts);
+}
+
+/** Fire-and-forget: warms DNS+TCP+TLS for a URL during the debounce window. */
+export function preConnect(url: string): void {
+  if (NATIVE_AVAILABLE && BrowserFetchNative && typeof BrowserFetchNative.preConnect === 'function') {
+    BrowserFetchNative.preConnect(url).catch(() => {});
+  }
+  // Node/test fallback: no-op
 }
 
 // ── Node / fallback adapter ─────────────────────────────────────────────────

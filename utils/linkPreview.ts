@@ -1,9 +1,9 @@
 import { Parser, DomHandler } from 'htmlparser2';
 import { findAll, getElementsByTagName, getAttributeValue, textContent } from 'domutils';
 import normalizeUrl from 'normalize-url';
-import { browserFetch, getCoherentNavigationHeaders } from './browserFetch';
 import { decodeHtmlEntities } from './sanitizeText';
-import { TTLCache } from './cache';
+import { PersistentTTLCache } from './cache';
+import { browserFetch, getCoherentNavigationHeaders } from './browserFetch';
 import { getDomain } from './urlUtils';
 import i18n from '../locales';
 
@@ -22,7 +22,7 @@ const META_OWNED_DOMAINS = new Set([
 
 // ── Cache ───────────────────────────────────────────────────────────────────
 
-const cache = new TTLCache<LinkPreviewResult>(3_600_000, 500); // 1h TTL, max 500 entries
+const cache = new PersistentTTLCache<LinkPreviewResult>(3_600_000, 500); // 1h TTL, max 500 entries
 const inFlight = new Map<string, Promise<LinkPreviewResult>>();
 
 // ── Types ───────────────────────────────────────────────────────────────────
@@ -33,7 +33,12 @@ export interface LinkPreviewResult {
   images: string[];
   favicons: string[];
   author?: string;
+  resolvedUrl: string;   // Cronet finalUrl after all redirects
+  httpStatus: number;    // raw HTTP status code — caller classifies
 }
+
+/** Internal type used by HTML parsing helpers before network metadata is attached. */
+type ParsedHead = Pick<LinkPreviewResult, 'title' | 'description' | 'images' | 'favicons' | 'author'>;
 
 // ── Regex helpers ───────────────────────────────────────────────────────────
 // Each metaRe covers both attribute orderings: property/name before content, and content before property/name.
@@ -133,38 +138,41 @@ function extractFromJsonLd(head: string, url: string): Partial<JsonLdData> {
 
 // ── Streaming fetch ─────────────────────────────────────────────────────────
 
-async function fetchHeadOnly(url: string): Promise<string> {
+async function fetchHeadOnly(url: string): Promise<{ body: string; status: number; finalUrl: string }> {
   console.log('[fetchHeadOnly] ▶ URL:', url);
 
   const metaOwned = META_OWNED_DOMAINS.has(getDomain(url) ?? '');
 
-  const makeBrowserHeaders = () => getCoherentNavigationHeaders({ 'Accept-Encoding': 'identity' });
-
-  const makeCrawlerHeaders = (): Record<string, string> => ({
-    'User-Agent': 'Mozilla/5.0 (compatible; LinkBot/1.0)',
-    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-    'Accept-Language': 'en-US,en;q=0.9',
-    'Accept-Encoding': 'identity',
+  const makeBrowserRequest = () => browserFetch(url, {
+    method: 'GET',
+    timeoutMs: FETCH_TIMEOUT,
+    headers: getCoherentNavigationHeaders({ 'Accept-Encoding': 'identity' }),
+    maxBytes: BUFFER_LIMIT,
+    stopMarker: '</head>',
   });
 
-  const doRequest = (headers: Record<string, string>) =>
-    browserFetch(url, {
-      method: 'GET',
-      timeoutMs: FETCH_TIMEOUT,
-      headers,
-      maxBytes: BUFFER_LIMIT,
-      stopMarker: '</head>',
-    });
+  const makeCrawlerRequest = () => browserFetch(url, {
+    method: 'GET',
+    timeoutMs: FETCH_TIMEOUT,
+    headers: {
+      'User-Agent': 'Mozilla/5.0 (compatible; LinkBot/1.0)',
+      'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+      'Accept-Language': 'en-US,en;q=0.9',
+      'Accept-Encoding': 'identity',
+    },
+    maxBytes: BUFFER_LIMIT,
+    stopMarker: '</head>',
+  });
 
   // Meta-owned domains: try crawler headers first to get server-rendered
   // metadata. The browser headers with Sec-Fetch-* cause Meta to serve an
   // SPA shell with no <title> / og: tags.
   if (metaOwned) {
     try {
-      const crawlerResult = await doRequest(makeCrawlerHeaders());
+      const crawlerResult = await makeCrawlerRequest();
       console.log('[fetchHeadOnly] crawler attempt status:', crawlerResult.status);
       if (crawlerResult.status >= 200 && crawlerResult.status < 400) {
-        return crawlerResult.body;
+        return { body: crawlerResult.body, status: crawlerResult.status, finalUrl: crawlerResult.finalUrl || url };
       }
     } catch (e) {
       console.log('[fetchHeadOnly] crawler attempt failed:', e);
@@ -174,22 +182,21 @@ async function fetchHeadOnly(url: string): Promise<string> {
 
   let result;
   try {
-    result = await doRequest(makeBrowserHeaders());
+    result = await makeBrowserRequest();
   } catch (e) {
     console.log('[fetchHeadOnly] first attempt failed, retrying with fresh UA:', e);
-    result = await doRequest(makeBrowserHeaders());
+    result = await makeBrowserRequest();
   }
 
   console.log('[fetchHeadOnly] attempt status:', result.status);
 
-  // Rotate UA on non-OK and try once more.
   if (result.status < 200 || result.status >= 400) {
-    const retry = await doRequest(makeBrowserHeaders());
+    const retry = await makeBrowserRequest();
     console.log('[fetchHeadOnly] rotated UA retry status:', retry.status);
-    return retry.body;
+    return { body: retry.body, status: retry.status, finalUrl: retry.finalUrl || url };
   }
 
-  return result.body;
+  return { body: result.body, status: result.status, finalUrl: result.finalUrl || url };
 }
 
 // ── URL helper ──────────────────────────────────────────────────────────────
@@ -204,7 +211,7 @@ function resolveUrlRelative(relative: string, baseUrl: string): string {
 
 // ── Regex extraction (fast path) ────────────────────────────────────────────
 
-function extractWithRegex(head: string, url: string): LinkPreviewResult {
+function extractWithRegex(head: string, url: string): ParsedHead {
   // Title: og:title → twitter:title → <title>
   const rawTitle = metaMatch(head, OG_TITLE_RE) || metaMatch(head, TW_TITLE_RE);
   const title = rawTitle
@@ -271,7 +278,7 @@ function linkAttr(dom: ReturnType<typeof parseHtml>, relValue: string): string {
   return links[0] ? (getAttributeValue(links[0], 'href') ?? '') : '';
 }
 
-function extractWithHtmlParser(head: string, url: string): LinkPreviewResult {
+function extractWithHtmlParser(head: string, url: string): ParsedHead {
   try {
     const dom = parseHtml(`<html><head>${head}</head><body></body></html>`);
 
@@ -311,14 +318,14 @@ function extractWithHtmlParser(head: string, url: string): LinkPreviewResult {
 
 // ── Parse pipeline ──────────────────────────────────────────────────────────
 
-function parseHead(head: string, url: string): LinkPreviewResult {
+function parseHead(head: string, url: string): ParsedHead {
   console.log('[parseHead] head length:', head.length);
 
   const regexResult = extractWithRegex(head, url);
   const jsonLd = extractFromJsonLd(head, url);
 
   // Merge JSON-LD into any gaps left by regex
-  const merged: LinkPreviewResult = {
+  const merged: ParsedHead = {
     title: regexResult.title || jsonLd.title || '',
     description: regexResult.description || jsonLd.description || '',
     images: regexResult.images.length
@@ -347,31 +354,43 @@ function parseHead(head: string, url: string): LinkPreviewResult {
 // ── Public API ──────────────────────────────────────────────────────────────
 
 async function _fetchLinkMetadata(url: string, cacheKey: string): Promise<LinkPreviewResult> {
-  let head: string;
+  let fetchResult: { body: string; status: number; finalUrl: string };
   try {
-    head = await fetchHeadOnly(url);
+    fetchResult = await fetchHeadOnly(url);
   } catch {
     console.warn('[fetchLinkMetadata] fetchHeadOnly failed, returning defaults');
-    return { title: i18n.t('notifications.fallbackTitle'), description: '', images: [], favicons: [] };
+    return {
+      title: i18n.t('notifications.fallbackTitle'),
+      description: '',
+      images: [],
+      favicons: [],
+      resolvedUrl: url,
+      httpStatus: 0,
+    };
   }
 
-  const result = parseHead(head, url);
-  console.log('[fetchLinkMetadata] ◀ title:', result.title, '| author:', result.author, '| images:', result.images.length, '| favicons:', result.favicons.length);
+  const result = parseHead(fetchResult.body, url);
+  const full: LinkPreviewResult = {
+    ...result,
+    resolvedUrl: fetchResult.finalUrl,
+    httpStatus: fetchResult.status,
+  };
 
-  cache.set(cacheKey, result);
-  return result;
+  console.log('[fetchLinkMetadata] ◀ title:', full.title, '| resolvedUrl:', full.resolvedUrl, '| httpStatus:', full.httpStatus);
+  await cache.setAsync(cacheKey, full);
+  return full;
 }
 
-export function fetchLinkMetadata(url: string): Promise<LinkPreviewResult> {
+export async function fetchLinkMetadata(url: string): Promise<LinkPreviewResult> {
   console.log('[fetchLinkMetadata] ▶ URL:', url);
 
   let cacheKey = url;
   try { cacheKey = normalizeUrl(url, { stripWWW: false, removeTrailingSlash: false }); } catch {}
 
-  const cached = cache.get(cacheKey);
+  const cached = await cache.getAsync(cacheKey);
   if (cached) {
     console.log('[fetchLinkMetadata] cache hit');
-    return Promise.resolve(cached);
+    return cached;
   }
 
   // Dedup: return existing in-flight promise for the same URL

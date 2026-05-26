@@ -1,12 +1,20 @@
 import { cleanUrl } from './urlCleaner';
-import { resolveUrl } from './urlResolver';
+import { isShortenerDomain } from './urlResolver';
+import type { LinkErrorDetail } from './urlResolver';
 import { fetchOEmbed } from './oEmbed';
+import type { OEmbedResult } from './oEmbed';
 import { fetchLinkMetadata } from './linkPreview';
+import type { LinkPreviewResult } from './linkPreview';
 import { getPlatform } from './getPlatform';
 import { getValidThumbnail, getFallbackThumbnail, isSvgUrl, proxySvgForAndroid } from './imageValidator';
 import { Platform } from 'react-native';
-import { getDomain } from './urlUtils';
+import { getDomain, matchesDomain } from './urlUtils';
+import { PLATFORMS } from './platformRegistry';
 import i18n from '../locales';
+
+function isOEmbedCompletePlatform(url: string): boolean {
+  return PLATFORMS.some(p => p.oEmbedComplete && p.oEmbedEndpoint && matchesDomain(url, p.domains));
+}
 
 export interface AnalysisResult {
   cleanedUrl: string;
@@ -15,8 +23,7 @@ export interface AnalysisResult {
   isShortened: boolean;
   status: 'ok' | 'dead' | 'unknown';
   isAuthGated: boolean;
-  errorDetail?: 'auth_gated' | 'bot_blocked' | 'rate_limited'
-    | 'bad_request' | 'timeout' | 'connection_failed';
+  errorDetail?: LinkErrorDetail;
   title: string;
   description: string;
   author?: string;
@@ -27,21 +34,69 @@ export interface AnalysisResult {
   platformIcon?: string;
 }
 
+function classifyStatus(httpStatus: number): {
+  status: 'ok' | 'dead' | 'unknown';
+  isAuthGated: boolean;
+  errorDetail?: LinkErrorDetail;
+} {
+  if (httpStatus === 0) return { status: 'unknown', isAuthGated: false, errorDetail: 'connection_failed' };
+  if (httpStatus === 401) return { status: 'unknown', isAuthGated: true, errorDetail: 'auth_gated' };
+  if (httpStatus === 403) return { status: 'unknown', isAuthGated: true, errorDetail: 'bot_blocked' };
+  if (httpStatus === 429) return { status: 'unknown', isAuthGated: true, errorDetail: 'rate_limited' };
+  if (httpStatus === 400) return { status: 'unknown', isAuthGated: false, errorDetail: 'bad_request' };
+  if (httpStatus === 404 || httpStatus === 410 || httpStatus >= 500) return { status: 'dead', isAuthGated: false };
+  if (httpStatus >= 200 && httpStatus < 400) {
+    return { status: 'ok', isAuthGated: false };
+  }
+  return { status: 'unknown', isAuthGated: false };
+}
+
 export async function analyzeLink(rawUrl: string): Promise<AnalysisResult> {
   const cleanedUrl = cleanUrl(rawUrl);
+  const isShortened = isShortenerDomain(cleanedUrl);
 
-  const { resolvedUrl, originalUrl, isShortened, status, isAuthGated, errorDetail } = await resolveUrl(cleanedUrl);
+  let metadata: LinkPreviewResult | null = null;
+  let oEmbed: OEmbedResult | null = null;
 
-  const cleanedResolved = cleanUrl(resolvedUrl);
+  if (isOEmbedCompletePlatform(cleanedUrl)) {
+    try {
+      oEmbed = await fetchOEmbed(cleanedUrl);
+    } catch {
+      oEmbed = null;
+    }
 
-  // Fire oEmbed and metadata fetch in parallel — prefer oEmbed result, use metadata as fallback
-  const [oEmbedSettled, metadataSettled] = await Promise.allSettled([
-    fetchOEmbed(cleanedResolved),
-    fetchLinkMetadata(cleanedResolved),
-  ]);
+    if (oEmbed?.title && (oEmbed.thumbnail || oEmbed.author)) {
+      try {
+        metadata = await fetchLinkMetadata(cleanedUrl);
+      } catch {
+        metadata = null;
+      }
+    } else {
+      oEmbed = null;
+      const [metadataSettled, oEmbedSettled] = await Promise.allSettled([
+        fetchLinkMetadata(cleanedUrl),
+        fetchOEmbed(cleanedUrl),
+      ]);
+      metadata = metadataSettled.status === 'fulfilled' ? metadataSettled.value : null;
+      oEmbed = oEmbedSettled.status === 'fulfilled' ? oEmbedSettled.value : null;
+    }
+  } else {
+    const [metadataSettled, oEmbedSettled] = await Promise.allSettled([
+      fetchLinkMetadata(cleanedUrl),
+      fetchOEmbed(cleanedUrl),
+    ]);
+    metadata = metadataSettled.status === 'fulfilled' ? metadataSettled.value : null;
+    oEmbed = oEmbedSettled.status === 'fulfilled' ? oEmbedSettled.value : null;
 
-  const oEmbed = oEmbedSettled.status === 'fulfilled' ? oEmbedSettled.value : null;
-  const metadata = metadataSettled.status === 'fulfilled' ? metadataSettled.value : null;
+    const resolvedForRetry = cleanUrl(metadata?.resolvedUrl ?? cleanedUrl);
+    if (!oEmbed && resolvedForRetry !== cleanedUrl) {
+      try { oEmbed = await fetchOEmbed(resolvedForRetry); } catch { oEmbed = null; }
+    }
+  }
+
+  const resolvedUrl = cleanUrl(metadata?.resolvedUrl ?? cleanedUrl);
+  const httpStatus = metadata?.httpStatus ?? 0;
+  const { status, isAuthGated, errorDetail } = classifyStatus(httpStatus);
 
   let title = i18n.t('notifications.fallbackTitle');
   let description = '';
@@ -59,7 +114,6 @@ export async function analyzeLink(rawUrl: string): Promise<AnalysisResult> {
   if (metadata) {
     console.log('[analyzeLink] metadata ✓ title:', metadata.title, '| author:', metadata.author);
     if (!oEmbed) {
-      // Only take title/desc/image from metadata if oEmbed didn't provide them
       title = metadata.title || title;
       description = metadata.description || '';
       rawImage = metadata.images?.[0] ?? null;
@@ -68,11 +122,9 @@ export async function analyzeLink(rawUrl: string): Promise<AnalysisResult> {
     if (!author && metadata.author) author = metadata.author;
   }
 
-  const domain = getDomain(cleanedResolved) || getDomain(cleanedUrl) || 'unknown';
-  const platformInfo = getPlatform(cleanedResolved);
+  const domain = getDomain(resolvedUrl) || getDomain(cleanedUrl) || 'unknown';
+  const platformInfo = getPlatform(resolvedUrl);
 
-  // Facebook packs engagement stats into og:title: "१३ लाख व्ह्यू · ७२ ह प्रतिक्रिया | <actual title> | <page>"
-  // Strip everything up to and including the first " | " to leave just the post text.
   if (domain === 'facebook.com') {
     title = title.replace(/^[^|]+\|\s*/, '');
   }
@@ -90,8 +142,8 @@ export async function analyzeLink(rawUrl: string): Promise<AnalysisResult> {
 
   return {
     cleanedUrl,
-    resolvedUrl: cleanedResolved,
-    originalUrl,
+    resolvedUrl,
+    originalUrl: cleanedUrl,
     isShortened,
     status,
     isAuthGated,
