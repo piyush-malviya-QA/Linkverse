@@ -1,0 +1,23 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+  id 'org.jetbrains.kotlin.android'
+}
+
+group = 'com.save.linkverse'
+version = '1.0.0'
+
+android {
+  namespace 'expo.modules.browserfetch'
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+}
+
+dependencies {
+  // Chromium's network stack as a binary. The "embedded" variant ships the
+  // .so directly so we don't depend on Play Services Cronet provider.
+  // Bump this quarterly to track current Chrome's TLS/H2 fingerprint.
+  implementation 'org.chromium.net:cronet-embedded:119.6045.31'
+}
