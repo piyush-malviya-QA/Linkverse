@@ -14,6 +14,7 @@ const MIGRATION_KEY_V6 = 'db_migrated_v6';
 const MIGRATION_KEY_V7 = 'db_migrated_v7';
 const MIGRATION_KEY_V8 = 'db_migrated_v8';
 const MIGRATION_KEY_V9 = 'db_migrated_v9';
+const MIGRATION_KEY_V10 = 'db_migrated_v10';
 const LEGACY_FILE_URI = FileSystem.documentDirectory + 'links.json';
 
 let _dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
@@ -74,6 +75,7 @@ export async function initDb(): Promise<boolean> {
   await runMigrationV7(db);
   const justRanV8 = await runMigrationV8(db);
   await runMigrationV9(db);
+  await runMigrationV10(db);
   return justRanV8;
   })();
   return _initPromise;
@@ -302,6 +304,19 @@ async function runMigrationV9(db: SQLite.SQLiteDatabase): Promise<void> {
   await AsyncStorage.setItem(MIGRATION_KEY_V9, 'true');
 }
 
+async function runMigrationV10(db: SQLite.SQLiteDatabase): Promise<void> {
+  const already = await AsyncStorage.getItem(MIGRATION_KEY_V10);
+  if (already === 'true') return;
+
+  try {
+    await db.execAsync('ALTER TABLE links ADD COLUMN error_detail TEXT;');
+  } catch {
+    // Column already exists — safe to ignore
+  }
+
+  await AsyncStorage.setItem(MIGRATION_KEY_V10, 'true');
+}
+
 function rowToLink(row: Record<string, unknown>): Link {
   return {
     id: row.id as string,
@@ -331,6 +346,7 @@ function rowToLink(row: Record<string, unknown>): Link {
     readAt: (row.read_at as string) ?? undefined,
     skipResurface: row.skip_resurface === 1,
     notificationId: (row.notification_id as string) ?? undefined,
+    errorDetail: (row.error_detail as Link['errorDetail']) ?? undefined,
   };
 }
 
@@ -367,15 +383,16 @@ export async function saveLink(link: Link): Promise<boolean> {
   const db = await getDb();
   const result = await db.runAsync(
     `INSERT OR IGNORE INTO links
-      (id, url, original_url, status, title, description, domain,
+      (id, url, original_url, status, error_detail, title, description, domain,
        platform, platform_icon, image, favicon, created_at, pinned, state, tags, author, ignored, collection_id,
        resurface_enabled, resurface_interval_idx, reminder_choice, next_resurface_at, skip_resurface, notification_id)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       link.id,
       link.url,
       link.originalUrl ?? null,
       link.status,
+      link.errorDetail ?? null,
       link.title,
       link.description,
       link.domain,
@@ -417,15 +434,16 @@ export async function saveLinkWithDuplicateCheck(link: Link): Promise<{ success:
     }
     const result = await db.runAsync(
       `INSERT INTO links
-        (id, url, original_url, status, title, description, domain,
+        (id, url, original_url, status, error_detail, title, description, domain,
          platform, platform_icon, image, favicon, created_at, pinned, state, tags, author, ignored, collection_id,
-          resurface_enabled, resurface_interval_idx, reminder_choice, next_resurface_at, skip_resurface, notification_id)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         resurface_enabled, resurface_interval_idx, reminder_choice, next_resurface_at, skip_resurface, notification_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         link.id,
         link.url,
         link.originalUrl ?? null,
         link.status,
+        link.errorDetail ?? null,
         link.title,
         link.description,
         link.domain,
@@ -482,6 +500,7 @@ export async function updateLink(id: string, changes: Partial<Link>): Promise<vo
     readAt: 'read_at',
     skipResurface: 'skip_resurface',
     notificationId: 'notification_id',
+    errorDetail: 'error_detail',
   };
 
   const setClauses: string[] = [];

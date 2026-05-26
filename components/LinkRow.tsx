@@ -189,7 +189,10 @@ export default function LinkRow({
           {link.title || link.url}
         </Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <StatusDot status={link.status === 'ok' ? 'alive' : link.status === 'dead' ? 'dead' : 'unknown'} />
+          <StatusDot
+            status={link.status === 'ok' ? 'alive' : link.status === 'dead' ? 'dead' : 'unknown'}
+            errorDetail={link.errorDetail}
+          />
           <Text style={{ fontSize: 12, color: N.muted, fontFamily: MONO }}>{link.domain}</Text>
           <Text style={{ fontSize: 11, color: N.faint, fontFamily: MONO }}>{timeLabel}</Text>
         </View>

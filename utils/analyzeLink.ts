@@ -15,6 +15,8 @@ export interface AnalysisResult {
   isShortened: boolean;
   status: 'ok' | 'dead' | 'unknown';
   isAuthGated: boolean;
+  errorDetail?: 'auth_gated' | 'bot_blocked' | 'rate_limited'
+    | 'bad_request' | 'timeout' | 'connection_failed';
   title: string;
   description: string;
   author?: string;
@@ -28,7 +30,7 @@ export interface AnalysisResult {
 export async function analyzeLink(rawUrl: string): Promise<AnalysisResult> {
   const cleanedUrl = cleanUrl(rawUrl);
 
-  const { resolvedUrl, originalUrl, isShortened, status, isAuthGated } = await resolveUrl(cleanedUrl);
+  const { resolvedUrl, originalUrl, isShortened, status, isAuthGated, errorDetail } = await resolveUrl(cleanedUrl);
 
   const cleanedResolved = cleanUrl(resolvedUrl);
 
@@ -93,6 +95,7 @@ export async function analyzeLink(rawUrl: string): Promise<AnalysisResult> {
     isShortened,
     status,
     isAuthGated,
+    errorDetail,
     title,
     description,
     author,

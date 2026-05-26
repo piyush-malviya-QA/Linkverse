@@ -1,14 +1,24 @@
 import { Parser, DomHandler } from 'htmlparser2';
 import { findAll, getElementsByTagName, getAttributeValue, textContent } from 'domutils';
 import normalizeUrl from 'normalize-url';
-import { getHeadersWithUserAgent } from './userAgentManager';
+import { browserFetch, getCoherentNavigationHeaders } from './browserFetch';
 import { decodeHtmlEntities } from './sanitizeText';
 import { TTLCache } from './cache';
+import { getDomain } from './urlUtils';
 import i18n from '../locales';
 
-const HEAD_END_RE = /<\/head\s*>/i;
 const BUFFER_LIMIT = 65536; // 64KB safety cap
 const FETCH_TIMEOUT = 10000; // 10s
+
+const META_OWNED_DOMAINS = new Set([
+  'facebook.com', 'fb.com', 'fb.me', 'facebook.net',
+  'instagram.com', 'instagr.am',
+  'threads.net', 'threads.com',
+  'messenger.com', 'm.me',
+  'whatsapp.com', 'whatsapp.net',
+  'meta.com', 'oculus.com',
+  'workplace.com',
+]);
 
 // ── Cache ───────────────────────────────────────────────────────────────────
 
@@ -124,106 +134,62 @@ function extractFromJsonLd(head: string, url: string): Partial<JsonLdData> {
 // ── Streaming fetch ─────────────────────────────────────────────────────────
 
 async function fetchHeadOnly(url: string): Promise<string> {
-  let controller = new AbortController();
-  let timer: ReturnType<typeof setTimeout> = setTimeout(() => controller.abort(), FETCH_TIMEOUT);
-
-  const makeHeaders = () => {
-    const h = getHeadersWithUserAgent();
-    h['Accept-Encoding'] = 'identity';
-    return h;
-  };
-
   console.log('[fetchHeadOnly] ▶ URL:', url);
 
-  try {
-    let response: Response;
-    let headers = makeHeaders();
+  const metaOwned = META_OWNED_DOMAINS.has(getDomain(url) ?? '');
 
+  const makeBrowserHeaders = () => getCoherentNavigationHeaders({ 'Accept-Encoding': 'identity' });
+
+  const makeCrawlerHeaders = (): Record<string, string> => ({
+    'User-Agent': 'Mozilla/5.0 (compatible; LinkBot/1.0)',
+    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+    'Accept-Language': 'en-US,en;q=0.9',
+    'Accept-Encoding': 'identity',
+  });
+
+  const doRequest = (headers: Record<string, string>) =>
+    browserFetch(url, {
+      method: 'GET',
+      timeoutMs: FETCH_TIMEOUT,
+      headers,
+      maxBytes: BUFFER_LIMIT,
+      stopMarker: '</head>',
+    });
+
+  // Meta-owned domains: try crawler headers first to get server-rendered
+  // metadata. The browser headers with Sec-Fetch-* cause Meta to serve an
+  // SPA shell with no <title> / og: tags.
+  if (metaOwned) {
     try {
-      response = await fetch(url, {
-        signal: controller.signal,
-        headers,
-        redirect: 'follow',
-      });
-    } catch {
-      console.log('[fetchHeadOnly] first attempt failed, retrying with fresh controller');
-      clearTimeout(timer);
-      controller = new AbortController();
-      timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT);
-      headers = makeHeaders();
-      try {
-        response = await fetch(url, {
-          signal: controller.signal,
-          headers,
-          redirect: 'follow',
-        });
-      } catch (retryErr) {
-        console.warn('[fetchHeadOnly] retry also failed:', retryErr);
-        throw retryErr;
+      const crawlerResult = await doRequest(makeCrawlerHeaders());
+      console.log('[fetchHeadOnly] crawler attempt status:', crawlerResult.status);
+      if (crawlerResult.status >= 200 && crawlerResult.status < 400) {
+        return crawlerResult.body;
       }
+    } catch (e) {
+      console.log('[fetchHeadOnly] crawler attempt failed:', e);
     }
-
-    console.log('[fetchHeadOnly] attempt status:', response.status);
-
-    if (!response.ok) {
-      headers = makeHeaders();
-      response = await fetch(url, {
-        signal: controller.signal,
-        headers,
-        redirect: 'follow',
-      });
-      console.log('[fetchHeadOnly] rotated UA retry status:', response.status);
-    }
-
-    if (!response.body) {
-      console.log('[fetchHeadOnly] no response.body, falling back to text()');
-      const fullText = await response.text();
-      const headMatch = fullText.match(HEAD_END_RE);
-      if (headMatch) {
-        return fullText.substring(0, headMatch.index! + headMatch[0].length);
-      }
-      return fullText.substring(0, BUFFER_LIMIT);
-    }
-
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    const chunks: string[] = [];
-    let totalLen = 0;
-
-    try {
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-
-        const chunk = decoder.decode(value, { stream: true });
-        chunks.push(chunk);
-        totalLen += chunk.length;
-
-        // Check only the tail to avoid O(n²) full-buffer regex on every chunk
-        const tail = chunks.length > 1 ? chunks[chunks.length - 2] + chunk : chunk;
-        if (HEAD_END_RE.test(tail)) {
-          controller.abort();
-          console.log('[fetchHeadOnly] found </head>, total size:', totalLen);
-          return chunks.join('');
-        }
-
-        if (totalLen > BUFFER_LIMIT) {
-          controller.abort();
-          console.log('[fetchHeadOnly] hit buffer limit:', totalLen);
-          return chunks.join('');
-        }
-      }
-    } finally {
-      reader.releaseLock();
-    }
-
-    return chunks.join('');
-  } catch (e) {
-    console.warn('[fetchHeadOnly] ✗ error:', e);
-    throw e;
-  } finally {
-    clearTimeout(timer);
+    // Fall through to browser headers retry on failure
   }
+
+  let result;
+  try {
+    result = await doRequest(makeBrowserHeaders());
+  } catch (e) {
+    console.log('[fetchHeadOnly] first attempt failed, retrying with fresh UA:', e);
+    result = await doRequest(makeBrowserHeaders());
+  }
+
+  console.log('[fetchHeadOnly] attempt status:', result.status);
+
+  // Rotate UA on non-OK and try once more.
+  if (result.status < 200 || result.status >= 400) {
+    const retry = await doRequest(makeBrowserHeaders());
+    console.log('[fetchHeadOnly] rotated UA retry status:', retry.status);
+    return retry.body;
+  }
+
+  return result.body;
 }
 
 // ── URL helper ──────────────────────────────────────────────────────────────

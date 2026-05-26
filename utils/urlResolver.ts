@@ -1,5 +1,4 @@
-import { getHeadersWithUserAgent } from './userAgentManager';
-import { fetchWithTimeout } from './fetchUtils';
+import { browserFetch, getCoherentNavigationHeaders } from './browserFetch';
 import { TTLCache } from './cache';
 import { getDomain } from './urlUtils';
 
@@ -12,9 +11,14 @@ const SHORTENER_DOMAINS = new Set([
 
 const FIRST_ATTEMPT_TIMEOUT_MS = 5000;
 const RETRY_TIMEOUT_MS = 10000;
+const BODY_CHECK_MAX_BYTES = 8192;
+const BODY_CHECK_MIN_LEN = 200;
 
 // 5-minute cache — avoids re-resolving the same shortener on every edit/retry
 const resolveCache = new TTLCache<{ status: number; responseURL: string }>(5 * 60 * 1000, 200);
+
+export type LinkErrorDetail = 'auth_gated' | 'bot_blocked' | 'rate_limited'
+    | 'bad_request' | 'timeout' | 'connection_failed';
 
 function isShortenerDomain(url: string): boolean {
     const hostname = getDomain(url);
@@ -25,9 +29,16 @@ function evaluateStatus(code: number): {
     status: 'ok' | 'dead' | 'unknown';
     httpStatus: number;
     isAuthGated: boolean;
+    errorDetail?: LinkErrorDetail;
 } {
-    if (code === 401 || code === 403 || code === 429) {
-        return { status: 'unknown', httpStatus: code, isAuthGated: true };
+    if (code === 401) {
+        return { status: 'unknown', httpStatus: code, isAuthGated: true, errorDetail: 'auth_gated' };
+    }
+    if (code === 403) {
+        return { status: 'unknown', httpStatus: code, isAuthGated: true, errorDetail: 'bot_blocked' };
+    }
+    if (code === 429) {
+        return { status: 'unknown', httpStatus: code, isAuthGated: true, errorDetail: 'rate_limited' };
     }
     if (code === 404 || code === 410 || code >= 500) {
         return { status: 'dead', httpStatus: code, isAuthGated: false };
@@ -35,36 +46,78 @@ function evaluateStatus(code: number): {
     if (code >= 200 && code < 400) {
         return { status: 'ok', httpStatus: code, isAuthGated: false };
     }
+    if (code === 400) {
+        return { status: 'unknown', httpStatus: code, isAuthGated: false, errorDetail: 'bad_request' };
+    }
     return { status: 'unknown', httpStatus: code, isAuthGated: false };
 }
 
+function bodyLooksLikeHtml(body: string): boolean {
+    if (body.length < BODY_CHECK_MIN_LEN) return false;
+    return body.includes('<html') || body.includes('<!doctype') || body.includes('<!DOCTYPE');
+}
+
+async function directGet(url: string, timeoutMs: number): Promise<{ status: number; responseURL: string }> {
+    const response = await browserFetch(url, {
+        method: 'GET',
+        timeoutMs,
+        headers: getCoherentNavigationHeaders({ 'Accept-Encoding': 'identity' }),
+        maxBytes: 1024,
+    });
+    return { status: response.status, responseURL: response.finalUrl || url };
+}
+
 async function doFetch(url: string, timeoutMs: number): Promise<{ status: number; responseURL: string }> {
-    const response = await fetchWithTimeout(url, timeoutMs, {
+    const response = await browserFetch(url, {
         method: 'HEAD',
-        redirect: 'follow',
-        headers: getHeadersWithUserAgent(),
+        timeoutMs,
+        headers: getCoherentNavigationHeaders(),
     });
 
-    // Some sites (e.g. Facebook) block HEAD with 403 but serve the page fine via GET.
-    // Retry with GET so we get the real status and the correct resolved URL.
     if (response.status !== 200) {
-        const getResponse = await fetchWithTimeout(url, timeoutMs, {
+        const getResponse = await browserFetch(url, {
             method: 'GET',
-            redirect: 'follow',
-            headers: { ...getHeadersWithUserAgent(), 'Accept-Encoding': 'identity' },
+            timeoutMs,
+            headers: getCoherentNavigationHeaders({ 'Accept-Encoding': 'identity' }),
+            maxBytes: BODY_CHECK_MAX_BYTES,
         });
-        return { status: getResponse.status, responseURL: getResponse.url || url };
+
+        // Body-content validation for non-dead 4xx — many CDNs return 403/400
+        // with real HTML content. If the body looks like a page, treat as ok.
+        if (getResponse.status >= 400
+            && getResponse.status !== 404
+            && getResponse.status !== 410
+            && getResponse.status < 500) {
+            if (bodyLooksLikeHtml(getResponse.body)) {
+                console.log('[doFetch] body-content override: got', getResponse.status, 'but body is HTML → treating as 200');
+                return { status: 200, responseURL: getResponse.finalUrl || url };
+            }
+        }
+
+        return { status: getResponse.status, responseURL: getResponse.finalUrl || url };
     }
 
-    return { status: response.status, responseURL: response.url || url };
+    return { status: response.status, responseURL: response.finalUrl || url };
 }
 
 async function fetchWithRetry(url: string): Promise<{ status: number; responseURL: string }> {
     try {
         return await doFetch(url, FIRST_ATTEMPT_TIMEOUT_MS);
     } catch {
-        return doFetch(url, RETRY_TIMEOUT_MS);
+        // Retry with GET directly — HEAD may be blocked at TLS/TCP level
+        // while GET succeeds. doFetch's HEAD→GET fallback only fires when
+        // HEAD returns a response (non-throw), not when it throws.
+        return directGet(url, RETRY_TIMEOUT_MS);
     }
+}
+
+function classifyFetchError(e: unknown): LinkErrorDetail {
+    const err = e as { name?: string; message?: string; code?: string } | undefined;
+    if (err?.name === 'AbortError') return 'timeout';
+    if (err?.code === 'BROWSER_FETCH_TIMEOUT') return 'timeout';
+    const msg = err?.message ?? '';
+    if (msg.toLowerCase().includes('timeout') || msg.toLowerCase().includes('abort')) return 'timeout';
+    return 'connection_failed';
 }
 
 export async function resolveUrl(url: string): Promise<{
@@ -74,6 +127,7 @@ export async function resolveUrl(url: string): Promise<{
     httpStatus: number;
     status: 'ok' | 'dead' | 'unknown';
     isAuthGated: boolean;
+    errorDetail?: LinkErrorDetail;
 }> {
     console.log('[resolveUrl] ▶ input:', url);
     const isShortened = isShortenerDomain(url);
@@ -81,8 +135,8 @@ export async function resolveUrl(url: string): Promise<{
 
     const cached = resolveCache.get(url);
     if (cached) {
-        console.log('[resolveUrl] cache hit');
         const evalResult = evaluateStatus(cached.status);
+        console.log('[resolveUrl] cache hit → status:', evalResult.status, 'httpStatus:', evalResult.httpStatus);
         return { resolvedUrl: cached.responseURL, originalUrl: url, isShortened, ...evalResult };
     }
 
@@ -101,6 +155,7 @@ export async function resolveUrl(url: string): Promise<{
         };
     } catch (e) {
         console.warn('[resolveUrl] fetch failed:', e);
+        const errorDetail = classifyFetchError(e);
         return {
             resolvedUrl: url,
             originalUrl: url,
@@ -108,6 +163,7 @@ export async function resolveUrl(url: string): Promise<{
             httpStatus: 0,
             status: 'unknown',
             isAuthGated: false,
+            errorDetail,
         };
     }
 }
@@ -116,11 +172,17 @@ export async function checkUrlStatus(url: string): Promise<{
     status: 'ok' | 'dead' | 'unknown';
     httpStatus: number;
     isAuthGated: boolean;
+    errorDetail?: LinkErrorDetail;
 }> {
     try {
         const result = await fetchWithRetry(url);
         return evaluateStatus(result.status);
-    } catch {
-        return { status: 'unknown', httpStatus: 0, isAuthGated: false };
+    } catch (e) {
+        return {
+            status: 'unknown',
+            httpStatus: 0,
+            isAuthGated: false,
+            errorDetail: classifyFetchError(e),
+        };
     }
 }

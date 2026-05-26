@@ -3,6 +3,8 @@ export interface Link {
   url: string;
   originalUrl?: string;
   status: 'ok' | 'dead' | 'unknown';
+  errorDetail?: 'auth_gated' | 'bot_blocked' | 'rate_limited'
+    | 'bad_request' | 'timeout' | 'connection_failed';
   title: string;
   description: string;
   domain: string;

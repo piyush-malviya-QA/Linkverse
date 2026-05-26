@@ -52,6 +52,7 @@ export interface LinkTestResult {
       domain: string;
       platform?: string;
       status: 'ok' | 'dead' | 'unknown';
+      errorDetail?: string;
     };
   };
   rawLogs: string;
@@ -73,6 +74,12 @@ function statusColor(status: string): string {
     case 'dead': return '#ef4444';
     case 'unknown': return '#f59e0b';
     case 'error': return '#8b5cf6';
+    case 'auth_gated': return '#d97706';
+    case 'bot_blocked': return '#dc2626';
+    case 'rate_limited': return '#d97706';
+    case 'bad_request': return '#a1a1aa';
+    case 'timeout': return '#ea580c';
+    case 'connection_failed': return '#dc2626';
     default: return '#6b7280';
   }
 }
@@ -190,6 +197,7 @@ function renderLinkSection(result: LinkTestResult): string {
       ${renderStepRow('Domain', renderValue(s.domain))}
       ${renderStepRow('Platform', renderValue(s.platform))}
       ${renderStepRow('Status', `<span class="badge" style="background:${statusBg}">${escapeHtml(s.status)}</span>`)}
+      ${s.errorDetail ? renderStepRow('Error Detail', `<span class="badge" style="background:${statusColor(s.errorDetail)}">${escapeHtml(s.errorDetail)}</span>`) : ''}
     </table>`;
   }
 

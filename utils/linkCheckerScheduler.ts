@@ -51,14 +51,17 @@ export async function checkStaleLinks(options: {
     await Promise.all(
       batch.map(async link => {
         try {
-          const { status } = await checkUrlStatus(link.url);
+          const { status, errorDetail } = await checkUrlStatus(link.url);
           const statusChanged = (link.status ?? 'unknown') !== status;
           const lastChecked = link.lastCheckedAt ? new Date(link.lastCheckedAt).getTime() : 0;
           const longOverdue = now.getTime() - lastChecked > THIRTY_DAYS_MS;
 
           if (statusChanged || longOverdue) {
             const changes: Partial<Link> = { lastCheckedAt: new Date().toISOString() };
-            if (statusChanged) changes.status = status;
+            if (statusChanged) {
+              changes.status = status;
+              changes.errorDetail = errorDetail;
+            }
             await updateLink(link.id, changes);
           }
 

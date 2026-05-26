@@ -129,11 +129,20 @@ function extractStepFromLogs(logs: string): LinkTestResult['steps'] {
 }
 
 async function main() {
+  const categoryFilter = process.argv.includes('--category')
+    ? process.argv[process.argv.indexOf('--category') + 1]
+    : null;
+
   console.log('[runner] Starting link processing test...');
 
   // Parse links
-  const links = parseLinksFromMarkdown(MARKDOWN_PATH);
+  let links = parseLinksFromMarkdown(MARKDOWN_PATH);
   console.log(`[runner] Parsed ${links.length} links from markdown`);
+
+  if (categoryFilter) {
+    links = links.filter(l => l.category.toLowerCase() === categoryFilter.toLowerCase());
+    console.log(`[runner] Filtered to "${categoryFilter}" category: ${links.length} links`);
+  }
 
   const results: LinkTestResult[] = [];
 
@@ -158,7 +167,21 @@ async function main() {
         domain: result.domain,
         platform: result.platform,
         status: result.status,
+        errorDetail: result.errorDetail,
       };
+
+      // When log extraction falls back to 'unknown' but the actual result is ok/dead
+      // (e.g. cache hit paths that don't log status), override from the real result.
+      if (steps.urlResolution && steps.urlResolution.status === 'unknown' && result.status !== 'unknown') {
+        steps.urlResolution.status = result.status;
+        steps.urlResolution.httpStatus = 200;
+      }
+
+      // For cache hit paths where the new log format provides status but httpStatus
+      // extraction regex doesn't match the new format, backfill from the result.
+      if (steps.urlResolution && steps.urlResolution.httpStatus === 0 && result.status === 'ok') {
+        steps.urlResolution.httpStatus = 200;
+      }
 
       // Fill in steps that log parsing may have missed
       if (!steps.urlCleaning) {

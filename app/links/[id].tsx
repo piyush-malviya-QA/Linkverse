@@ -459,7 +459,10 @@ export default function LinkDetails() {
             marginBottom: 16,
           }}>
             <PropertyRow icon="pulse-outline" label={t('links.propertiesLabels.status')} isFirst>
-              <Badge status={link.status === 'ok' ? 'alive' : link.status === 'dead' ? 'dead' : 'unknown'} />
+              <Badge
+                status={link.status === 'ok' ? 'alive' : link.status === 'dead' ? 'dead' : 'unknown'}
+                errorDetail={link.errorDetail}
+              />
               {link.ignored && (
                 <View style={styles.ignoredBadge}>
                   <Text style={styles.ignoredText}>{t('links.statusBadges.ignored')}</Text>

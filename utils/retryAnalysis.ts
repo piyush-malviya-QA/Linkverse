@@ -30,6 +30,7 @@ export async function retryLinkAnalysis(linkId: string): Promise<RetryResult> {
       url: result.resolvedUrl,
       originalUrl: result.originalUrl !== result.resolvedUrl ? result.originalUrl : existing.originalUrl,
       status: result.isAuthGated ? 'unknown' : result.status,
+      errorDetail: result.errorDetail,
       lastCheckedAt: new Date().toISOString(),
     };
 
