@@ -15,6 +15,7 @@ const MIGRATION_KEY_V7 = 'db_migrated_v7';
 const MIGRATION_KEY_V8 = 'db_migrated_v8';
 const MIGRATION_KEY_V9 = 'db_migrated_v9';
 const MIGRATION_KEY_V10 = 'db_migrated_v10';
+const MIGRATION_KEY_V11 = 'db_migrated_v11';
 const LEGACY_FILE_URI = FileSystem.documentDirectory + 'links.json';
 
 let _dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
@@ -76,6 +77,8 @@ export async function initDb(): Promise<boolean> {
   const justRanV8 = await runMigrationV8(db);
   await runMigrationV9(db);
   await runMigrationV10(db);
+  await runMigrationV11(db);
+  pruneMetadataCache().catch(() => {});
   return justRanV8;
   })();
   return _initPromise;
@@ -309,11 +312,17 @@ async function runMigrationV10(db: SQLite.SQLiteDatabase): Promise<void> {
   if (already === 'true') return;
 
   try {
-  try {
     await db.execAsync('ALTER TABLE links ADD COLUMN error_detail TEXT;');
   } catch {
     // Column already exists — safe to ignore
   }
+
+  await AsyncStorage.setItem(MIGRATION_KEY_V10, 'true');
+}
+
+async function runMigrationV11(db: SQLite.SQLiteDatabase): Promise<void> {
+  const already = await AsyncStorage.getItem(MIGRATION_KEY_V11);
+  if (already === 'true') return;
 
   try {
     await db.execAsync(`
@@ -324,12 +333,20 @@ async function runMigrationV10(db: SQLite.SQLiteDatabase): Promise<void> {
         cached_at  INTEGER NOT NULL,
         expires_at INTEGER NOT NULL
       );
-      CREATE INDEX IF NOT EXISTS idx_metadata_cache_expires ON metadata_cache(expires_at);
     `);
   } catch {
     // Table already exists — safe to ignore
   }
-  await AsyncStorage.setItem(MIGRATION_KEY_V10, 'true');
+
+  try {
+    await db.execAsync(
+      'CREATE INDEX IF NOT EXISTS idx_metadata_cache_expires ON metadata_cache(expires_at);'
+    );
+  } catch {
+    // Index already exists — safe to ignore
+  }
+
+  await AsyncStorage.setItem(MIGRATION_KEY_V11, 'true');
 }
 
 function rowToLink(row: Record<string, unknown>): Link {

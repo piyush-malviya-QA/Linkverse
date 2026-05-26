@@ -49,10 +49,12 @@ class BrowserFetchModule : Module() {
       if (url.isEmpty()) return@AsyncFunction
       try {
         val cb = NoOpCallback()
-        engine.newUrlRequestBuilder(url, cb, executor)
+        val req = engine.newUrlRequestBuilder(url, cb, executor)
           .setHttpMethod("HEAD")
           .build()
-          .start()
+        req.start()
+        // Cancel after 5 s — pre-connect is best-effort
+        timeoutScheduler.schedule({ req.cancel() }, 5, java.util.concurrent.TimeUnit.SECONDS)
       } catch (_: Throwable) {
         // Pre-connect is best-effort — never throw to JS
       }
@@ -68,7 +70,7 @@ class BrowserFetchModule : Module() {
       .enableHttp2(true)
       .enableQuic(true)
       .enableBrotli(true)
-      .setUserAgent("")
+      .setUserAgent("Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36")
       .addQuicHint("youtube.com", 443, 443)
       .addQuicHint("youtu.be", 443, 443)
       .addQuicHint("twitter.com", 443, 443)

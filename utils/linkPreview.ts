@@ -184,18 +184,15 @@ async function fetchHeadOnly(url: string): Promise<{ body: string; status: numbe
   try {
     result = await makeBrowserRequest();
   } catch (e) {
-    console.log('[fetchHeadOnly] first attempt failed, retrying with fresh UA:', e);
-    result = await makeBrowserRequest();
+    if (__DEV__) console.log('[fetchHeadOnly] first attempt failed, retrying with fresh UA:', e);
+    try {
+      result = await makeBrowserRequest();
+    } catch {
+      return { body: '', status: 0, finalUrl: url };
+    }
   }
 
-  console.log('[fetchHeadOnly] attempt status:', result.status);
-
-  if (result.status < 200 || result.status >= 400) {
-    const retry = await makeBrowserRequest();
-    console.log('[fetchHeadOnly] rotated UA retry status:', retry.status);
-    return { body: retry.body, status: retry.status, finalUrl: retry.finalUrl || url };
-  }
-
+  if (__DEV__) console.log('[fetchHeadOnly] attempt status:', result.status);
   return { body: result.body, status: result.status, finalUrl: result.finalUrl || url };
 }
 

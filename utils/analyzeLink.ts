@@ -66,12 +66,10 @@ export async function analyzeLink(rawUrl: string): Promise<AnalysisResult> {
     }
 
     if (oEmbed?.title && (oEmbed.thumbnail || oEmbed.author)) {
-      try {
-        metadata = await fetchLinkMetadata(cleanedUrl);
-      } catch {
-        metadata = null;
-      }
+      // oEmbed returned complete data — skip the full HTML fetch entirely.
+      // resolvedUrl falls back to cleanedUrl, httpStatus defaults to 200.
     } else {
+      // oEmbed incomplete for this platform — fall back to parallel fetch
       oEmbed = null;
       const [metadataSettled, oEmbedSettled] = await Promise.allSettled([
         fetchLinkMetadata(cleanedUrl),
@@ -95,7 +93,9 @@ export async function analyzeLink(rawUrl: string): Promise<AnalysisResult> {
   }
 
   const resolvedUrl = cleanUrl(metadata?.resolvedUrl ?? cleanedUrl);
-  const httpStatus = metadata?.httpStatus ?? 0;
+  // For oEmbed-complete fast-path where we skipped fetchLinkMetadata,
+  // treat the link as reachable (oEmbed API succeeded).
+  const httpStatus = metadata?.httpStatus ?? (oEmbed ? 200 : 0);
   const { status, isAuthGated, errorDetail } = classifyStatus(httpStatus);
 
   let title = i18n.t('notifications.fallbackTitle');
@@ -105,14 +105,14 @@ export async function analyzeLink(rawUrl: string): Promise<AnalysisResult> {
   let rawFavicon: string | null = null;
 
   if (oEmbed) {
-    console.log('[analyzeLink] oEmbed ✓ provider:', oEmbed.provider, '| title:', oEmbed.title);
+    if (__DEV__) console.log('[analyzeLink] oEmbed ✓ provider:', oEmbed.provider, '| title:', oEmbed.title);
     title = oEmbed.title || title;
     rawImage = oEmbed.thumbnail;
     author = oEmbed.author ?? undefined;
   }
 
   if (metadata) {
-    console.log('[analyzeLink] metadata ✓ title:', metadata.title, '| author:', metadata.author);
+    if (__DEV__) console.log('[analyzeLink] metadata ✓ title:', metadata.title, '| author:', metadata.author);
     if (!oEmbed) {
       title = metadata.title || title;
       description = metadata.description || '';

@@ -334,6 +334,7 @@ export default function AddLink() {
       const formattedExtracted = extracted.startsWith('http') ? extracted : 'https://' + extracted;
       if (validator.isURL(formattedExtracted, { protocols: ['http', 'https'], require_protocol: true, require_valid_protocol: true, allow_underscores: true })) {
         setUrl(formattedExtracted);
+        preConnect(cleanUrl(formattedExtracted));
         timeoutRef.current = setTimeout(() => {
           Keyboard.dismiss();
           analyzeUrl(formattedExtracted);
