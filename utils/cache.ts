@@ -67,7 +67,8 @@ export class PersistentTTLCache<T> extends TTLCache<T> {
         this.set(key, data);
         return data;
       }
-    } catch {
+    } catch (e) {
+      console.warn('[PersistentTTLCache] getAsync failed for key:', key, e);
     }
 
     return undefined;
