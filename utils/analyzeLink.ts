@@ -2,12 +2,19 @@ import { cleanUrl } from './urlCleaner';
 import { isShortenerDomain } from './urlResolver';
 import type { LinkErrorDetail } from './urlResolver';
 import { fetchOEmbed } from './oEmbed';
+import type { OEmbedResult } from './oEmbed';
 import { fetchLinkMetadata } from './linkPreview';
+import type { LinkPreviewResult } from './linkPreview';
 import { getPlatform } from './getPlatform';
 import { getValidThumbnail, getFallbackThumbnail, isSvgUrl, proxySvgForAndroid } from './imageValidator';
 import { Platform } from 'react-native';
-import { getDomain } from './urlUtils';
+import { getDomain, matchesDomain } from './urlUtils';
+import { PLATFORMS } from './platformRegistry';
 import i18n from '../locales';
+
+function isOEmbedCompletePlatform(url: string): boolean {
+  return PLATFORMS.some(p => p.oEmbedComplete && p.oEmbedEndpoint && matchesDomain(url, p.domains));
+}
 
 export interface AnalysisResult {
   cleanedUrl: string;
@@ -48,24 +55,47 @@ export async function analyzeLink(rawUrl: string): Promise<AnalysisResult> {
   const cleanedUrl = cleanUrl(rawUrl);
   const isShortened = isShortenerDomain(cleanedUrl);
 
-  const [metadataSettled, oEmbedSettled] = await Promise.allSettled([
-    fetchLinkMetadata(cleanedUrl),
-    fetchOEmbed(cleanedUrl),
-  ]);
+  let metadata: LinkPreviewResult | null = null;
+  let oEmbed: OEmbedResult | null = null;
 
-  const metadata = metadataSettled.status === 'fulfilled' ? metadataSettled.value : null;
-  const resolvedUrl = cleanUrl(metadata?.resolvedUrl ?? cleanedUrl);
-  const httpStatus = metadata?.httpStatus ?? 0;
-
-  let oEmbed = oEmbedSettled.status === 'fulfilled' ? oEmbedSettled.value : null;
-  if (!oEmbed && resolvedUrl !== cleanedUrl) {
+  if (isOEmbedCompletePlatform(cleanedUrl)) {
     try {
-      oEmbed = await fetchOEmbed(resolvedUrl);
+      oEmbed = await fetchOEmbed(cleanedUrl);
     } catch {
       oEmbed = null;
     }
+
+    if (oEmbed?.title && (oEmbed.thumbnail || oEmbed.author)) {
+      try {
+        metadata = await fetchLinkMetadata(cleanedUrl);
+      } catch {
+        metadata = null;
+      }
+    } else {
+      oEmbed = null;
+      const [metadataSettled, oEmbedSettled] = await Promise.allSettled([
+        fetchLinkMetadata(cleanedUrl),
+        fetchOEmbed(cleanedUrl),
+      ]);
+      metadata = metadataSettled.status === 'fulfilled' ? metadataSettled.value : null;
+      oEmbed = oEmbedSettled.status === 'fulfilled' ? oEmbedSettled.value : null;
+    }
+  } else {
+    const [metadataSettled, oEmbedSettled] = await Promise.allSettled([
+      fetchLinkMetadata(cleanedUrl),
+      fetchOEmbed(cleanedUrl),
+    ]);
+    metadata = metadataSettled.status === 'fulfilled' ? metadataSettled.value : null;
+    oEmbed = oEmbedSettled.status === 'fulfilled' ? oEmbedSettled.value : null;
+
+    const resolvedForRetry = cleanUrl(metadata?.resolvedUrl ?? cleanedUrl);
+    if (!oEmbed && resolvedForRetry !== cleanedUrl) {
+      try { oEmbed = await fetchOEmbed(resolvedForRetry); } catch { oEmbed = null; }
+    }
   }
 
+  const resolvedUrl = cleanUrl(metadata?.resolvedUrl ?? cleanedUrl);
+  const httpStatus = metadata?.httpStatus ?? 0;
   const { status, isAuthGated, errorDetail } = classifyStatus(httpStatus);
 
   let title = i18n.t('notifications.fallbackTitle');
