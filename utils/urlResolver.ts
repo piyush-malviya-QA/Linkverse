@@ -73,7 +73,7 @@ async function doFetch(url: string, timeoutMs: number): Promise<{ status: number
         headers: getCoherentNavigationHeaders(),
     });
 
-    if (response.status !== 200) {
+    if (response.status < 200 || response.status >= 400) {
         const getResponse = await browserFetch(url, {
             method: 'GET',
             timeoutMs,
