@@ -44,6 +44,19 @@ class BrowserFetchModule : Module() {
         promise.reject("BROWSER_FETCH_ERROR", t.message ?: "unknown", t)
       }
     }
+
+    AsyncFunction("preConnect") { url: String ->
+      if (url.isEmpty()) return@AsyncFunction
+      try {
+        val cb = NoOpCallback()
+        engine.newUrlRequestBuilder(url, cb, executor)
+          .setHttpMethod("HEAD")
+          .build()
+          .start()
+      } catch (_: Throwable) {
+        // Pre-connect is best-effort — never throw to JS
+      }
+    }
   }
 
   // Cronet engine is expensive to build and intended to be reused across
@@ -221,4 +234,15 @@ class BrowserFetchModule : Module() {
       promise.resolve(result)
     }
   }
+}
+
+private class NoOpCallback : UrlRequest.Callback() {
+  override fun onRedirectReceived(req: UrlRequest, info: UrlResponseInfo, newUrl: String) =
+    req.cancel()
+  override fun onResponseStarted(req: UrlRequest, info: UrlResponseInfo) =
+    req.cancel()
+  override fun onReadCompleted(req: UrlRequest, info: UrlResponseInfo, buf: java.nio.ByteBuffer) {}
+  override fun onSucceeded(req: UrlRequest, info: UrlResponseInfo) {}
+  override fun onFailed(req: UrlRequest, info: UrlResponseInfo?, error: org.chromium.net.CronetException) {}
+  override fun onCanceled(req: UrlRequest, info: UrlResponseInfo?) {}
 }

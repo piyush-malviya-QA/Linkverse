@@ -18,6 +18,7 @@ export interface BrowserFetchNativeResult {
 
 interface BrowserFetchType {
   fetch(opts: BrowserFetchNativeOptions): Promise<BrowserFetchNativeResult>;
+  preConnect(url: string): Promise<void>;
 }
 
 // Load the native module defensively. In a real RN runtime (dev client or

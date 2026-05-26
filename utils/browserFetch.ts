@@ -70,6 +70,14 @@ export async function browserFetch(
   return nodeFetchAdapter(url, opts);
 }
 
+/** Fire-and-forget: warms DNS+TCP+TLS for a URL during the debounce window. */
+export function preConnect(url: string): void {
+  if (NATIVE_AVAILABLE && BrowserFetchNative && typeof BrowserFetchNative.preConnect === 'function') {
+    BrowserFetchNative.preConnect(url).catch(() => {});
+  }
+  // Node/test fallback: no-op
+}
+
 // ── Node / fallback adapter ─────────────────────────────────────────────────
 // Used when the native module isn't loaded: test harness (Node), Expo Go
 // without the dev client, or platforms we haven't shipped a binary for. The
