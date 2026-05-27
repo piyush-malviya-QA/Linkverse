@@ -10,15 +10,59 @@ import i18n from '../locales';
 const BUFFER_LIMIT = 262144; // 256KB safety cap — modern sites (YouTube, GitHub, dev.to) routinely exceed 64KB <head>
 const FETCH_TIMEOUT = 10000; // 10s
 
-const META_OWNED_DOMAINS = new Set([
-  'facebook.com', 'fb.com', 'fb.me', 'facebook.net',
-  'instagram.com', 'instagr.am',
-  'threads.net', 'threads.com',
-  'messenger.com', 'm.me',
-  'whatsapp.com', 'whatsapp.net',
-  'meta.com', 'oculus.com',
-  'workplace.com',
-]);
+// ── Unfurl UA policy ────────────────────────────────────────────────────────
+// Some platforms gate SSR metadata on User-Agent: real browser UAs get an
+// SPA login wall, but their own whitelisted unfurl bots get the og:-tagged
+// HTML. Map domain → bot UA. Domains not in this table fall through to the
+// default Cronet/Chrome navigation headers.
+
+interface UnfurlBotPolicy {
+  domains: string[];
+  ua: string;
+}
+
+const UNFURL_BOT_POLICIES: UnfurlBotPolicy[] = [
+  {
+    // Meta-owned: serves og: tags to facebookexternalhit.
+    domains: [
+      'facebook.com', 'fb.com', 'fb.me', 'facebook.net',
+      'instagram.com', 'instagr.am',
+      'threads.net', 'threads.com',
+      'messenger.com', 'm.me',
+      'whatsapp.com', 'whatsapp.net',
+      'meta.com', 'oculus.com',
+      'workplace.com',
+    ],
+    ua: 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)',
+  },
+  {
+    domains: ['twitter.com', 'x.com'],
+    ua: 'Twitterbot/1.0',
+  },
+  {
+    domains: ['linkedin.com'],
+    ua: 'LinkedInBot/1.0 (compatible; Mozilla/5.0; Apache-HttpClient +http://www.linkedin.com)',
+  },
+  {
+    domains: ['slack.com'],
+    ua: 'Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)',
+  },
+];
+
+export function pickUnfurlBotUA(url: string): string | null {
+  const domain = getDomain(url);
+  if (!domain) return null;
+  for (const policy of UNFURL_BOT_POLICIES) {
+    if (policy.domains.some(d => domain === d || domain.endsWith('.' + d))) {
+      return policy.ua;
+    }
+  }
+  return null;
+}
+
+// Temporary shim — keeps fetchHeadOnly compilable until Task 3 rewrites it.
+// Task 3 removes both this constant and its use site.
+const META_OWNED_DOMAINS = new Set<string>();
 
 // ── Cache ───────────────────────────────────────────────────────────────────
 
