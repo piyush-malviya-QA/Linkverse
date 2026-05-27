@@ -1,5 +1,5 @@
 import { cleanUrl } from './urlCleaner';
-import { isShortenerUrl } from './urlResolver';
+import { isShortenerUrl, resolveUrl } from './urlResolver';
 import type { LinkErrorDetail } from './urlResolver';
 import { fetchOEmbed } from './oEmbed';
 import type { OEmbedResult } from './oEmbed';
@@ -49,24 +49,29 @@ export async function analyzeLink(rawUrl: string): Promise<AnalysisResult> {
   const cleanedUrl = cleanUrl(rawUrl);
   const isShortened = isShortenerUrl(cleanedUrl);
 
-  // Always fetch HTML metadata + oEmbed in parallel. The previous
-  // "oEmbedComplete" fast-path skipped HTML for YouTube/Vimeo/TikTok etc., but
-  // that meant we returned the low-res oEmbed thumbnail (e.g. YouTube
-  // hqdefault.jpg @ 480x360) instead of the site's og:image
-  // (maxresdefault.jpg @ 1280x720), and we never saw the site's <link rel=icon>,
-  // forcing every favicon for those platforms to come from the DDG/Google
-  // fallback.
-  const [metadataSettled, oEmbedSettled] = await Promise.allSettled([
-    fetchLinkMetadata(cleanedUrl),
-    fetchOEmbed(cleanedUrl),
-  ]);
-  let metadata: LinkPreviewResult | null = metadataSettled.status === 'fulfilled' ? metadataSettled.value : null;
-  let oEmbed: OEmbedResult | null = oEmbedSettled.status === 'fulfilled' ? oEmbedSettled.value : null;
-
-  const resolvedForRetry = cleanUrl(metadata?.resolvedUrl ?? cleanedUrl);
-  if (!oEmbed && resolvedForRetry !== cleanedUrl) {
-    try { oEmbed = await fetchOEmbed(resolvedForRetry); } catch { oEmbed = null; }
+  // For shortener URLs (bit.ly, t.co, youtu.be, vm.tiktok.com, instagr.am,
+  // fb.me, …) pre-resolve to the canonical URL before dispatching. Platform
+  // oEmbed endpoints reject the short forms (publish.twitter.com/oembed
+  // doesn't accept t.co URLs, etc.), and HTML metadata for the canonical
+  // page is what we actually want anyway. Non-shorteners skip this hop and
+  // keep their t=0 parallel dispatch — the extra HEAD only fires on the
+  // ~1% of pasted links that are shorteners.
+  let canonicalUrl = cleanedUrl;
+  if (isShortened) {
+    try {
+      const resolved = await resolveUrl(cleanedUrl);
+      canonicalUrl = cleanUrl(resolved.resolvedUrl) || cleanedUrl;
+    } catch {
+      canonicalUrl = cleanedUrl;
+    }
   }
+
+  const [metadataSettled, oEmbedSettled] = await Promise.allSettled([
+    fetchLinkMetadata(canonicalUrl),
+    fetchOEmbed(canonicalUrl),
+  ]);
+  const metadata: LinkPreviewResult | null = metadataSettled.status === 'fulfilled' ? metadataSettled.value : null;
+  const oEmbed: OEmbedResult | null = oEmbedSettled.status === 'fulfilled' ? oEmbedSettled.value : null;
 
   const resolvedUrl = cleanUrl(metadata?.resolvedUrl ?? cleanedUrl);
   // For oEmbed-complete fast-path where we skipped fetchLinkMetadata,
