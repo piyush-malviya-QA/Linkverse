@@ -60,10 +60,6 @@ export function pickUnfurlBotUA(url: string): string | null {
   return null;
 }
 
-// Temporary shim — keeps fetchHeadOnly compilable until Task 3 rewrites it.
-// Task 3 removes both this constant and its use site.
-const META_OWNED_DOMAINS = new Set<string>();
-
 // ── Cache ───────────────────────────────────────────────────────────────────
 
 const cache = new TTLCache<LinkPreviewResult>(3_600_000, 500); // 1h TTL, max 500 entries
@@ -189,58 +185,38 @@ function extractFromJsonLd(head: string, url: string): Partial<JsonLdData> {
 async function fetchHeadOnly(url: string): Promise<{ body: string; status: number; finalUrl: string }> {
   console.log('[fetchHeadOnly] ▶ URL:', url);
 
-  const metaOwned = META_OWNED_DOMAINS.has(getDomain(url) ?? '');
+  const botUA = pickUnfurlBotUA(url);
 
-  const makeBrowserRequest = () => browserFetch(url, {
-    method: 'GET',
-    timeoutMs: FETCH_TIMEOUT,
-    headers: getCoherentNavigationHeaders({ 'Accept-Encoding': 'identity' }),
-    maxBytes: BUFFER_LIMIT,
-    stopMarker: '</head>',
-  });
-
-  const makeCrawlerRequest = () => browserFetch(url, {
-    method: 'GET',
-    timeoutMs: FETCH_TIMEOUT,
-    headers: {
-      'User-Agent': 'Mozilla/5.0 (compatible; LinkBot/1.0)',
-      'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-      'Accept-Language': 'en-US,en;q=0.9',
-      'Accept-Encoding': 'identity',
-    },
-    maxBytes: BUFFER_LIMIT,
-    stopMarker: '</head>',
-  });
-
-  // Meta-owned domains: try crawler headers first to get server-rendered
-  // metadata. The browser headers with Sec-Fetch-* cause Meta to serve an
-  // SPA shell with no <title> / og: tags.
-  if (metaOwned) {
-    try {
-      const crawlerResult = await makeCrawlerRequest();
-      console.log('[fetchHeadOnly] crawler attempt status:', crawlerResult.status);
-      if (crawlerResult.status >= 200 && crawlerResult.status < 400) {
-        return { body: crawlerResult.body, status: crawlerResult.status, finalUrl: crawlerResult.finalUrl || url };
+  const headers: Record<string, string> = botUA
+    ? {
+        'User-Agent': botUA,
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'Accept-Language': 'en-US,en;q=0.9',
+        'Accept-Encoding': 'identity',
       }
-    } catch (e) {
-      console.log('[fetchHeadOnly] crawler attempt failed:', e);
-    }
-    // Fall through to browser headers retry on failure
-  }
+    : getCoherentNavigationHeaders({ 'Accept-Encoding': 'identity' });
+
+  const makeRequest = () => browserFetch(url, {
+    method: 'GET',
+    timeoutMs: FETCH_TIMEOUT,
+    headers,
+    maxBytes: BUFFER_LIMIT,
+    stopMarker: '</head>',
+  });
 
   let result;
   try {
-    result = await makeBrowserRequest();
+    result = await makeRequest();
   } catch (e) {
-    if (__DEV__) console.log('[fetchHeadOnly] first attempt failed, retrying with fresh UA:', e);
+    if (__DEV__) console.log('[fetchHeadOnly] first attempt failed, retrying:', e);
     try {
-      result = await makeBrowserRequest();
+      result = await makeRequest();
     } catch {
       return { body: '', status: 0, finalUrl: url };
     }
   }
 
-  if (__DEV__) console.log('[fetchHeadOnly] attempt status:', result.status);
+  if (__DEV__) console.log('[fetchHeadOnly] attempt status:', result.status, 'ua:', botUA ? 'bot' : 'browser');
   return { body: result.body, status: result.status, finalUrl: result.finalUrl || url };
 }
 
