@@ -17,6 +17,7 @@ const cases: Array<[string, boolean, string]> = [
   ['https://x.com/user/status/123',     false, 'canonical X'],
   ['https://www.youtube.com/watch?v=x', false, 'canonical YouTube'],
   ['https://example.com/foo',           false, 'arbitrary domain'],
+  ['https://www.tiktok.com/@scout2015/video/6718335390845095173', false, 'canonical TikTok (regression — subdomain shortener should not flag canonical)'],
 ];
 
 let failed = 0;

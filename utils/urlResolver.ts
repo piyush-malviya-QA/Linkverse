@@ -1,6 +1,5 @@
 import { browserFetch, getCoherentNavigationHeaders } from './browserFetch';
 import { TTLCache } from './cache';
-import { getDomain } from './urlUtils';
 
 const SHORTENER_DOMAINS = new Set([
     // Generic shorteners
@@ -12,7 +11,7 @@ const SHORTENER_DOMAINS = new Set([
     // Platform shorteners — these need resolution before their canonical
     // platform's oEmbed/metadata fetcher will recognise them.
     'youtu.be',
-    'tiktok.com',
+    'vm.tiktok.com', 'vt.tiktok.com',
     'instagr.am',
     'fb.me', 'm.me',
     'redd.it',
@@ -31,8 +30,12 @@ const resolveCache = new TTLCache<{ status: number; responseURL: string }>(5 * 6
 export type LinkErrorDetail = 'connection_failed' | 'auth_gated' | 'bot_blocked' | 'rate_limited' | 'bad_request' | 'timeout';
 
 export function isShortenerDomain(url: string): boolean {
-    const hostname = getDomain(url);
-    return hostname ? SHORTENER_DOMAINS.has(hostname) : false;
+    try {
+        const hostname = new URL(url).hostname.toLowerCase().replace(/^www\./, '');
+        return SHORTENER_DOMAINS.has(hostname);
+    } catch {
+        return false;
+    }
 }
 
 function evaluateStatus(code: number): {
