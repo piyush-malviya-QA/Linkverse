@@ -3,10 +3,21 @@ import { TTLCache } from './cache';
 import { getDomain } from './urlUtils';
 
 const SHORTENER_DOMAINS = new Set([
+    // Generic shorteners
     'bit.ly', 't.co', 'tinyurl.com', 'ow.ly', 'rebrand.ly',
     'short.io', 'buff.ly', 'goo.gl', 'cutt.ly',
+    // Commerce shorteners
     'amzn.in', 'amzn.to', 'a.co',
     'dl.flipkart.com', 'fkrt.co', 'flipkart.com',
+    // Platform shorteners — these need resolution before their canonical
+    // platform's oEmbed/metadata fetcher will recognise them.
+    'youtu.be',
+    'tiktok.com',
+    'instagr.am',
+    'fb.me', 'm.me',
+    'redd.it',
+    'pin.it',
+    'wp.me',
 ]);
 
 const FIRST_ATTEMPT_TIMEOUT_MS = 5000;
