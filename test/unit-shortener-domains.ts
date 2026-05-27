@@ -1,5 +1,5 @@
 import './shim';
-import { isShortenerDomain } from '../utils/urlResolver';
+import { isShortenerUrl } from '../utils/urlResolver';
 
 const cases: Array<[string, boolean, string]> = [
   ['https://bit.ly/abc',                true,  'bit.ly (generic, already supported)'],
@@ -22,9 +22,9 @@ const cases: Array<[string, boolean, string]> = [
 
 let failed = 0;
 for (const [url, expected, label] of cases) {
-  const got = isShortenerDomain(url);
+  const got = isShortenerUrl(url);
   if (got !== expected) {
-    console.error(`FAIL: ${label} — isShortenerDomain('${url}') = ${got}, expected ${expected}`);
+    console.error(`FAIL: ${label} — isShortenerUrl('${url}') = ${got}, expected ${expected}`);
     failed++;
   } else {
     console.log(`ok: ${label}`);

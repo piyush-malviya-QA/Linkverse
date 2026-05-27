@@ -1,5 +1,5 @@
 import { cleanUrl } from './urlCleaner';
-import { isShortenerDomain } from './urlResolver';
+import { isShortenerUrl } from './urlResolver';
 import type { LinkErrorDetail } from './urlResolver';
 import { fetchOEmbed } from './oEmbed';
 import type { OEmbedResult } from './oEmbed';
@@ -47,7 +47,7 @@ function classifyStatus(httpStatus: number): {
 
 export async function analyzeLink(rawUrl: string): Promise<AnalysisResult> {
   const cleanedUrl = cleanUrl(rawUrl);
-  const isShortened = isShortenerDomain(cleanedUrl);
+  const isShortened = isShortenerUrl(cleanedUrl);
 
   // Always fetch HTML metadata + oEmbed in parallel. The previous
   // "oEmbedComplete" fast-path skipped HTML for YouTube/Vimeo/TikTok etc., but

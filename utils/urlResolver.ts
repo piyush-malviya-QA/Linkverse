@@ -29,7 +29,7 @@ const resolveCache = new TTLCache<{ status: number; responseURL: string }>(5 * 6
 
 export type LinkErrorDetail = 'connection_failed' | 'auth_gated' | 'bot_blocked' | 'rate_limited' | 'bad_request' | 'timeout';
 
-export function isShortenerDomain(url: string): boolean {
+export function isShortenerUrl(url: string): boolean {
     try {
         const hostname = new URL(url).hostname.toLowerCase().replace(/^www\./, '');
         return SHORTENER_DOMAINS.has(hostname);
@@ -143,7 +143,7 @@ export async function resolveUrl(url: string): Promise<{
     errorDetail?: LinkErrorDetail;
 }> {
     console.log('[resolveUrl] ▶ input:', url);
-    const isShortened = isShortenerDomain(url);
+    const isShortened = isShortenerUrl(url);
     console.log('[resolveUrl] isShortened:', isShortened);
 
     const cached = resolveCache.get(url);
