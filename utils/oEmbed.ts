@@ -33,6 +33,16 @@ async function _fetchOEmbed(url: string, platform: NonNullable<ReturnType<typeof
             provider: platform.name,
         };
 
+        // Instagram's instagram_oembed endpoint returns HTTP 200 with every
+        // field empty when called without a Facebook Graph access_token.
+        // Treat that — and any other empty shell — as "no oEmbed" so
+        // downstream callers fall back to HTML metadata instead of pinning
+        // the empty result.
+        if (!result.title && !result.thumbnail && !result.author) {
+            console.log('[fetchOEmbed] returned: null (empty shell from', platform.name, ')');
+            return null;
+        }
+
         cache.set(url, result);
         console.log('[fetchOEmbed] returned:', JSON.stringify(result));
         return result;

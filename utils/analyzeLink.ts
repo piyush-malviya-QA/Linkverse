@@ -94,16 +94,22 @@ export async function analyzeLink(rawUrl: string): Promise<AnalysisResult> {
 
   if (metadata) {
     if (__DEV__) console.log('[analyzeLink] metadata ✓ title:', metadata.title, '| author:', metadata.author);
-    // Merge priority — oEmbed is the source of truth for platform links and
-    // wins for title/author/image/description. HTML fills only when oEmbed
-    // is absent. For SPA shells (YouTube, Threads), HTML's title and
-    // og:description are generic site-level boilerplate ("Share your videos
-    // with friends..."), not the per-item content; pulling them in produced
-    // misleading previews.
-    if (!oEmbed) {
-      title = metadata.title || title;
-      rawImage = metadata.images?.[0] ?? null;
-      description = metadata.description || '';
+    // Field-by-field merge: oEmbed wins per field when it provided that
+    // field, otherwise HTML metadata fills the gap. Previously this was a
+    // binary `if (!oEmbed)` gate, which discarded the entire HTML scrape
+    // whenever oEmbed returned anything truthy — including the empty
+    // {title: "", thumbnail: null, ...} shell that Instagram returns when
+    // the Facebook Graph access_token is missing. Result: full caption +
+    // og:image got thrown away, link saved as fallback "Link" title.
+    const fallbackTitle = i18n.t('notifications.fallbackTitle');
+    if ((!title || title === fallbackTitle) && metadata.title) {
+      title = metadata.title;
+    }
+    if (!rawImage && metadata.images?.length) {
+      rawImage = metadata.images[0];
+    }
+    if (!description && metadata.description) {
+      description = metadata.description;
     }
     if (!author && metadata.author) author = metadata.author;
   }

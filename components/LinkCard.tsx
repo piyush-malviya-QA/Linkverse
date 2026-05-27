@@ -6,6 +6,7 @@ import { Link } from '../interfaces/interfaces';
 import { N } from '../constants/theme';
 import { useResponsiveSize } from '../utils/responsive';
 import { decodeHtmlEntities } from '../utils/sanitizeText';
+import { imageSource } from '../utils/imageHeaders';
 import i18n from '../locales';
 
 interface LinkRowProps {
@@ -87,7 +88,7 @@ export const LinkCard: React.FC<LinkRowProps> = ({ link, onOpen }) => {
         <View style={[styles.faviconTile, { width: scale(80), height: scale(80) }]}>
           {thumbnailUri ? (
             <Image
-              source={{ uri: thumbnailUri }}
+              source={imageSource(thumbnailUri)}
               style={[styles.faviconImg, { width: scale(80), height: scale(80) }]}
               contentFit="cover"
               onError={() => setThumbnailError(true)}

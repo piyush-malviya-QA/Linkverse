@@ -18,6 +18,7 @@ import { advanceInterval, handleMarkRead, handleRequeueResurface, handleLinkOpen
 import { cancelLinkReminder, rescheduleOnIntervalAdvance } from '../../utils/notificationScheduler';
 import { Button } from '../../components/Button';
 import ActionGrid from '../../components/ActionGrid';
+import { imageSource } from '../../utils/imageHeaders';
 import PropertyRow from '../../components/PropertyRow';
 import Badge from '../../components/Badge';
 import TagChip from '../../components/TagChip';
@@ -318,7 +319,7 @@ export default function LinkDetails() {
         {hasImage ? (
           <View style={{ position: 'relative' }}>
               <Image
-                source={{ uri: link.image }}
+                source={imageSource(link.image!)}
                 style={{ width: '100%', height: scale(200) }}
                 contentFit="cover"
                 onError={() => setBannerError(true)}

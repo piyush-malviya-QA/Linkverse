@@ -23,10 +23,14 @@ interface UnfurlBotPolicy {
 
 const UNFURL_BOT_POLICIES: UnfurlBotPolicy[] = [
   {
-    // Meta-owned: serves og: tags to facebookexternalhit.
+    // Meta-owned: serves og: tags to facebookexternalhit. Media CDNs
+    // (fbsbx.com, fbcdn.net, cdninstagram.com) also gate the
+    // /lookaside/crawler/media/ endpoint on UA — without the bot UA they
+    // return an HTML JS-redirect instead of image bytes.
     domains: [
       'facebook.com', 'fb.com', 'fb.me', 'facebook.net',
-      'instagram.com', 'instagr.am',
+      'fbsbx.com', 'fbcdn.net',
+      'instagram.com', 'instagr.am', 'cdninstagram.com',
       'threads.net', 'threads.com',
       'messenger.com', 'm.me',
       'whatsapp.com', 'whatsapp.net',
