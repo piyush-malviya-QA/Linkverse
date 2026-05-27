@@ -6,15 +6,9 @@ import type { OEmbedResult } from './oEmbed';
 import { fetchLinkMetadata } from './linkPreview';
 import type { LinkPreviewResult } from './linkPreview';
 import { getPlatform } from './getPlatform';
-import { getValidThumbnail, getFallbackThumbnail, isSvgUrl, proxySvgForAndroid } from './imageValidator';
-import { Platform } from 'react-native';
-import { getDomain, matchesDomain } from './urlUtils';
-import { PLATFORMS } from './platformRegistry';
+import { getValidThumbnail, getFallbackThumbnail } from './imageValidator';
+import { getDomain } from './urlUtils';
 import i18n from '../locales';
-
-function isOEmbedCompletePlatform(url: string): boolean {
-  return PLATFORMS.some(p => p.oEmbedComplete && p.oEmbedEndpoint && matchesDomain(url, p.domains));
-}
 
 export interface AnalysisResult {
   cleanedUrl: string;
@@ -55,41 +49,23 @@ export async function analyzeLink(rawUrl: string): Promise<AnalysisResult> {
   const cleanedUrl = cleanUrl(rawUrl);
   const isShortened = isShortenerDomain(cleanedUrl);
 
-  let metadata: LinkPreviewResult | null = null;
-  let oEmbed: OEmbedResult | null = null;
+  // Always fetch HTML metadata + oEmbed in parallel. The previous
+  // "oEmbedComplete" fast-path skipped HTML for YouTube/Vimeo/TikTok etc., but
+  // that meant we returned the low-res oEmbed thumbnail (e.g. YouTube
+  // hqdefault.jpg @ 480x360) instead of the site's og:image
+  // (maxresdefault.jpg @ 1280x720), and we never saw the site's <link rel=icon>,
+  // forcing every favicon for those platforms to come from the DDG/Google
+  // fallback.
+  const [metadataSettled, oEmbedSettled] = await Promise.allSettled([
+    fetchLinkMetadata(cleanedUrl),
+    fetchOEmbed(cleanedUrl),
+  ]);
+  let metadata: LinkPreviewResult | null = metadataSettled.status === 'fulfilled' ? metadataSettled.value : null;
+  let oEmbed: OEmbedResult | null = oEmbedSettled.status === 'fulfilled' ? oEmbedSettled.value : null;
 
-  if (isOEmbedCompletePlatform(cleanedUrl)) {
-    try {
-      oEmbed = await fetchOEmbed(cleanedUrl);
-    } catch {
-      oEmbed = null;
-    }
-
-    if (oEmbed?.title && (oEmbed.thumbnail || oEmbed.author)) {
-      // oEmbed returned complete data — skip the full HTML fetch entirely.
-      // resolvedUrl falls back to cleanedUrl, httpStatus defaults to 200.
-    } else {
-      // oEmbed incomplete for this platform — fall back to parallel fetch
-      oEmbed = null;
-      const [metadataSettled, oEmbedSettled] = await Promise.allSettled([
-        fetchLinkMetadata(cleanedUrl),
-        fetchOEmbed(cleanedUrl),
-      ]);
-      metadata = metadataSettled.status === 'fulfilled' ? metadataSettled.value : null;
-      oEmbed = oEmbedSettled.status === 'fulfilled' ? oEmbedSettled.value : null;
-    }
-  } else {
-    const [metadataSettled, oEmbedSettled] = await Promise.allSettled([
-      fetchLinkMetadata(cleanedUrl),
-      fetchOEmbed(cleanedUrl),
-    ]);
-    metadata = metadataSettled.status === 'fulfilled' ? metadataSettled.value : null;
-    oEmbed = oEmbedSettled.status === 'fulfilled' ? oEmbedSettled.value : null;
-
-    const resolvedForRetry = cleanUrl(metadata?.resolvedUrl ?? cleanedUrl);
-    if (!oEmbed && resolvedForRetry !== cleanedUrl) {
-      try { oEmbed = await fetchOEmbed(resolvedForRetry); } catch { oEmbed = null; }
-    }
+  const resolvedForRetry = cleanUrl(metadata?.resolvedUrl ?? cleanedUrl);
+  if (!oEmbed && resolvedForRetry !== cleanedUrl) {
+    try { oEmbed = await fetchOEmbed(resolvedForRetry); } catch { oEmbed = null; }
   }
 
   const resolvedUrl = cleanUrl(metadata?.resolvedUrl ?? cleanedUrl);
@@ -102,23 +78,28 @@ export async function analyzeLink(rawUrl: string): Promise<AnalysisResult> {
   let description = '';
   let author: string | undefined;
   let rawImage: string | null = null;
-  let rawFavicon: string | null = null;
 
   if (oEmbed) {
     if (__DEV__) console.log('[analyzeLink] oEmbed ✓ provider:', oEmbed.provider, '| title:', oEmbed.title);
     title = oEmbed.title || title;
     rawImage = oEmbed.thumbnail;
     author = oEmbed.author ?? undefined;
+    description = oEmbed.description ?? '';
   }
 
   if (metadata) {
     if (__DEV__) console.log('[analyzeLink] metadata ✓ title:', metadata.title, '| author:', metadata.author);
+    // Merge priority — oEmbed is the source of truth for platform links and
+    // wins for title/author/image/description. HTML fills only when oEmbed
+    // is absent. For SPA shells (YouTube, Threads), HTML's title and
+    // og:description are generic site-level boilerplate ("Share your videos
+    // with friends..."), not the per-item content; pulling them in produced
+    // misleading previews.
     if (!oEmbed) {
       title = metadata.title || title;
-      description = metadata.description || '';
       rawImage = metadata.images?.[0] ?? null;
+      description = metadata.description || '';
     }
-    rawFavicon = metadata.favicons?.[0] ?? null;
     if (!author && metadata.author) author = metadata.author;
   }
 
@@ -129,16 +110,17 @@ export async function analyzeLink(rawUrl: string): Promise<AnalysisResult> {
     title = title.replace(/^[^|]+\|\s*/, '');
   }
 
+  // YouTube oEmbed returns the medium-res hqdefault.jpg (480x360). The
+  // maxresdefault.jpg (1280x720) variant exists for nearly all videos and is
+  // the same URL with one filename swap. UI should fall back to hqdefault on
+  // <Image onError> if maxres 404s on the rare video without it.
+  if (rawImage && /^https?:\/\/i\.ytimg\.com\/vi\/[^/]+\/hqdefault\.jpg/.test(rawImage)) {
+    rawImage = rawImage.replace('/hqdefault.jpg', '/maxresdefault.jpg');
+  }
+
   const image = getValidThumbnail(rawImage, domain);
 
-  let favicon: string;
-  if (!rawFavicon) {
-    favicon = getFallbackThumbnail(domain);
-  } else if (isSvgUrl(rawFavicon)) {
-    favicon = Platform.OS === 'android' ? proxySvgForAndroid(rawFavicon, 64) : rawFavicon;
-  } else {
-    favicon = rawFavicon;
-  }
+  const favicon = getFallbackThumbnail(domain);
 
   return {
     cleanedUrl,

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { View, Text, TouchableOpacity, Image } from 'react-native';
+import { View, Text, TouchableOpacity } from 'react-native';
+import { Image } from 'expo-image';
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
 import { Link } from '../interfaces/interfaces';
@@ -43,8 +44,7 @@ export default function LinkRow({
   const [menuOpen, setMenuOpen] = useState(false);
   const [faviconError, setFaviconError] = useState(false);
 
-  const isSvg = (uri?: string | null) => !!uri && uri.toLowerCase().includes('.svg');
-  const faviconUri = (!isSvg(link.favicon) && link.favicon?.startsWith('http')) ? link.favicon : null;
+  const faviconUri = link.favicon ?? null;
   const showFavicon = faviconUri && !faviconError;
 
   function getSavedAtLabel(createdAt: string): string {
@@ -167,7 +167,7 @@ export default function LinkRow({
           <Image
             source={{ uri: faviconUri }}
             style={{ width: 28, height: 28 }}
-            resizeMode="contain"
+            contentFit="contain"
             onError={() => setFaviconError(true)}
           />
         </View>

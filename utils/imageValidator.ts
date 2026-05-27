@@ -1,17 +1,13 @@
-import { Platform } from 'react-native';
-
+// Only signed-URL params that actually carry expiry semantics. Generic params
+// like `e`, `st`, `hash`, `oe`, `token`, `policy` are too broad — fbcdn/Instagram
+// use `hash`/`oe` as content-address tokens (not expiries), and `e`/`st` appear
+// on many non-CDN URLs. False positives here drop valid og:image URLs.
 const CDN_EXPIRY_INDICATORS = [
     'Expires',
     'Signature',
     'Key-Pair-Id',
-    'token',
-    'hash',
     'exp',
     'deadline',
-    'st',
-    'e',
-    'policy',
-    'oe',
 ];
 
 const CDN_DOMAINS = [
@@ -54,15 +50,6 @@ function isCdnDomain(url: URL): boolean {
     return CDN_DOMAINS.some(domain => hostname === domain || hostname.endsWith('.' + domain));
 }
 
-export function isSvgUrl(url: string): boolean {
-    try {
-        const path = new URL(url).pathname.toLowerCase();
-        return path.endsWith('.svg') || path.endsWith('.svgz');
-    } catch {
-        return false;
-    }
-}
-
 export function getValidThumbnail(imageUrl: string | null | undefined, domain: string): string | undefined {
     if (!imageUrl || typeof imageUrl !== 'string') {
         console.log('[imageValidator] no image URL provided, skipping');
@@ -71,22 +58,14 @@ export function getValidThumbnail(imageUrl: string | null | undefined, domain: s
 
     console.log('[imageValidator] ▶ checking:', imageUrl);
 
-    if (Platform.OS === 'android' && isSvgUrl(imageUrl)) {
-        const proxied = proxySvgForAndroid(imageUrl, 256);
-        console.log('[imageValidator] SVG on Android → proxying via weserv:', proxied);
-        return proxied;
-    }
-
     try {
         const parsed = new URL(imageUrl);
 
+        // Only reject when the URL is on a known CDN AND has signed-URL expiry
+        // params. Non-CDN URLs with similar params (`token`, `hash`, etc.) are
+        // overwhelmingly content-addressing tokens, not expiries.
         if (isCdnDomain(parsed) && hasExpiryParams(parsed)) {
             console.log('[imageValidator] ✗ CDN image with expiry params detected, rejecting');
-            return undefined;
-        }
-
-        if (hasExpiryParams(parsed)) {
-            console.log('[imageValidator] ✗ image URL has expiry params, rejecting');
             return undefined;
         }
 
@@ -98,12 +77,12 @@ export function getValidThumbnail(imageUrl: string | null | undefined, domain: s
     }
 }
 
-export function proxySvgForAndroid(svgUrl: string, size = 256): string {
-    return `https://images.weserv.nl/?url=${encodeURIComponent(svgUrl)}&output=png&w=${size}&h=${size}`;
-}
-
+// Google's s2 favicon service is more reliable than DuckDuckGo and supports a
+// sized variant. DDG returns ~16x16 ICOs and 404s intermittently for major
+// domains (youtube.com, threads.net). Callers can layer a DDG fallback via
+// <Image onError> if needed.
 export function getFallbackThumbnail(domain: string): string {
-    const fallback = `https://icons.duckduckgo.com/ip3/${domain}.ico`;
-    console.log('[imageValidator] fallback thumbnail:', fallback);
+    const fallback = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`;
+    console.log('[imageValidator] fallback favicon:', fallback);
     return fallback;
 }

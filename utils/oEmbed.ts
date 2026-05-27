@@ -7,6 +7,7 @@ export interface OEmbedResult {
     title: string;
     thumbnail: string | null;
     author: string | null;
+    description: string | null;
     provider: string;
 }
 
@@ -26,6 +27,9 @@ async function _fetchOEmbed(url: string, platform: NonNullable<ReturnType<typeof
             title: typeof data.title === 'string' ? data.title : '',
             thumbnail: typeof data.thumbnail_url === 'string' ? data.thumbnail_url : null,
             author: typeof data.author_name === 'string' ? data.author_name : null,
+            // Most providers (YouTube, Twitter, TikTok, Spotify) omit this; a
+            // few (Vimeo, SoundCloud) include the real per-item description.
+            description: typeof data.description === 'string' ? data.description : null,
             provider: platform.name,
         };
 

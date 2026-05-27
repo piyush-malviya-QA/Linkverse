@@ -1,5 +1,3 @@
-import { getMetadataCache, setMetadataCache } from './db';
-
 export class TTLCache<T> {
   private cache = new Map<string, { data: T; expires: number; lastUsed: number }>();
 
@@ -45,37 +43,3 @@ export class TTLCache<T> {
   }
 }
 
-export function hashKey(s: string): string {
-  let h = 0;
-  for (let i = 0; i < s.length; i++) {
-    h = (Math.imul(31, h) + s.charCodeAt(i)) | 0;
-  }
-  return (h >>> 0).toString(36);
-}
-
-const DISK_TTL_MS = 24 * 60 * 60 * 1000;
-
-export class PersistentTTLCache<T> extends TTLCache<T> {
-  async getAsync(key: string): Promise<T | undefined> {
-    const mem = this.get(key);
-    if (mem !== undefined) return mem;
-
-    try {
-      const raw = await getMetadataCache(hashKey(key));
-      if (raw) {
-        const data = JSON.parse(raw) as T;
-        this.set(key, data);
-        return data;
-      }
-    } catch (e) {
-      console.warn('[PersistentTTLCache] getAsync failed for key:', key, e);
-    }
-
-    return undefined;
-  }
-
-  async setAsync(key: string, data: T): Promise<void> {
-    this.set(key, data);
-    setMetadataCache(hashKey(key), key, JSON.stringify(data), DISK_TTL_MS).catch(() => {});
-  }
-}

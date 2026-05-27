@@ -3,6 +3,8 @@ import type { SQLiteBindValue } from 'expo-sqlite';
 import * as FileSystem from 'expo-file-system/legacy';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Link, Collection } from '../interfaces/interfaces';
+import { getDomain } from './urlUtils';
+import { getFallbackThumbnail } from './imageValidator';
 
 const DB_NAME = 'linkverse.db';
 const MIGRATION_KEY = 'db_migrated_v1';
@@ -16,6 +18,9 @@ const MIGRATION_KEY_V8 = 'db_migrated_v8';
 const MIGRATION_KEY_V9 = 'db_migrated_v9';
 const MIGRATION_KEY_V10 = 'db_migrated_v10';
 const MIGRATION_KEY_V11 = 'db_migrated_v11';
+const MIGRATION_KEY_V12 = 'db_migrated_v12';
+const MIGRATION_KEY_V13 = 'db_migrated_v13';
+const MIGRATION_KEY_V14 = 'db_migrated_v14';
 const LEGACY_FILE_URI = FileSystem.documentDirectory + 'links.json';
 
 let _dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
@@ -78,7 +83,9 @@ export async function initDb(): Promise<boolean> {
   await runMigrationV9(db);
   await runMigrationV10(db);
   await runMigrationV11(db);
-  pruneMetadataCache().catch(() => {});
+  await runMigrationV12(db);
+  await runMigrationV13(db);
+  await runMigrationV14(db);
   return justRanV8;
   })();
   return _initPromise;
@@ -347,6 +354,70 @@ async function runMigrationV11(db: SQLite.SQLiteDatabase): Promise<void> {
   }
 
   await AsyncStorage.setItem(MIGRATION_KEY_V11, 'true');
+}
+
+async function runMigrationV12(db: SQLite.SQLiteDatabase): Promise<void> {
+  const already = await AsyncStorage.getItem(MIGRATION_KEY_V12);
+  if (already === 'true') return;
+
+  try {
+    await db.execAsync('DROP INDEX IF EXISTS idx_metadata_cache_expires;');
+  } catch {
+    // Index already absent — safe to ignore
+  }
+
+  try {
+    await db.execAsync('DROP TABLE IF EXISTS metadata_cache;');
+  } catch {
+    // Table already absent — safe to ignore
+  }
+
+  await AsyncStorage.setItem(MIGRATION_KEY_V12, 'true');
+}
+
+async function runMigrationV13(db: SQLite.SQLiteDatabase): Promise<void> {
+  const already = await AsyncStorage.getItem(MIGRATION_KEY_V13);
+  if (already === 'true') return;
+
+  try {
+    await db.execAsync(
+      `UPDATE links
+       SET favicon = 'https://www.google.com/s2/favicons?domain=' || domain || '&sz=128'
+       WHERE domain IS NOT NULL AND domain != '';`
+    );
+  } catch (err) {
+    console.warn('[db][v13] favicon backfill failed:', err);
+    return;
+  }
+
+  await AsyncStorage.setItem(MIGRATION_KEY_V13, 'true');
+}
+
+async function runMigrationV14(db: SQLite.SQLiteDatabase): Promise<void> {
+  const already = await AsyncStorage.getItem(MIGRATION_KEY_V14);
+  if (already === 'true') return;
+
+  try {
+    const rows = await db.getAllAsync<{ id: string; url: string; domain: string | null }>(
+      'SELECT id, url, domain FROM links;'
+    );
+    for (const row of rows) {
+      const newDomain = getDomain(row.url);
+      if (!newDomain || newDomain === row.domain) continue;
+      const newFavicon = getFallbackThumbnail(newDomain);
+      await db.runAsync(
+        'UPDATE links SET domain = ?, favicon = ? WHERE id = ?;',
+        newDomain,
+        newFavicon,
+        row.id
+      );
+    }
+  } catch (err) {
+    console.warn('[db][v14] domain canonicalization failed:', err);
+    return;
+  }
+
+  await AsyncStorage.setItem(MIGRATION_KEY_V14, 'true');
 }
 
 function rowToLink(row: Record<string, unknown>): Link {
@@ -747,30 +818,3 @@ export async function getLinksSavedOnDay(targetDate: Date): Promise<Link[]> {
   });
 }
 
-export async function getMetadataCache(urlHash: string): Promise<string | null> {
-  const db = await getDb();
-  const row = await db.getFirstAsync<{ data: string }>(
-    'SELECT data FROM metadata_cache WHERE url_hash = ? AND expires_at > ?',
-    [urlHash, Date.now()]
-  );
-  return row?.data ?? null;
-}
-
-export async function setMetadataCache(urlHash: string, url: string, data: string, ttlMs: number): Promise<void> {
-  const db = await getDb();
-  const now = Date.now();
-  await db.runAsync(
-    'INSERT OR REPLACE INTO metadata_cache (url_hash, url, data, cached_at, expires_at) VALUES (?, ?, ?, ?, ?)',
-    [urlHash, url, data, now, now + ttlMs]
-  );
-}
-
-export async function pruneMetadataCache(): Promise<void> {
-  const db = await getDb();
-  await db.runAsync(`
-    DELETE FROM metadata_cache WHERE url_hash NOT IN (
-      SELECT url_hash FROM metadata_cache ORDER BY cached_at DESC LIMIT 2000
-    )
-  `);
-  await db.runAsync('DELETE FROM metadata_cache WHERE expires_at <= ?', [Date.now()]);
-}

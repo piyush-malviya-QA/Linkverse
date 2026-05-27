@@ -24,7 +24,7 @@ export const PLATFORMS: PlatformEntry[] = [
   },
   {
     name: 'TikTok',
-    domains: ['tiktok.com', 'vm.tiktok.com'],
+    domains: ['tiktok.com'],
     icon: 'music-note',
     oEmbedEndpoint: (url) => `https://www.tiktok.com/oembed?url=${encodeURIComponent(url)}`,
     oEmbedComplete: true,
@@ -58,7 +58,7 @@ export const PLATFORMS: PlatformEntry[] = [
   // ── Music / Audio ────────────────────────────────────────────────────────
   {
     name: 'Spotify',
-    domains: ['open.spotify.com', 'spotify.com'],
+    domains: ['spotify.com'],
     icon: 'spotify',
     oEmbedEndpoint: (url) => `https://open.spotify.com/oembed?url=${encodeURIComponent(url)}`,
     oEmbedComplete: true,
@@ -158,7 +158,7 @@ export const PLATFORMS: PlatformEntry[] = [
   },
   {
     name: 'Hacker News',
-    domains: ['news.ycombinator.com'],
+    domains: ['ycombinator.com'],
     icon: 'newspaper-variant',
   },
   {

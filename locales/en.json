@@ -194,6 +194,7 @@
       "status": "Status",
       "tags": "Tags",
       "collection": "Collection",
+      "author": "Author",
       "saved": "Saved",
       "lastCheck": "Last check",
       "never": "Never"
