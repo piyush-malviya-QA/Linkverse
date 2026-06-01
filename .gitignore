@@ -59,5 +59,6 @@ online-platforms-directory.md
 
 report-2.html
 test/
+!extension/test/
 SHARE_INTENT_ISSUES.md
 .claude/worktrees/feat+link-processing-v2
