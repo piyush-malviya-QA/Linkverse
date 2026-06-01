@@ -21,4 +21,13 @@ export default defineManifest({
     '48': 'icons/icon48.png',
     '128': 'icons/icon128.png',
   },
+  commands: {
+    '_execute_action': {
+      suggested_key: {
+        default: 'Ctrl+Shift+S',
+        mac: 'Command+Shift+S',
+      },
+      description: 'Save current tab to Linkverse',
+    },
+  },
 })

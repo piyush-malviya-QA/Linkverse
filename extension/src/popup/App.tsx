@@ -141,6 +141,14 @@ export default function App() {
       {/* Preview */}
       {result && <PreviewCard result={result} />}
 
+      {/* Status warning */}
+      {result && (result.status !== 'ok' || result.isAuthGated) && (
+        <div className="mx-3 px-2 py-1 text-xs rounded bg-amber-50 text-amber-700 border border-amber-200">
+          {result.status === 'dead' && '⚠ This link may be dead'}
+          {result.isAuthGated && '🔒 Login required to view'}
+        </div>
+      )}
+
       {/* Form */}
       <div className="px-3 pb-2 flex flex-col gap-2 border-t border-line pt-2">
         <TagInput value={tags} onChange={setTags} />
