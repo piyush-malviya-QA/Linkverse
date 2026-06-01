@@ -16,7 +16,7 @@ const SHORTENER_DOMAINS = new Set([
   'bit.ly', 't.co', 'tinyurl.com', 'ow.ly', 'rebrand.ly',
   'short.io', 'buff.ly', 'goo.gl', 'cutt.ly',
   'amzn.in', 'amzn.to', 'a.co',
-  'dl.flipkart.com', 'fkrt.co', 'flipkart.com',
+  'dl.flipkart.com', 'fkrt.co',
   'youtu.be',
   'vm.tiktok.com', 'vt.tiktok.com',
   'instagr.am',
@@ -46,7 +46,7 @@ export interface AnalysisResult {
   isShortened: boolean
   status: 'ok' | 'dead' | 'unknown'
   isAuthGated: boolean
-  errorDetail?: string
+  errorDetail?: 'auth_gated' | 'bot_blocked' | 'rate_limited' | 'bad_request' | 'connection_failed'
   title: string
   description: string
   author?: string
@@ -180,8 +180,8 @@ export async function analyzeRemoteUrl(rawUrl: string): Promise<AnalysisResult> 
   const metadata = metaSettled.status === 'fulfilled' ? metaSettled.value : null
   const oEmbed = oEmbedSettled.status === 'fulfilled' ? oEmbedSettled.value : null
 
-  const resolvedUrl = cleanUrl(metadata?.resolvedUrl ?? canonicalUrl)
-  const httpStatus = metadata?.httpStatus ?? (oEmbed ? 200 : 0)
+  const resolvedUrl = cleanUrl(metadata?.resolvedUrl || canonicalUrl)
+  const httpStatus = metadata?.httpStatus ?? 0
   const { status, isAuthGated, errorDetail } = classifyStatus(httpStatus)
 
   const { title, description, author, image, favicon: faviconFromMeta } = mergeOEmbedAndMetadata(oEmbed, metadata)

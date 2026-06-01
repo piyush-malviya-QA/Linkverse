@@ -47,6 +47,7 @@ async function handleMessage(message: SWMessage): Promise<SWResponse> {
 
         // Fallback to Path B if executeScript failed (PDF, chrome://, etc.)
         const result = await analyzeRemoteUrl(message.tabUrl)
+        if (result.title === 'Link' && message.tabTitle) result.title = message.tabTitle
         return { type: 'ANALYSIS_RESULT', result }
       } catch (err) {
         return { type: 'ERROR', message: String(err) }
@@ -68,7 +69,7 @@ async function handleMessage(message: SWMessage): Promise<SWResponse> {
           favicon: result.favicon,
           author: result.author,
           status: result.status,
-          errorDetail: result.errorDetail as any,
+          errorDetail: result.errorDetail,
           tags,
           collectionId: collectionId ?? undefined,
           createdAt: new Date().toISOString(),
@@ -112,7 +113,7 @@ chrome.contextMenus.onClicked.addListener(async (info) => {
       favicon: result.favicon,
       author: result.author,
       status: result.status,
-      errorDetail: result.errorDetail as any,
+      errorDetail: result.errorDetail,
       tags: [],
       createdAt: new Date().toISOString(),
       state: 'unread',

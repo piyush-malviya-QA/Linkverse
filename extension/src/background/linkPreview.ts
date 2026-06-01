@@ -3,39 +3,12 @@ import { findAll, getElementsByTagName, getAttributeValue, textContent } from 'd
 import normalizeUrl from 'normalize-url'
 import { decodeHtmlEntities } from '@app/utils/sanitizeText'
 import { TTLCache } from '@app/utils/cache'
-import { getDomain } from '@app/utils/urlUtils'
+import { pickUnfurlBotUA } from './unfurlPolicy'
 
 const BUFFER_LIMIT = 524_288  // 512 KB
 const FETCH_TIMEOUT = 10_000  // 10 s
 const FALLBACK_TITLE = 'Link'
 
-// ── Unfurl UA policy (same table as utils/linkPreview.ts) ────────────────────
-
-interface UnfurlBotPolicy { domains: string[]; ua: string }
-
-const UNFURL_BOT_POLICIES: UnfurlBotPolicy[] = [
-  {
-    domains: [
-      'facebook.com','fb.com','fb.me','facebook.net','fbsbx.com','fbcdn.net',
-      'instagram.com','instagr.am','cdninstagram.com','threads.net','threads.com',
-      'messenger.com','m.me','whatsapp.com','whatsapp.net','meta.com','oculus.com','workplace.com',
-    ],
-    ua: 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)',
-  },
-  { domains: ['twitter.com','x.com'], ua: 'Twitterbot/1.0' },
-  { domains: ['linkedin.com'], ua: 'LinkedInBot/1.0 (compatible; Mozilla/5.0; Apache-HttpClient +http://www.linkedin.com)' },
-  { domains: ['slack.com'], ua: 'Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)' },
-  { domains: ['flipkart.com','fkrt.co','dl.flipkart.com'], ua: 'Googlebot/2.1 (+http://www.google.com/bot.html)' },
-]
-
-export function pickUnfurlBotUA(url: string): string | null {
-  const domain = getDomain(url)
-  if (!domain) return null
-  for (const policy of UNFURL_BOT_POLICIES) {
-    if (policy.domains.some(d => domain === d || domain.endsWith('.' + d))) return policy.ua
-  }
-  return null
-}
 
 // ── Cache ────────────────────────────────────────────────────────────────────
 
@@ -279,18 +252,15 @@ async function fetchHeadOnly(url: string): Promise<{ body: string; status: numbe
   if (!reader) { clearTimeout(timer); return { body: '', status, finalUrl } }
 
   const decoder = new TextDecoder()
-  const chunks: string[] = []
-  let totalBytes = 0
   let body = ''
+  let totalBytes = 0
 
   try {
     while (true) {
       const { done, value } = await reader.read()
       if (done) break
-      const chunk = decoder.decode(value, { stream: true })
-      chunks.push(chunk)
+      body += decoder.decode(value, { stream: true })
       totalBytes += value.length
-      body = chunks.join('')
       if (body.includes('</head>') || totalBytes >= BUFFER_LIMIT) {
         reader.cancel()
         break
@@ -309,6 +279,7 @@ async function _fetchLinkMetadata(url: string, cacheKey: string): Promise<LinkPr
   let fetchResult: { body: string; status: number; finalUrl: string }
   try {
     fetchResult = await fetchHeadOnly(url)
+    if (fetchResult.status === 0) fetchResult = await fetchHeadOnly(url)  // one retry on connection failure
   } catch {
     return { title: FALLBACK_TITLE, description: '', images: [], favicons: [], resolvedUrl: url, httpStatus: 0 }
   }

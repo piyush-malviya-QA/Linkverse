@@ -7,7 +7,7 @@ import { browserFetch, getCoherentNavigationHeaders } from './browserFetch';
 import { getDomain } from './urlUtils';
 import i18n from '../locales';
 
-const BUFFER_LIMIT = 262144; // 256KB safety cap — modern sites (YouTube, GitHub, dev.to) routinely exceed 64KB <head>
+const BUFFER_LIMIT = 524288; // 512KB — sites with massive inline CSS (Flipkart 260KB+ head) need headroom
 const FETCH_TIMEOUT = 10000; // 10s
 
 // ── Unfurl UA policy ────────────────────────────────────────────────────────
@@ -50,6 +50,13 @@ const UNFURL_BOT_POLICIES: UnfurlBotPolicy[] = [
   {
     domains: ['slack.com'],
     ua: 'Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)',
+  },
+  {
+    // Flipkart: serves SEO-friendly SSR HTML to Googlebot with
+    // <title>, og:title and og:image. Real browser & other UAs
+    // get a JS skeleton that only populates after client boot.
+    domains: ['flipkart.com', 'fkrt.co', 'dl.flipkart.com'],
+    ua: 'Googlebot/2.1 (+http://www.google.com/bot.html)',
   },
 ];
 

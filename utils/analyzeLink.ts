@@ -7,8 +7,9 @@ import { fetchLinkMetadata } from './linkPreview';
 import type { LinkPreviewResult } from './linkPreview';
 import { getPlatform } from './getPlatform';
 import { getValidThumbnail, getFallbackThumbnail } from './imageValidator';
-import { getDomain } from './urlUtils';
+import { getDomain, matchesDomain } from './urlUtils';
 import i18n from '../locales';
+import { PLATFORMS } from './platformRegistry';
 
 export interface AnalysisResult {
   cleanedUrl: string;
@@ -25,7 +26,6 @@ export interface AnalysisResult {
   favicon: string;
   domain: string;
   platform?: string;
-  platformIcon?: string;
 }
 
 function classifyStatus(httpStatus: number): {
@@ -43,6 +43,19 @@ function classifyStatus(httpStatus: number): {
     return { status: 'ok', isAuthGated: false };
   }
   return { status: 'unknown', isAuthGated: false };
+}
+
+function extractTitleFromUrlSlug(url: string): string | null {
+  try {
+    const segments = new URL(url).pathname.split('/').filter(Boolean);
+    for (const seg of segments) {
+      const words = seg.split(/[-_]/).filter(w => w.length >= 2);
+      if (words.length >= 2) {
+        return words.map(w => w[0].toUpperCase() + w.slice(1)).join(' ');
+      }
+    }
+  } catch {}
+  return null;
 }
 
 export async function analyzeLink(rawUrl: string): Promise<AnalysisResult> {
@@ -66,9 +79,13 @@ export async function analyzeLink(rawUrl: string): Promise<AnalysisResult> {
     }
   }
 
+  const hasOEmbedProvider = PLATFORMS.some(
+    p => p.oEmbedEndpoint && matchesDomain(canonicalUrl, p.domains),
+  );
+
   const [metadataSettled, oEmbedSettled] = await Promise.allSettled([
     fetchLinkMetadata(canonicalUrl),
-    fetchOEmbed(canonicalUrl),
+    hasOEmbedProvider ? fetchOEmbed(canonicalUrl) : Promise.resolve(null),
   ]);
   const metadata: LinkPreviewResult | null = metadataSettled.status === 'fulfilled' ? metadataSettled.value : null;
   const oEmbed: OEmbedResult | null = oEmbedSettled.status === 'fulfilled' ? oEmbedSettled.value : null;
@@ -121,6 +138,12 @@ export async function analyzeLink(rawUrl: string): Promise<AnalysisResult> {
     title = title.replace(/^[^|]+\|\s*/, '');
   }
 
+  const fallbackTitle = i18n.t('notifications.fallbackTitle');
+  if (title === fallbackTitle) {
+    const slugTitle = extractTitleFromUrlSlug(resolvedUrl) || extractTitleFromUrlSlug(cleanedUrl);
+    if (slugTitle) title = slugTitle;
+  }
+
   // YouTube oEmbed returns the medium-res hqdefault.jpg (480x360). The
   // maxresdefault.jpg (1280x720) variant exists for nearly all videos and is
   // the same URL with one filename swap. UI should fall back to hqdefault on
@@ -148,6 +171,5 @@ export async function analyzeLink(rawUrl: string): Promise<AnalysisResult> {
     favicon,
     domain,
     platform: platformInfo?.name,
-    platformIcon: platformInfo?.icon,
   };
 }

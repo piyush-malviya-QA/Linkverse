@@ -1,3 +1,5 @@
+import { getDomain } from '@app/utils/urlUtils'
+
 /** Translates the app's UNFURL_BOT_POLICIES into MV3 declarativeNetRequest rules.
  *  Called once at SW startup via chrome.declarativeNetRequest.updateDynamicRules().
  *  These rules rewrite User-Agent on SW fetch() calls to social-platform domains. */
@@ -7,7 +9,7 @@ export interface UnfurlBotPolicy {
   ua: string
 }
 
-// Same table as utils/linkPreview.ts UNFURL_BOT_POLICIES — kept in sync manually.
+// Single source of truth for unfurl UA policies; imported by linkPreview.ts.
 export const UNFURL_BOT_POLICIES: UnfurlBotPolicy[] = [
   {
     domains: [
@@ -22,6 +24,15 @@ export const UNFURL_BOT_POLICIES: UnfurlBotPolicy[] = [
   { domains: ['slack.com'], ua: 'Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)' },
   { domains: ['flipkart.com','fkrt.co','dl.flipkart.com'], ua: 'Googlebot/2.1 (+http://www.google.com/bot.html)' },
 ]
+
+export function pickUnfurlBotUA(url: string): string | null {
+  const domain = getDomain(url)
+  if (!domain) return null
+  for (const policy of UNFURL_BOT_POLICIES) {
+    if (policy.domains.some(d => domain === d || domain.endsWith('.' + d))) return policy.ua
+  }
+  return null
+}
 
 export function buildDnrRules(): chrome.declarativeNetRequest.Rule[] {
   return UNFURL_BOT_POLICIES.map((policy, index) => ({
@@ -41,7 +52,6 @@ export function buildDnrRules(): chrome.declarativeNetRequest.Rule[] {
       requestDomains: policy.domains,
       resourceTypes: [
         chrome.declarativeNetRequest.ResourceType.XMLHTTPREQUEST,
-        chrome.declarativeNetRequest.ResourceType.MAIN_FRAME,
       ],
     },
   }))

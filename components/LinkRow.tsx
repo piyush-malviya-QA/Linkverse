@@ -143,18 +143,7 @@ export default function LinkRow({
         elevation: menuOpen ? 16 : 0,
       }}
     >
-      {link.platformIcon ? (
-        <View style={{
-          width: 46,
-          height: 46,
-          borderRadius: 12,
-          backgroundColor: N.panel,
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}>
-          <Ionicons name={link.platformIcon as keyof typeof Ionicons.glyphMap} size={24} color={N.muted} />
-        </View>
-      ) : showFavicon ? (
+      {showFavicon ? (
         <View style={{
           width: 46,
           height: 46,
