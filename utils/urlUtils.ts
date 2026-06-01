@@ -1,6 +1,9 @@
+import { getDomain as tldtsGetDomain } from 'tldts';
+
 export function getDomain(url: string): string {
   try {
-    return new URL(url).hostname.toLowerCase().replace(/^www\./, '');
+    const hostname = new URL(url).hostname.toLowerCase();
+    return tldtsGetDomain(hostname) ?? hostname.replace(/^www\./, '');
   } catch {
     return '';
   }

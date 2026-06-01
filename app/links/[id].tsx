@@ -6,7 +6,8 @@ import { getLinkById, updateLink, deleteLink, getCollectionById } from '../../ut
 import { useResponsiveSize } from '../../utils/responsive';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, Pressable, View, Image } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, Pressable, View } from 'react-native';
+import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -17,6 +18,7 @@ import { advanceInterval, handleMarkRead, handleRequeueResurface, handleLinkOpen
 import { cancelLinkReminder, rescheduleOnIntervalAdvance } from '../../utils/notificationScheduler';
 import { Button } from '../../components/Button';
 import ActionGrid from '../../components/ActionGrid';
+import { imageSource } from '../../utils/imageHeaders';
 import PropertyRow from '../../components/PropertyRow';
 import Badge from '../../components/Badge';
 import TagChip from '../../components/TagChip';
@@ -102,6 +104,7 @@ export default function LinkDetails() {
   const [loading, setLoading] = useState(true);
   const [descExpanded, setDescExpanded] = useState(false);
   const [snackbar, setSnackbar] = useState<{ visible: boolean; message: string }>({ visible: false, message: '' });
+  const [bannerError, setBannerError] = useState(false);
   const { insets, scale } = useResponsiveSize();
   const { t } = useTranslation();
 
@@ -301,9 +304,8 @@ export default function LinkDetails() {
   const isResurfacing = !!link.resurfaceEnabled && !link.skipResurface && !link.readAt;
   const displayTitle = isFallback ? link.url : link.title;
 
-  const isSvg = (uri?: string | null) => !!uri && uri.toLowerCase().includes('.svg');
-  const hasImage = !isSvg(link.image) && link.image?.startsWith('http');
-  const hasFavicon = !isSvg(link.favicon) && link.favicon?.startsWith('http');
+  const hasImage = !bannerError && !!link.image?.startsWith('http');
+  const hasFavicon = !!link.favicon;
 
   const snoozeDisabled = isResurfacing && !!link.nextResurfaceAt && new Date(link.nextResurfaceAt) > new Date();
   const snoozeDaysRemaining = link.nextResurfaceAt
@@ -313,14 +315,14 @@ export default function LinkDetails() {
   return (
     <SafeAreaView style={[styles.container, { flex: 1 }]} edges={['top']}>
       <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: 60 + insets.bottom }]} showsVerticalScrollIndicator={false}>
-        {/* Banner: image, gradient, or nothing */}
-        {!isFallback && (
-          hasImage ? (
-            <View style={{ position: 'relative' }}>
+        {/* Banner: image or gradient */}
+        {hasImage ? (
+          <View style={{ position: 'relative' }}>
               <Image
-                source={{ uri: link.image }}
-                style={{ width: '100%', height: scale(160) }}
-                resizeMode="cover"
+                source={imageSource(link.image!)}
+                style={{ width: '100%', height: scale(200) }}
+                contentFit="cover"
+                onError={() => setBannerError(true)}
               />
               <Pressable
                 onPress={() => router.back()}
@@ -349,7 +351,7 @@ export default function LinkDetails() {
               colors={['#EEF0FB', '#F5E0E9']}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
-              style={{ height: scale(160) }}
+              style={{ height: scale(200) }}
             >
               <Pressable
                 onPress={() => router.back()}
@@ -372,8 +374,7 @@ export default function LinkDetails() {
               >
                 <Ionicons name="arrow-back" size={18} color={N.text} />
               </Pressable>
-            </LinearGradient>
-          )
+          </LinearGradient>
         )}
 
         <View style={{ paddingHorizontal: 16, paddingTop: 16 }}>
@@ -483,6 +484,12 @@ export default function LinkDetails() {
                 <Text style={{ fontSize: 14, color: N.ink }}>{collection.name}</Text>
               </PropertyRow>
             )}
+
+            {link.author ? (
+              <PropertyRow icon="person-outline" label={t('links.propertiesLabels.author')}>
+                <Text style={{ fontSize: 14, color: N.ink }} numberOfLines={1}>{link.author}</Text>
+              </PropertyRow>
+            ) : null}
 
             <PropertyRow icon="time-outline" label={t('links.propertiesLabels.saved')}>
               <Text style={{ fontSize: 14, color: N.ink }}>{savedAt}</Text>

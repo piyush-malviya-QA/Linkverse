@@ -1,12 +1,22 @@
 import { browserFetch, getCoherentNavigationHeaders } from './browserFetch';
 import { TTLCache } from './cache';
-import { getDomain } from './urlUtils';
 
 const SHORTENER_DOMAINS = new Set([
+    // Generic shorteners
     'bit.ly', 't.co', 'tinyurl.com', 'ow.ly', 'rebrand.ly',
     'short.io', 'buff.ly', 'goo.gl', 'cutt.ly',
+    // Commerce shorteners
     'amzn.in', 'amzn.to', 'a.co',
     'dl.flipkart.com', 'fkrt.co', 'flipkart.com',
+    // Platform shorteners — these need resolution before their canonical
+    // platform's oEmbed/metadata fetcher will recognise them.
+    'youtu.be',
+    'vm.tiktok.com', 'vt.tiktok.com',
+    'instagr.am',
+    'fb.me', 'm.me',
+    'redd.it',
+    'pin.it',
+    'wp.me',
 ]);
 
 const FIRST_ATTEMPT_TIMEOUT_MS = 5000;
@@ -19,9 +29,13 @@ const resolveCache = new TTLCache<{ status: number; responseURL: string }>(5 * 6
 
 export type LinkErrorDetail = 'connection_failed' | 'auth_gated' | 'bot_blocked' | 'rate_limited' | 'bad_request' | 'timeout';
 
-export function isShortenerDomain(url: string): boolean {
-    const hostname = getDomain(url);
-    return hostname ? SHORTENER_DOMAINS.has(hostname) : false;
+export function isShortenerUrl(url: string): boolean {
+    try {
+        const hostname = new URL(url).hostname.toLowerCase().replace(/^www\./, '');
+        return SHORTENER_DOMAINS.has(hostname);
+    } catch {
+        return false;
+    }
 }
 
 function evaluateStatus(code: number): {
@@ -129,7 +143,7 @@ export async function resolveUrl(url: string): Promise<{
     errorDetail?: LinkErrorDetail;
 }> {
     console.log('[resolveUrl] ▶ input:', url);
-    const isShortened = isShortenerDomain(url);
+    const isShortened = isShortenerUrl(url);
     console.log('[resolveUrl] isShortened:', isShortened);
 
     const cached = resolveCache.get(url);

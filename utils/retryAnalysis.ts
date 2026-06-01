@@ -26,7 +26,6 @@ export async function retryLinkAnalysis(linkId: string): Promise<RetryResult> {
       author: result.author ?? existing.author,
       domain: result.domain || existing.domain,
       platform: result.platform ?? existing.platform,
-      platformIcon: result.platformIcon ?? existing.platformIcon,
       url: result.resolvedUrl,
       originalUrl: result.originalUrl !== result.resolvedUrl ? result.originalUrl : existing.originalUrl,
       status: result.isAuthGated ? 'unknown' : result.status,

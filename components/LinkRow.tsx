@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { View, Text, TouchableOpacity, Image } from 'react-native';
+import { View, Text, TouchableOpacity } from 'react-native';
+import { Image } from 'expo-image';
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
 import { Link } from '../interfaces/interfaces';
 import { N, MONO } from '../constants/theme';
+import { imageSource } from '../utils/imageHeaders';
 import LetterFavicon from './LetterFavicon';
 import StatusDot from './StatusDot';
 import TagChip from './TagChip';
@@ -43,8 +45,7 @@ export default function LinkRow({
   const [menuOpen, setMenuOpen] = useState(false);
   const [faviconError, setFaviconError] = useState(false);
 
-  const isSvg = (uri?: string | null) => !!uri && uri.toLowerCase().includes('.svg');
-  const faviconUri = (!isSvg(link.favicon) && link.favicon?.startsWith('http')) ? link.favicon : null;
+  const faviconUri = link.favicon?.startsWith('http') ? link.favicon : null;
   const showFavicon = faviconUri && !faviconError;
 
   function getSavedAtLabel(createdAt: string): string {
@@ -143,18 +144,7 @@ export default function LinkRow({
         elevation: menuOpen ? 16 : 0,
       }}
     >
-      {link.platformIcon ? (
-        <View style={{
-          width: 46,
-          height: 46,
-          borderRadius: 12,
-          backgroundColor: N.panel,
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}>
-          <Ionicons name={link.platformIcon as keyof typeof Ionicons.glyphMap} size={24} color={N.muted} />
-        </View>
-      ) : showFavicon ? (
+      {showFavicon ? (
         <View style={{
           width: 46,
           height: 46,
@@ -165,9 +155,9 @@ export default function LinkRow({
           overflow: 'hidden',
         }}>
           <Image
-            source={{ uri: faviconUri }}
+            source={imageSource(faviconUri!)}
             style={{ width: 28, height: 28 }}
-            resizeMode="contain"
+            contentFit="contain"
             onError={() => setFaviconError(true)}
           />
         </View>

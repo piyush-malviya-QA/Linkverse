@@ -1,6 +1,9 @@
 // Shim for running LinkVerse utility modules in Node.js
 // Must be imported BEFORE any app utility imports.
 
+(globalThis as any).__DEV__ = true;
+(globalThis as any).expo = { EventEmitter: class EventEmitter {}, modules: {} };
+
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -32,7 +35,46 @@ module.exports = {
 };
 `);
 
-// ── 2. Write fake async-storage module ──────────────────────────────────────
+// ── 2. Write fake expo-modules-core module ──────────────────────────────────
+
+const expoCoreFakePath = path.join(shimDir, 'shim-expo-modules-core-fake.js');
+fs.writeFileSync(expoCoreFakePath, `
+const EventEmitter = globalThis.expo.EventEmitter;
+function requireNativeModule(moduleName) {
+  return {};
+}
+function requireOptionalNativeModule(moduleName) {
+  return null;
+}
+module.exports = { requireNativeModule, requireOptionalNativeModule, EventEmitter };
+`);
+
+// ── 3. Write fake expo-sqlite module ─────────────────────────────────────────
+
+const sqliteFakePath = path.join(shimDir, 'shim-expo-sqlite-fake.js');
+fs.writeFileSync(sqliteFakePath, `
+const storage = new Map();
+let nextId = 1;
+function makeDb() {
+  return {
+    execAsync: async (sql) => {},
+    runAsync: async (sql, params) => ({ changes: 1, lastInsertRowId: nextId++ }),
+    getFirstAsync: async (sql, params) => null,
+    getAllAsync: async (sql, params) => [],
+    withTransactionAsync: async (cb) => { await cb(); },
+  };
+}
+module.exports = { openDatabaseAsync: async (name) => makeDb() };
+`);
+
+// ── 4. Write fake expo-file-system module ────────────────────────────────────
+
+const fileSystemFakePath = path.join(shimDir, 'shim-expo-file-system-fake.js');
+fs.writeFileSync(fileSystemFakePath, `
+module.exports = { documentDirectory: '/tmp/', cacheDirectory: '/tmp/', readAsStringAsync: async () => '', writeAsStringAsync: async () => {}, deleteAsync: async () => {}, getInfoAsync: async () => ({ exists: false }) };
+`);
+
+// ── 5. Write fake async-storage module ──────────────────────────────────────
 
 const storageFakePath = path.join(shimDir, 'shim-async-storage-fake.js');
 fs.writeFileSync(storageFakePath, `
@@ -48,7 +90,7 @@ module.exports = {
 };
 `);
 
-// ── 3. Register module resolution mocks ─────────────────────────────────────
+// ── 6. Register module resolution mocks ─────────────────────────────────────
 
 const Module = require('module');
 
@@ -56,6 +98,15 @@ const originalResolve = Module._resolveFilename;
 Module._resolveFilename = function (request: string, parent: any, isMain: boolean, options: any) {
   if (request === 'react-native' || request.startsWith('react-native/')) {
     return rnFakePath;
+  }
+  if (request === 'expo-modules-core' || request.startsWith('expo-modules-core/')) {
+    return expoCoreFakePath;
+  }
+  if (request === 'expo-sqlite' || request.startsWith('expo-sqlite/')) {
+    return sqliteFakePath;
+  }
+  if (request === 'expo-file-system' || request.startsWith('expo-file-system/')) {
+    return fileSystemFakePath;
   }
   if (request === '@react-native-async-storage/async-storage') {
     return storageFakePath;

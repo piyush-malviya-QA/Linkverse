@@ -1,7 +1,7 @@
 import { View, Text, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { N } from '../constants/theme';
-import IOSToggle from './iOSToggle';
+import IOSToggle from './IOSToggle';
 
 interface Props {
   icon?: keyof typeof Ionicons.glyphMap;

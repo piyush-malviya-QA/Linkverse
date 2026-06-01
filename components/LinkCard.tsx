@@ -1,10 +1,12 @@
-import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Image } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { Link } from '../interfaces/interfaces';
 import { N } from '../constants/theme';
 import { useResponsiveSize } from '../utils/responsive';
 import { decodeHtmlEntities } from '../utils/sanitizeText';
+import { imageSource } from '../utils/imageHeaders';
 import i18n from '../locales';
 
 interface LinkRowProps {
@@ -77,15 +79,20 @@ export const LinkCard: React.FC<LinkRowProps> = ({ link, onOpen }) => {
     );
   }
 
-  const isSvg = (uri?: string | null) => !!uri && uri.toLowerCase().includes('.svg');
-  const thumbnailUri = (!isSvg(link.image) ? link.image : null)
-    || (link.favicon?.startsWith('http') && !isSvg(link.favicon) ? link.favicon : null);
+  const [thumbnailError, setThumbnailError] = useState(false);
+  const primaryThumbnail = !thumbnailError ? (link.image || link.favicon) : link.favicon;
+  const thumbnailUri = primaryThumbnail?.startsWith('http') ? primaryThumbnail : null;
 
   return (
     <TouchableOpacity onPress={() => onOpen(link.id)} activeOpacity={0.75} style={styles.row}>
         <View style={[styles.faviconTile, { width: scale(80), height: scale(80) }]}>
           {thumbnailUri ? (
-            <Image source={{ uri: thumbnailUri }} style={[styles.faviconImg, { width: scale(80), height: scale(80) }]} resizeMode="cover" />
+            <Image
+              source={imageSource(thumbnailUri)}
+              style={[styles.faviconImg, { width: scale(80), height: scale(80) }]}
+              contentFit="cover"
+              onError={() => setThumbnailError(true)}
+            />
           ) : (
             <Text style={styles.faviconEmoji}>{link.favicon || '🔗'}</Text>
           )}

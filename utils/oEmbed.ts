@@ -7,6 +7,7 @@ export interface OEmbedResult {
     title: string;
     thumbnail: string | null;
     author: string | null;
+    description: string | null;
     provider: string;
 }
 
@@ -26,8 +27,21 @@ async function _fetchOEmbed(url: string, platform: NonNullable<ReturnType<typeof
             title: typeof data.title === 'string' ? data.title : '',
             thumbnail: typeof data.thumbnail_url === 'string' ? data.thumbnail_url : null,
             author: typeof data.author_name === 'string' ? data.author_name : null,
+            // Most providers (YouTube, Twitter, TikTok, Spotify) omit this; a
+            // few (Vimeo, SoundCloud) include the real per-item description.
+            description: typeof data.description === 'string' ? data.description : null,
             provider: platform.name,
         };
+
+        // Instagram's instagram_oembed endpoint returns HTTP 200 with every
+        // field empty when called without a Facebook Graph access_token.
+        // Treat that — and any other empty shell — as "no oEmbed" so
+        // downstream callers fall back to HTML metadata instead of pinning
+        // the empty result.
+        if (!result.title && !result.thumbnail && !result.author) {
+            console.log('[fetchOEmbed] returned: null (empty shell from', platform.name, ')');
+            return null;
+        }
 
         cache.set(url, result);
         console.log('[fetchOEmbed] returned:', JSON.stringify(result));

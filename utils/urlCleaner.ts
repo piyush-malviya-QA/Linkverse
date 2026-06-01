@@ -49,6 +49,13 @@ const TRACKING_PARAMS = new Set([
     'igsh',
     'share_id',
     'si',
+
+    // Flipkart
+    'lid',
+    'hl_lid',
+    'fm',
+    '_refId',
+    '_appId',
 ]);
 
 export function cleanUrl(url: string): string {

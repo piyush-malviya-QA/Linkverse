@@ -2,27 +2,78 @@ import { Parser, DomHandler } from 'htmlparser2';
 import { findAll, getElementsByTagName, getAttributeValue, textContent } from 'domutils';
 import normalizeUrl from 'normalize-url';
 import { decodeHtmlEntities } from './sanitizeText';
-import { PersistentTTLCache } from './cache';
+import { TTLCache } from './cache';
 import { browserFetch, getCoherentNavigationHeaders } from './browserFetch';
 import { getDomain } from './urlUtils';
 import i18n from '../locales';
 
-const BUFFER_LIMIT = 65536; // 64KB safety cap
+const BUFFER_LIMIT = 524288; // 512KB — sites with massive inline CSS (Flipkart 260KB+ head) need headroom
 const FETCH_TIMEOUT = 10000; // 10s
 
-const META_OWNED_DOMAINS = new Set([
-  'facebook.com', 'fb.com', 'fb.me', 'facebook.net',
-  'instagram.com', 'instagr.am',
-  'threads.net', 'threads.com',
-  'messenger.com', 'm.me',
-  'whatsapp.com', 'whatsapp.net',
-  'meta.com', 'oculus.com',
-  'workplace.com',
-]);
+// ── Unfurl UA policy ────────────────────────────────────────────────────────
+// Some platforms gate SSR metadata on User-Agent: real browser UAs get an
+// SPA login wall, but their own whitelisted unfurl bots get the og:-tagged
+// HTML. Map domain → bot UA. Domains not in this table fall through to the
+// default Cronet/Chrome navigation headers.
+
+interface UnfurlBotPolicy {
+  domains: string[];
+  ua: string;
+}
+
+const UNFURL_BOT_POLICIES: UnfurlBotPolicy[] = [
+  {
+    // Meta-owned: serves og: tags to facebookexternalhit. Media CDNs
+    // (fbsbx.com, fbcdn.net, cdninstagram.com) also gate the
+    // /lookaside/crawler/media/ endpoint on UA — without the bot UA they
+    // return an HTML JS-redirect instead of image bytes.
+    domains: [
+      'facebook.com', 'fb.com', 'fb.me', 'facebook.net',
+      'fbsbx.com', 'fbcdn.net',
+      'instagram.com', 'instagr.am', 'cdninstagram.com',
+      'threads.net', 'threads.com',
+      'messenger.com', 'm.me',
+      'whatsapp.com', 'whatsapp.net',
+      'meta.com', 'oculus.com',
+      'workplace.com',
+    ],
+    ua: 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)',
+  },
+  {
+    domains: ['twitter.com', 'x.com'],
+    ua: 'Twitterbot/1.0',
+  },
+  {
+    domains: ['linkedin.com'],
+    ua: 'LinkedInBot/1.0 (compatible; Mozilla/5.0; Apache-HttpClient +http://www.linkedin.com)',
+  },
+  {
+    domains: ['slack.com'],
+    ua: 'Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)',
+  },
+  {
+    // Flipkart: serves SEO-friendly SSR HTML to Googlebot with
+    // <title>, og:title and og:image. Real browser & other UAs
+    // get a JS skeleton that only populates after client boot.
+    domains: ['flipkart.com', 'fkrt.co', 'dl.flipkart.com'],
+    ua: 'Googlebot/2.1 (+http://www.google.com/bot.html)',
+  },
+];
+
+export function pickUnfurlBotUA(url: string): string | null {
+  const domain = getDomain(url);
+  if (!domain) return null;
+  for (const policy of UNFURL_BOT_POLICIES) {
+    if (policy.domains.some(d => domain === d || domain.endsWith('.' + d))) {
+      return policy.ua;
+    }
+  }
+  return null;
+}
 
 // ── Cache ───────────────────────────────────────────────────────────────────
 
-const cache = new PersistentTTLCache<LinkPreviewResult>(3_600_000, 500); // 1h TTL, max 500 entries
+const cache = new TTLCache<LinkPreviewResult>(3_600_000, 500); // 1h TTL, max 500 entries
 const inFlight = new Map<string, Promise<LinkPreviewResult>>();
 
 // ── Types ───────────────────────────────────────────────────────────────────
@@ -67,8 +118,12 @@ const OG_ARTICLE_AUTH_RE = metaRe('og:article:author');
 const META_DESC_RE       = metaRe('description');
 const META_AUTHOR_RE     = metaRe('author');
 const TITLE_TAG_RE       = /<title[^>]*>([\s\S]*?)<\/title>/i;
-const FAVICON_RE         = /<link[^>]+rel=["'](?:icon|shortcut icon|apple-touch-icon)["'][^>]+href=["']([^"']+)["']/i;
-const FAVICON_RE_ALT     = /<link[^>]+href=["']([^"']+)["'][^>]+rel=["'](?:icon|shortcut icon|apple-touch-icon)["']/i;
+// Favicon parsing is handled by extractFaviconCandidates() below — it scans
+// all <link> tags, filters by rel tokens (multi-token aware), and ranks by
+// resolution. The old single-regex approach picked the first match (often a
+// 16x16 shortcut icon) and missed common rel variants like
+// "apple-touch-icon-precomposed", "mask-icon", and "alternate icon".
+const LINK_TAG_RE        = /<link\b[^>]*\/?>/gi;
 
 // ── Twitter Card patterns ───────────────────────────────────────────────────
 
@@ -141,58 +196,38 @@ function extractFromJsonLd(head: string, url: string): Partial<JsonLdData> {
 async function fetchHeadOnly(url: string): Promise<{ body: string; status: number; finalUrl: string }> {
   console.log('[fetchHeadOnly] ▶ URL:', url);
 
-  const metaOwned = META_OWNED_DOMAINS.has(getDomain(url) ?? '');
+  const botUA = pickUnfurlBotUA(url);
 
-  const makeBrowserRequest = () => browserFetch(url, {
-    method: 'GET',
-    timeoutMs: FETCH_TIMEOUT,
-    headers: getCoherentNavigationHeaders({ 'Accept-Encoding': 'identity' }),
-    maxBytes: BUFFER_LIMIT,
-    stopMarker: '</head>',
-  });
-
-  const makeCrawlerRequest = () => browserFetch(url, {
-    method: 'GET',
-    timeoutMs: FETCH_TIMEOUT,
-    headers: {
-      'User-Agent': 'Mozilla/5.0 (compatible; LinkBot/1.0)',
-      'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-      'Accept-Language': 'en-US,en;q=0.9',
-      'Accept-Encoding': 'identity',
-    },
-    maxBytes: BUFFER_LIMIT,
-    stopMarker: '</head>',
-  });
-
-  // Meta-owned domains: try crawler headers first to get server-rendered
-  // metadata. The browser headers with Sec-Fetch-* cause Meta to serve an
-  // SPA shell with no <title> / og: tags.
-  if (metaOwned) {
-    try {
-      const crawlerResult = await makeCrawlerRequest();
-      console.log('[fetchHeadOnly] crawler attempt status:', crawlerResult.status);
-      if (crawlerResult.status >= 200 && crawlerResult.status < 400) {
-        return { body: crawlerResult.body, status: crawlerResult.status, finalUrl: crawlerResult.finalUrl || url };
+  const headers: Record<string, string> = botUA
+    ? {
+        'User-Agent': botUA,
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'Accept-Language': 'en-US,en;q=0.9',
+        'Accept-Encoding': 'identity',
       }
-    } catch (e) {
-      console.log('[fetchHeadOnly] crawler attempt failed:', e);
-    }
-    // Fall through to browser headers retry on failure
-  }
+    : getCoherentNavigationHeaders({ 'Accept-Encoding': 'identity' });
+
+  const makeRequest = () => browserFetch(url, {
+    method: 'GET',
+    timeoutMs: FETCH_TIMEOUT,
+    headers,
+    maxBytes: BUFFER_LIMIT,
+    stopMarker: '</head>',
+  });
 
   let result;
   try {
-    result = await makeBrowserRequest();
+    result = await makeRequest();
   } catch (e) {
-    if (__DEV__) console.log('[fetchHeadOnly] first attempt failed, retrying with fresh UA:', e);
+    if (__DEV__) console.log('[fetchHeadOnly] first attempt failed, retrying:', e);
     try {
-      result = await makeBrowserRequest();
+      result = await makeRequest();
     } catch {
       return { body: '', status: 0, finalUrl: url };
     }
   }
 
-  if (__DEV__) console.log('[fetchHeadOnly] attempt status:', result.status);
+  if (__DEV__) console.log('[fetchHeadOnly] attempt status:', result.status, 'ua:', botUA ? 'bot' : 'browser');
   return { body: result.body, status: result.status, finalUrl: result.finalUrl || url };
 }
 
@@ -204,6 +239,63 @@ function resolveUrlRelative(relative: string, baseUrl: string): string {
   } catch {
     return relative;
   }
+}
+
+// ── Favicon candidate scan ──────────────────────────────────────────────────
+// Rank apple-touch-icon-precomposed (highest-res variant) above apple-touch-icon
+// (typically 180x180), above mask-icon (Safari pinned SVG), above icon, above
+// the legacy shortcut-only rel.
+const FAVICON_REL_RANK: Record<string, number> = {
+  'apple-touch-icon-precomposed': 5,
+  'apple-touch-icon': 4,
+  'mask-icon': 3,
+  'icon': 2,
+  'shortcut': 1,
+};
+
+function parseAttr(tag: string, attr: string): string | undefined {
+  const re = new RegExp(`\\b${attr}=["']([^"']+)["']`, 'i');
+  return tag.match(re)?.[1];
+}
+
+function parseSizesDim(sizes: string | undefined): number {
+  if (!sizes) return 0;
+  if (/\bany\b/i.test(sizes)) return 9999;
+  let max = 0;
+  for (const m of sizes.matchAll(/(\d+)x(\d+)/gi)) {
+    const dim = Math.max(parseInt(m[1], 10), parseInt(m[2], 10));
+    if (dim > max) max = dim;
+  }
+  return max;
+}
+
+function extractFaviconCandidates(head: string, url: string): string[] {
+  const ranked: { href: string; rank: number; size: number }[] = [];
+  for (const m of head.matchAll(LINK_TAG_RE)) {
+    const tag = m[0];
+    const rel = parseAttr(tag, 'rel');
+    const href = parseAttr(tag, 'href');
+    if (!rel || !href) continue;
+    let bestRank = 0;
+    for (const tok of rel.toLowerCase().split(/\s+/)) {
+      const r = FAVICON_REL_RANK[tok];
+      if (r && r > bestRank) bestRank = r;
+    }
+    if (bestRank === 0) continue;
+    ranked.push({
+      href: resolveUrlRelative(decodeHtmlEntities(href.trim()), url),
+      rank: bestRank,
+      size: parseSizesDim(parseAttr(tag, 'sizes')),
+    });
+  }
+  ranked.sort((a, b) => b.rank - a.rank || b.size - a.size);
+  // De-duplicate while preserving order
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const c of ranked) {
+    if (!seen.has(c.href)) { seen.add(c.href); out.push(c.href); }
+  }
+  return out;
 }
 
 // ── Regex extraction (fast path) ────────────────────────────────────────────
@@ -231,12 +323,8 @@ function extractWithRegex(head: string, url: string): ParsedHead {
     images.push(resolveUrlRelative(decodeHtmlEntities(rawImage.trim()), url));
   }
 
-  // Favicon
-  const favicons: string[] = [];
-  const favicon = head.match(FAVICON_RE) || head.match(FAVICON_RE_ALT);
-  if (favicon?.[1]?.trim()) {
-    favicons.push(resolveUrlRelative(decodeHtmlEntities(favicon[1].trim()), url));
-  }
+  // Favicon — collect all candidates, ranked by resolution preference
+  const favicons = extractFaviconCandidates(head, url);
 
   // Author: twitter:creator → og:article:author → meta author
   const rawAuthor = metaMatch(head, TW_CREATOR_RE)
@@ -266,15 +354,6 @@ function metaAttr(dom: ReturnType<typeof parseHtml>, attr: string, value: string
   return metas[0] ? (getAttributeValue(metas[0], 'content') ?? '') : '';
 }
 
-function linkAttr(dom: ReturnType<typeof parseHtml>, relValue: string): string {
-  const links = findAll(
-    el => el.type === 'tag' && el.name === 'link'
-      && (getAttributeValue(el, 'rel') ?? '').split(/\s+/).some(r => r === relValue),
-    dom
-  );
-  return links[0] ? (getAttributeValue(links[0], 'href') ?? '') : '';
-}
-
 function extractWithHtmlParser(head: string, url: string): ParsedHead {
   try {
     const dom = parseHtml(`<html><head>${head}</head><body></body></html>`);
@@ -295,11 +374,9 @@ function extractWithHtmlParser(head: string, url: string): ParsedHead {
       || metaAttr(dom, 'name', 'twitter:image');
     if (ogImage) images.push(resolveUrlRelative(ogImage, url));
 
-    const favicons: string[] = [];
-    const faviconHref = linkAttr(dom, 'apple-touch-icon')
-      || linkAttr(dom, 'icon')
-      || linkAttr(dom, 'shortcut icon');
-    if (faviconHref) favicons.push(resolveUrlRelative(faviconHref, url));
+    // Reuse the regex-based candidate scan — it handles multi-token rel,
+    // sizes ranking, and apple-touch-icon-precomposed.
+    const favicons = extractFaviconCandidates(head, url);
 
     const author = metaAttr(dom, 'name', 'twitter:creator')
       || metaAttr(dom, 'property', 'og:article:author')
@@ -374,7 +451,7 @@ async function _fetchLinkMetadata(url: string, cacheKey: string): Promise<LinkPr
   };
 
   console.log('[fetchLinkMetadata] ◀ title:', full.title, '| resolvedUrl:', full.resolvedUrl, '| httpStatus:', full.httpStatus);
-  await cache.setAsync(cacheKey, full);
+  cache.set(cacheKey, full);
   return full;
 }
 
@@ -384,7 +461,7 @@ export async function fetchLinkMetadata(url: string): Promise<LinkPreviewResult>
   let cacheKey = url;
   try { cacheKey = normalizeUrl(url, { stripWWW: false, removeTrailingSlash: false }); } catch {}
 
-  const cached = await cache.getAsync(cacheKey);
+  const cached = cache.get(cacheKey);
   if (cached) {
     console.log('[fetchLinkMetadata] cache hit');
     return cached;
