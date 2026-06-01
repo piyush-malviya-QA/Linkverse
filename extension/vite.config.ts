@@ -12,6 +12,8 @@ export default defineConfig({
   resolve: {
     alias: {
       '@app': resolve(__dirname, '..'),
+      // Stub out React Native and its ecosystem — the SW/popup run in a browser context
+      'react-native': resolve(__dirname, 'src/stubs/react-native.ts'),
     },
   },
 })
