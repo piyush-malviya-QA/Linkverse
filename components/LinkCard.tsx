@@ -81,7 +81,7 @@ export const LinkCard: React.FC<LinkRowProps> = ({ link, onOpen }) => {
 
   const [thumbnailError, setThumbnailError] = useState(false);
   const primaryThumbnail = !thumbnailError ? (link.image || link.favicon) : link.favicon;
-  const thumbnailUri = primaryThumbnail || null;
+  const thumbnailUri = primaryThumbnail?.startsWith('http') ? primaryThumbnail : null;
 
   return (
     <TouchableOpacity onPress={() => onOpen(link.id)} activeOpacity={0.75} style={styles.row}>

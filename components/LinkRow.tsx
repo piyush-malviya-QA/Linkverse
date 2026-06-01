@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
 import { Link } from '../interfaces/interfaces';
 import { N, MONO } from '../constants/theme';
+import { imageSource } from '../utils/imageHeaders';
 import LetterFavicon from './LetterFavicon';
 import StatusDot from './StatusDot';
 import TagChip from './TagChip';
@@ -44,7 +45,7 @@ export default function LinkRow({
   const [menuOpen, setMenuOpen] = useState(false);
   const [faviconError, setFaviconError] = useState(false);
 
-  const faviconUri = link.favicon ?? null;
+  const faviconUri = link.favicon?.startsWith('http') ? link.favicon : null;
   const showFavicon = faviconUri && !faviconError;
 
   function getSavedAtLabel(createdAt: string): string {
@@ -154,7 +155,7 @@ export default function LinkRow({
           overflow: 'hidden',
         }}>
           <Image
-            source={{ uri: faviconUri }}
+            source={imageSource(faviconUri!)}
             style={{ width: 28, height: 28 }}
             contentFit="contain"
             onError={() => setFaviconError(true)}

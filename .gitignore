@@ -62,3 +62,4 @@ test/
 !extension/test/
 SHARE_INTENT_ISSUES.md
 .claude/worktrees/feat+link-processing-v2
+bugreport-*.zip

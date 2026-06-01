@@ -49,7 +49,8 @@ function extractTitleFromUrlSlug(url: string): string | null {
   try {
     const segments = new URL(url).pathname.split('/').filter(Boolean);
     for (const seg of segments) {
-      const words = seg.split(/[-_]/).filter(w => w.length >= 2);
+      const decoded = decodeURIComponent(seg);
+      const words = decoded.split(/[-_]/).filter(w => w.length >= 2);
       if (words.length >= 2) {
         return words.map(w => w[0].toUpperCase() + w.slice(1)).join(' ');
       }
