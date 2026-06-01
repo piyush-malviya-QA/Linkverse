@@ -33,6 +33,7 @@ export async function listCollections(): Promise<Collection[]> {
 }
 
 /** Save or update a collection. */
-export function saveCollection(collection: Collection): void {
+export async function saveCollection(collection: Collection): Promise<void> {
+  await waitForReady()
   collections.set(collection.id, collection)
 }

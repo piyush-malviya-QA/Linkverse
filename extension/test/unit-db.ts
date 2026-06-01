@@ -1,15 +1,7 @@
 import 'fake-indexeddb/auto'
-import * as Y from 'yjs'
-import { IndexeddbPersistence } from 'y-indexeddb'
 import { test, assert, summary } from './helpers'
+import { links, collections } from '../src/background/ydoc'
 import type { Link } from '@app/interfaces/interfaces'
-
-function makeYdoc() {
-  const doc = new Y.Doc()
-  const links = doc.getMap<Link>('links')
-  const collections = doc.getMap<any>('collections')
-  return { doc, links, collections }
-}
 
 function makeLink(overrides: Partial<Link> = {}): Link {
   return {
@@ -26,6 +18,10 @@ function makeLink(overrides: Partial<Link> = {}): Link {
 }
 
 export async function runDbTests() {
+  // Reset shared singleton state before each run to prevent test pollution
+  links.clear()
+  collections.clear()
+
   // import the module under test
   // NOTE: db.ts uses the singleton ydoc; for testing we test the logic directly
   const { saveLink, findByUrl } = await import('../src/background/db')
