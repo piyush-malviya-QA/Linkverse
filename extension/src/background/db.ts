@@ -10,6 +10,8 @@ export async function saveLink(link: Link, tags: string[]): Promise<Link> {
 
   if (existing) return existing
 
+  if (!link.id) throw new Error('saveLink: link.id is required')
+  // tags=[] preserves link.tags; passing explicit tags always wins
   const record: Link = { ...link, tags: tags.length ? tags : link.tags }
   links.set(record.id, record)
   return record

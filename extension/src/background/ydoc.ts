@@ -17,5 +17,7 @@ export async function waitForReady(): Promise<void> {
   const timeout = new Promise<never>((_, reject) =>
     setTimeout(() => reject(new Error('[Linkverse] IndexedDB sync timed out after 5s')), READY_TIMEOUT_MS)
   )
-  await Promise.race([persistence.whenSynced, timeout])
+  await Promise.race([persistence.whenSynced, timeout]).catch(() => {
+    // IDB unavailable (private browsing, quota, corrupted) — proceed in-memory
+  })
 }
