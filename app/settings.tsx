@@ -93,6 +93,17 @@ export default function Settings() {
       </View>
 
       <ScrollView contentContainerStyle={{ paddingBottom: 40 + insets.bottom }}>
+        <Text style={styles.sectionHeader}>{t('settings.sections.sync') ?? 'Sync'}</Text>
+        <SettingsRow
+          label="Link a Device"
+          description="Sync with Chrome extension via end-to-end encryption"
+          value={false}
+          onToggle={() => {}}
+          type="picker"
+          pickerLabel="Set up >"
+          onPickerPress={() => router.push('/pairing' as any)}
+        />
+
         <Text style={styles.sectionHeader}>{t('settings.sections.general')}</Text>
 
         <SettingsRow

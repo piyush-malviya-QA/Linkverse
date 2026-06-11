@@ -220,6 +220,7 @@ export default Sentry.wrap(function RootLayout() {
             <Stack.Screen name="resurface" options={{ headerShown: false, animation: 'fade' }} />
             <Stack.Screen name="addlink" options={{ headerShown: false }} />
             <Stack.Screen name="settings" options={{ headerShown: false }} />
+            <Stack.Screen name="pairing" options={{ headerShown: false }} />
           </Stack>
         </GestureHandlerRootView>
       </View>
