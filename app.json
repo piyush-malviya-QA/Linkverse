@@ -11,6 +11,7 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.save.linkverse",
       "infoPlist": {
+        "UIBackgroundModes": ["remote-notification"],
         "CFBundleURLTypes": [
           {
             "CFBundleURLName": "com.save.linkverse",
@@ -49,6 +50,7 @@
       "favicon": "./assets/images/logo.png"
     },
     "plugins": [
+      "expo-camera",
       "expo-router",
       [
         "expo-splash-screen",
