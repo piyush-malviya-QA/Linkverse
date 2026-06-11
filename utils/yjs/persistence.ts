@@ -15,3 +15,25 @@ export async function rehydrateYDoc(doc: Y.Doc): Promise<void> {
   const state = base64ToBytes(stored)
   Y.applyUpdate(doc, state)
 }
+
+export async function seedFromSqliteIfFirstRun(): Promise<void> {
+  const stored = await AsyncStorage.getItem(YDOC_STORAGE_KEY)
+  if (stored) return
+
+  const { getLinks, getCollections } = await import('../db')
+  const { yjsLinks, yjsCollections, ydoc } = await import('./ydoc')
+
+  const links = await getLinks()
+  const collections = await getCollections()
+
+  ydoc.transact(() => {
+    for (const link of links) {
+      yjsLinks.set(link.id, link)
+    }
+    for (const col of collections) {
+      yjsCollections.set(col.id, col)
+    }
+  }, 'seed')
+
+  await persistYDoc(ydoc)
+}

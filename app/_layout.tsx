@@ -26,7 +26,7 @@ import * as Sentry from '@sentry/react-native';
 import { Button } from '../components/Button';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BG_SYNC_TASK_NAME } from '../utils/yjs/bgSyncHandler';
-import { rehydrateYDoc } from '../utils/yjs/persistence';
+import { rehydrateYDoc, seedFromSqliteIfFirstRun } from '../utils/yjs/persistence';
 import { initSyncMirror } from '../utils/yjs/syncMirror';
 import { initSyncProvider } from '../utils/yjs/wsSyncProvider';
 import { deriveKeys } from '../utils/yjs/crypto';
@@ -114,6 +114,7 @@ export default Sentry.wrap(function RootLayout() {
         const secret = await AsyncStorage.getItem('linkverse_library_secret')
         const wsUrl = await AsyncStorage.getItem('linkverse_ws_url')
         await rehydrateYDoc(ydoc)
+        await seedFromSqliteIfFirstRun()
         initSyncMirror(ydoc)
         markYdocInitialized()
 
