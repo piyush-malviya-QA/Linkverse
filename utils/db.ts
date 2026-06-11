@@ -481,14 +481,14 @@ export async function findByUrl(url: string): Promise<Link | null> {
   return result;
 }
 
-export async function saveLink(link: Link): Promise<boolean> {
+export async function saveLink(link: Link, _source: 'local' | 'remote' = 'local'): Promise<boolean> {
   const db = await getDb();
   const result = await db.runAsync(
     `INSERT OR IGNORE INTO links
       (id, url, original_url, status, error_detail, title, description, domain,
        platform, platform_icon, image, favicon, created_at, pinned, state, tags, author, ignored, collection_id,
        resurface_enabled, resurface_interval_idx, reminder_choice, next_resurface_at, skip_resurface, notification_id)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       link.id,
       link.url,
@@ -517,7 +517,11 @@ export async function saveLink(link: Link): Promise<boolean> {
       link.notificationId ?? null,
     ]
   );
-  return (result.changes ?? 0) > 0;
+  const inserted = (result.changes ?? 0) > 0;
+  if (inserted && _source === 'local') {
+    try { (await import('./yjs/syncMirror')).getSyncMirror().onLocalSave(link) } catch { /* sync not initialized */ }
+  }
+  return inserted;
 }
 
 export async function saveLinkWithDuplicateCheck(link: Link): Promise<{ success: boolean; duplicate: boolean }> {
@@ -626,11 +630,13 @@ export async function updateLink(id: string, changes: Partial<Link>): Promise<vo
   if (setClauses.length === 0) return;
   values.push(id);
   await db.runAsync(`UPDATE links SET ${setClauses.join(', ')} WHERE id = ?`, values);
+  try { (await import('./yjs/syncMirror')).getSyncMirror().onLocalUpdate(id, changes) } catch { /* sync not initialized */ }
 }
 
 export async function deleteLink(id: string): Promise<void> {
   const db = await getDb();
   await db.runAsync('DELETE FROM links WHERE id = ?', [id]);
+  try { (await import('./yjs/syncMirror')).getSyncMirror().onLocalDelete(id) } catch { /* sync not initialized */ }
 }
 
 export async function deleteLinks(ids: string[]): Promise<void> {
@@ -682,7 +688,9 @@ export async function createCollection(name: string, color?: string): Promise<Co
     'INSERT INTO collections (id, name, color, sort_order, created_at) VALUES (?, ?, ?, ?, ?)',
     [id, name.trim(), color ?? null, sortOrder, createdAt]
   );
-  return { id, name: name.trim(), color, sortOrder, createdAt };
+  const collection = { id, name: name.trim(), color, sortOrder, createdAt };
+  try { (await import('./yjs/syncMirror')).getSyncMirror().onLocalCollectionCreate(collection) } catch { /* sync not initialized */ }
+  return collection;
 }
 
 export async function updateCollection(id: string, changes: Partial<Collection>): Promise<void> {
