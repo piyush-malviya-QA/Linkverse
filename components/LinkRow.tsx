@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
 import { Image } from 'expo-image';
-import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
+import { useTranslation } from 'react-i18next';
 import { Link } from '../interfaces/interfaces';
-import { N, MONO } from '../constants/theme';
+import { DARK, MONO } from '../constants/theme';
 import { imageSource } from '../utils/imageHeaders';
 import LetterFavicon from './LetterFavicon';
 import StatusDot from './StatusDot';
@@ -28,18 +28,8 @@ interface Props {
 }
 
 export default function LinkRow({
-  link,
-  onPress,
-  onOpen,
-  onPin,
-  onArchive,
-  onShare,
-  onDelete,
-  onMarkDone,
-  onReplay,
-  onSnooze,
-  isPinned,
-  selected,
+  link, onPress, onOpen, onPin, onArchive, onShare, onDelete,
+  onMarkDone, onReplay, onSnooze, isPinned, selected,
 }: Props) {
   const { t } = useTranslation();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -61,67 +51,16 @@ export default function LinkRow({
   }
 
   const timeLabel = getSavedAtLabel(link.createdAt);
-
   const hasActions = onPin || onArchive || onShare || onDelete || onMarkDone || onReplay || onSnooze;
 
   const actions = [
-    onMarkDone && {
-      icon: 'checkmark-circle-outline' as keyof typeof Ionicons.glyphMap,
-      label: t('components.linkRow.done'),
-      onPress: () => {
-        onMarkDone();
-        setMenuOpen(false);
-      },
-    },
-    onReplay && {
-      icon: 'repeat-outline' as keyof typeof Ionicons.glyphMap,
-      label: t('components.linkRow.skip'),
-      onPress: () => {
-        onReplay();
-        setMenuOpen(false);
-      },
-    },
-    onSnooze && {
-      icon: 'time-outline' as keyof typeof Ionicons.glyphMap,
-      label: t('components.linkRow.snooze'),
-      onPress: () => {
-        onSnooze();
-        setMenuOpen(false);
-      },
-    },
-    onPin && {
-      icon: (isPinned ? 'star' : 'star-outline') as keyof typeof Ionicons.glyphMap,
-      label: t(isPinned ? 'components.linkRow.unpin' : 'components.linkRow.pin'),
-      onPress: () => {
-        onPin();
-        setMenuOpen(false);
-      },
-    },
-    onArchive && {
-      icon: 'archive-outline' as keyof typeof Ionicons.glyphMap,
-      label: t('components.linkRow.archive'),
-      onPress: () => {
-        onArchive();
-        setMenuOpen(false);
-      },
-    },
-    onShare && {
-      icon: 'share-outline' as keyof typeof Ionicons.glyphMap,
-      label: t('components.linkRow.share'),
-      onPress: () => {
-        onShare();
-        setMenuOpen(false);
-      },
-    },
-    onDelete && {
-      icon: 'trash-outline' as keyof typeof Ionicons.glyphMap,
-      label: t('components.linkRow.delete'),
-      danger: true,
-      onPress: () => {
-        onDelete();
-        setMenuOpen(false);
-      },
-    },
+    onMarkDone && { icon: 'checkmark-circle-outline' as any, label: t('components.linkRow.done'),    onPress: () => { onMarkDone(); setMenuOpen(false); } },
+    onReplay   && { icon: 'repeat-outline' as any,           label: t('components.linkRow.skip'),    onPress: () => { onReplay();   setMenuOpen(false); } },
+    onSnooze   && { icon: 'time-outline' as any,             label: t('components.linkRow.snooze'),  onPress: () => { onSnooze();   setMenuOpen(false); } },
+    onPin      && { icon: (isPinned ? 'star' : 'star-outline') as any, label: t(isPinned ? 'components.linkRow.unpin' : 'components.linkRow.pin'), onPress: () => { onPin(); setMenuOpen(false); } },
+    onArchive  && { icon: 'archive-outline' as any,          label: t('components.linkRow.archive'), onPress: () => { onArchive(); setMenuOpen(false); } },
+    onShare    && { icon: 'share-outline' as any,            label: t('components.linkRow.share'),   onPress: () => { onShare();   setMenuOpen(false); } },
+    onDelete   && { icon: 'trash-outline' as any,            label: t('components.linkRow.delete'),  danger: true, onPress: () => { onDelete(); setMenuOpen(false); } },
   ].filter(Boolean) as import('./DotPopover').DotPopoverAction[];
 
   return (
@@ -131,49 +70,62 @@ export default function LinkRow({
       style={{
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 10,
-        paddingLeft: 16,
-        paddingRight: 10,
-        paddingVertical: 12,
-        minHeight: 60,
-        borderBottomWidth: 1,
-        borderBottomColor: N.line,
-        backgroundColor: selected ? N.selected : N.canvas,
+        gap: 12,
+        padding: 11,
+        paddingHorizontal: 12,
+        borderRadius: 16,
+        backgroundColor: selected ? DARK.surface2 : DARK.surface,
+        borderWidth: 1,
+        borderColor: DARK.hairline,
+        marginBottom: 8,
         overflow: 'visible',
         zIndex: menuOpen ? 999 : 0,
         elevation: menuOpen ? 16 : 0,
+        position: 'relative',
       }}
     >
-      {showFavicon ? (
+      {isPinned && (
         <View style={{
-          width: 46,
-          height: 46,
-          borderRadius: 12,
-          backgroundColor: N.panel,
+          position: 'absolute',
+          top: -1,
+          left: 18,
+          width: 16,
+          height: 10,
+          borderBottomLeftRadius: 5,
+          borderBottomRightRadius: 5,
+          backgroundColor: DARK.violetDeep,
           alignItems: 'center',
           justifyContent: 'center',
-          overflow: 'hidden',
+          zIndex: 2,
+        }}>
+          <Ionicons name="star" size={6} color="#fff" />
+        </View>
+      )}
+
+      {showFavicon ? (
+        <View style={{
+          width: 42, height: 42, borderRadius: 13,
+          backgroundColor: DARK.surface2,
+          alignItems: 'center', justifyContent: 'center',
+          overflow: 'hidden', flexShrink: 0,
         }}>
           <Image
             source={imageSource(faviconUri!)}
-            style={{ width: 28, height: 28 }}
+            style={{ width: 26, height: 26 }}
             contentFit="contain"
             onError={() => setFaviconError(true)}
           />
         </View>
       ) : (
-        <LetterFavicon domain={link.domain} size={46} />
+        <LetterFavicon domain={link.domain} size={42} />
       )}
+
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text
           numberOfLines={1}
           style={{
-            fontSize: 14,
-            fontWeight: '500',
-            color: N.text,
-            letterSpacing: -0.01 * 14,
-            lineHeight: 14 * 1.3,
-            marginBottom: 3,
+            fontSize: 14, fontWeight: '600', color: DARK.ink,
+            lineHeight: 14 * 1.32, marginBottom: 4,
           }}
         >
           {link.title || link.url}
@@ -183,30 +135,38 @@ export default function LinkRow({
             status={link.status === 'ok' ? 'alive' : link.status === 'dead' ? 'dead' : 'unknown'}
             errorDetail={link.errorDetail}
           />
-          <Text style={{ fontSize: 12, color: N.muted, fontFamily: MONO }}>{link.domain}</Text>
-          <Text style={{ fontSize: 11, color: N.faint, fontFamily: MONO }}>{timeLabel}</Text>
+          <Text style={{ fontSize: 9.5, color: DARK.ink3, fontFamily: MONO, letterSpacing: 0.5 }}>
+            {link.domain} · {timeLabel}
+          </Text>
         </View>
         {link.tags && link.tags.length > 0 && (
           <View style={{ flexDirection: 'row', gap: 4, marginTop: 4, flexWrap: 'wrap' }}>
-            {link.tags.map((tag) => (
-              <TagChip key={tag} label={tag} />
-            ))}
+            {link.tags.map(tag => <TagChip key={tag} label={tag} />)}
           </View>
         )}
       </View>
-      <View style={{ flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, flexShrink: 0, width: 28, position: 'relative' }}>
+
+      <View style={{
+        flexDirection: 'row', alignItems: 'center', gap: 4,
+        flexShrink: 0, position: 'relative',
+      }}>
         {onOpen && (
-          <TouchableOpacity onPress={onOpen} activeOpacity={0.7} style={{ width: 28, height: 26, borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name="open-outline" size={15} color={N.accent} />
+          <TouchableOpacity onPress={onOpen} activeOpacity={0.7}
+            style={{ width: 30, height: 30, borderRadius: 9, alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name="arrow-up-right-box-outline" size={15} color={DARK.ink3} />
           </TouchableOpacity>
         )}
         {hasActions && (
           <TouchableOpacity
             onPress={() => setMenuOpen(v => !v)}
             activeOpacity={0.7}
-            style={{ width: 28, height: 26, borderRadius: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: menuOpen ? N.panel2 : 'transparent' }}
+            style={{
+              width: 30, height: 30, borderRadius: 9,
+              alignItems: 'center', justifyContent: 'center',
+              backgroundColor: menuOpen ? DARK.surface2 : 'transparent',
+            }}
           >
-            <Ionicons name="ellipsis-vertical" size={15} color={menuOpen ? N.text2 : N.faint} />
+            <Ionicons name="ellipsis-vertical" size={15} color={menuOpen ? DARK.ink2 : DARK.ink3} />
           </TouchableOpacity>
         )}
         <DotPopover visible={menuOpen} actions={actions} />
