@@ -11,14 +11,14 @@ import {
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
-import { N } from '../constants/theme';
+import { DARK } from '../constants/theme';
 
 const CHIP_COLORS = [
-  { bg: N.tagBlue, fg: N.tagBlueText },
-  { bg: N.tagGreen, fg: N.tagGreenText },
-  { bg: N.tagPurple, fg: N.tagPurpleText },
-  { bg: N.tagOrange, fg: N.tagOrangeText },
-  { bg: N.tagPink, fg: N.tagPinkText },
+  { bg: 'rgba(14,165,233,0.15)', fg: '#7DD3FC' },   // blue
+  { bg: 'rgba(52,211,153,0.12)', fg: '#34D399' },    // green
+  { bg: 'rgba(139,92,246,0.15)', fg: '#A78BFA' },    // purple
+  { bg: 'rgba(245,158,11,0.15)', fg: '#FCD34D' },    // orange/amber
+  { bg: 'rgba(236,72,153,0.15)', fg: '#F0ABFC' },    // pink
 ];
 
 function tagColor(tag: string): { bg: string; fg: string } {
@@ -112,7 +112,7 @@ export function TagInput({ tags, onChange, allTags = [], placeholder, onFocus: o
           onFocus={() => { setFocused(true); onFocusProp?.(); }}
           onBlur={handleBlur}
           placeholder={tags.length ? '' : (placeholder ?? t('components.tagInput.placeholder'))}
-          placeholderTextColor={N.inkFaint}
+          placeholderTextColor={DARK.ink3}
           autoCapitalize="none"
           autoCorrect={false}
           style={styles.textInput}
@@ -146,7 +146,7 @@ export function TagInput({ tags, onChange, allTags = [], placeholder, onFocus: o
                 activeOpacity={0.6}
               >
                 <View style={styles.createTagBtn}>
-                  <Ionicons name="add" size={10} color={N.inkMuted} />
+                  <Ionicons name="add" size={10} color={DARK.ink2} />
                   <Text style={styles.createTagText}>
                     {t('components.tagInput.create', { tag: input.trim().toLowerCase() })}
                   </Text>
@@ -167,11 +167,11 @@ const styles = StyleSheet.create({
   },
   container: {
     borderWidth: 1.5,
-    borderColor: N.ruleStrong,
+    borderColor: DARK.hairlineStrong,
     borderRadius: 6,
     paddingHorizontal: 8,
     paddingVertical: 6,
-    backgroundColor: N.bg,
+    backgroundColor: DARK.screen,
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
@@ -179,7 +179,7 @@ const styles = StyleSheet.create({
     minHeight: 40,
   },
   containerFocused: {
-    borderColor: N.accent,
+    borderColor: DARK.violet,
   },
   chip: {
     flexDirection: 'row',
@@ -208,16 +208,16 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 100,
     fontSize: 13,
-    color: N.ink,
+    color: DARK.ink,
     paddingVertical: 4,
     paddingHorizontal: 2,
   },
   suggestionsBox: {
     marginTop: 6,
     padding: 6,
-    backgroundColor: N.bg,
+    backgroundColor: DARK.screen,
     borderWidth: 1,
-    borderColor: N.rule,
+    borderColor: DARK.hairline,
     borderRadius: 6,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
@@ -227,7 +227,7 @@ const styles = StyleSheet.create({
   },
   suggestionsHeader: {
     fontSize: 10,
-    color: N.inkFaint,
+    color: DARK.ink3,
     fontWeight: '500',
     textTransform: 'uppercase',
     letterSpacing: 0.8,
@@ -242,7 +242,7 @@ const styles = StyleSheet.create({
   createTagBtn: {
     borderWidth: 1,
     borderStyle: 'dashed',
-    borderColor: N.ruleStrong,
+    borderColor: DARK.hairlineStrong,
     borderRadius: 3,
     paddingHorizontal: 8,
     paddingVertical: 3,
@@ -252,6 +252,6 @@ const styles = StyleSheet.create({
   },
   createTagText: {
     fontSize: 12,
-    color: N.inkMuted,
+    color: DARK.ink2,
   },
 });

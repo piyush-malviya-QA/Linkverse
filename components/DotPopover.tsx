@@ -1,6 +1,6 @@
 import { View, Text, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { N } from '../constants/theme';
+import { DARK } from '../constants/theme';
 
 export interface DotPopoverAction {
   icon: keyof typeof Ionicons.glyphMap;
@@ -24,9 +24,9 @@ export default function DotPopover({ visible, actions }: Props) {
         right: 36,
         top: 36,
         minWidth: 160,
-        backgroundColor: N.canvas,
+        backgroundColor: DARK.surface,
         borderWidth: 1,
-        borderColor: N.line2,
+        borderColor: DARK.hairline,
         borderRadius: 12,
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 12 },
@@ -49,7 +49,7 @@ export default function DotPopover({ visible, actions }: Props) {
             paddingHorizontal: 14,
             paddingVertical: 11,
             borderBottomWidth: index < actions.length - 1 ? 1 : 0,
-            borderBottomColor: N.line,
+            borderBottomColor: DARK.hairline,
           }}
         >
           <View
@@ -57,7 +57,7 @@ export default function DotPopover({ visible, actions }: Props) {
               width: 34,
               height: 34,
               borderRadius: 10,
-              backgroundColor: action.danger ? N.redSoft : N.panel,
+              backgroundColor: action.danger ? 'rgba(248,113,122,0.15)' : DARK.surface2,
               alignItems: 'center',
               justifyContent: 'center',
             }}
@@ -65,13 +65,13 @@ export default function DotPopover({ visible, actions }: Props) {
             <Ionicons
               name={action.icon}
               size={17}
-              color={action.danger ? N.red : N.text2}
+              color={action.danger ? DARK.dead : DARK.ink2}
             />
           </View>
           <Text
             style={{
               fontSize: 14,
-              color: action.danger ? N.red : N.text,
+              color: action.danger ? DARK.dead : DARK.ink,
             }}
           >
             {action.label}

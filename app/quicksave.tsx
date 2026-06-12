@@ -19,7 +19,7 @@ import { generateLinkId } from '../utils/idGenerator';
 import { saveLinkWithDuplicateCheck, getDistinctTags, waitForDb, getCollectionById, findByUrl } from '../utils/db';
 import { TagInput } from '../components/TagInput';
 import { CollectionPicker } from '../components/CollectionPicker';
-import { N } from '../constants/theme';
+import { DARK } from '../constants/theme';
 import { useResponsiveSize } from '../utils/responsive';
 import { minimizeApp } from '../utils/minimizeApp';
 import { prepareResurfaceOnSave } from '../utils/resurfaceEngine';
@@ -256,7 +256,7 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
       {/* Header */}
       <View style={styles.header}>
         <Pressable onPress={handleClose} style={styles.closeBtn}>
-          <Ionicons name="close" size={20} color={N.inkMuted} />
+          <Ionicons name="close" size={20} color={DARK.ink2} />
         </Pressable>
         <Text style={styles.headerTitle}>{t('quickSave.title')}</Text>
         <View style={styles.closeBtn} />
@@ -278,7 +278,7 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
                 <Text style={styles.previewDesc} numberOfLines={1}>{preview.description}</Text>
               ) : null}
               <View style={styles.previewMeta}>
-                <Ionicons name="globe-outline" size={12} color={N.inkFaint} />
+                <Ionicons name="globe-outline" size={12} color={DARK.ink3} />
                 <Text style={styles.previewDomain}>{preview.domain}</Text>
                 {preview.platform && (
                   <>
@@ -292,7 +292,7 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
 
           {error ? (
             <View style={styles.errorBlock}>
-              <Ionicons name="alert-circle" size={20} color={N.danger} />
+              <Ionicons name="alert-circle" size={20} color={DARK.dead} />
               <Text style={styles.errorText}>{error}</Text>
             </View>
           ) : null}
@@ -329,7 +329,7 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
                     <Ionicons
                       name={reminderChoice === key ? 'radio-button-on' : 'radio-button-off'}
                       size={18}
-                      color={reminderChoice === key ? N.accent : N.inkFaint}
+                      color={reminderChoice === key ? DARK.violet : DARK.ink3}
                     />
                     <Text style={styles.reminderEmoji}>{emoji}</Text>
                     <Text style={[styles.reminderLabel, reminderChoice === key && styles.reminderLabelActive]}>
@@ -352,7 +352,7 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
           {/* Tags */}
           <View style={styles.tagSection}>
             <View style={styles.sectionLabelRow}>
-              <Ionicons name="filter-outline" size={11} color={N.inkFaint} />
+              <Ionicons name="filter-outline" size={11} color={DARK.ink3} />
               <Text style={styles.sectionLabel}>{t('addLink.tags')}</Text>
             </View>
             <TagInput tags={tags} onChange={setTags} allTags={allTags} placeholder={t('quickSave.addTagPlaceholder')} onFocus={() => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 350)} />
@@ -361,7 +361,7 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
           {/* Collection */}
           <View style={styles.collectionSection}>
             <View style={styles.sectionLabelRow}>
-              <Ionicons name="file-tray-full-outline" size={11} color={N.inkFaint} />
+              <Ionicons name="file-tray-full-outline" size={11} color={DARK.ink3} />
               <Text style={styles.sectionLabel}>{t('addLink.collection')}</Text>
             </View>
             <CollectionPicker selectedId={collectionId} onSelect={setCollectionId} />
@@ -394,7 +394,7 @@ function QuicksaveRoute() {
 export default QuicksaveRoute;
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: N.surface },
+  container: { flex: 1, backgroundColor: DARK.canvas },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -402,7 +402,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: N.rule,
+    borderBottomColor: DARK.hairline,
   },
   closeBtn: {
     width: 36,
@@ -413,7 +413,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 17,
     fontWeight: '600',
-    color: N.ink,
+    color: DARK.ink,
   },
 
   scroll: { flex: 1 },
@@ -428,26 +428,26 @@ const styles = StyleSheet.create({
     backgroundColor: '#fef2f2',
     borderRadius: 10,
   },
-  errorText: { fontSize: 14, color: N.danger, flex: 1 },
+  errorText: { fontSize: 14, color: DARK.dead, flex: 1 },
 
   previewCard: {
     borderWidth: 1,
-    borderColor: N.rule,
+    borderColor: DARK.hairline,
     borderRadius: 12,
     padding: 16,
     gap: 6,
-    backgroundColor: N.panel,
+    backgroundColor: DARK.surface,
   },
-  previewTitle: { fontSize: 16, fontWeight: '600', color: N.ink, lineHeight: 22 },
-  previewDesc: { fontSize: 14, color: N.inkMuted, lineHeight: 20 },
+  previewTitle: { fontSize: 16, fontWeight: '600', color: DARK.ink, lineHeight: 22 },
+  previewDesc: { fontSize: 14, color: DARK.ink2, lineHeight: 20 },
   previewMeta: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
-  previewDomain: { fontSize: 12, color: N.inkFaint },
-  dot: { color: N.inkFaint },
+  previewDomain: { fontSize: 12, color: DARK.ink3 },
+  dot: { color: DARK.ink3 },
 
   sectionLabel: {
     fontSize: 11,
     fontWeight: '600',
-    color: N.inkFaint,
+    color: DARK.ink3,
     letterSpacing: 0.4,
     textTransform: 'uppercase' as any,
   },
@@ -475,8 +475,8 @@ const styles = StyleSheet.create({
   },
   reminderOptionActive: {},
   reminderEmoji: { fontSize: 15 },
-  reminderLabel: { fontSize: 14, color: N.inkMuted },
-  reminderLabelActive: { color: N.accent, fontWeight: '600' },
+  reminderLabel: { fontSize: 14, color: DARK.ink2 },
+  reminderLabelActive: { color: DARK.violet, fontWeight: '600' },
 
   buttonRow: {
     flexDirection: 'row',
@@ -490,10 +490,10 @@ const styles = StyleSheet.create({
     bottom: 24,
     left: 16,
     right: 16,
-    backgroundColor: N.ink,
+    backgroundColor: DARK.ink,
     borderRadius: 10,
     padding: 14,
     alignItems: 'center',
   },
-  snackText: { color: N.bg, fontSize: 14, fontWeight: '500' },
+  snackText: { color: DARK.screen, fontSize: 14, fontWeight: '500' },
 });

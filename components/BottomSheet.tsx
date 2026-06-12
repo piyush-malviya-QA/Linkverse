@@ -1,6 +1,6 @@
 import { View, Text, TouchableOpacity, Modal } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { N } from '../constants/theme';
+import { DARK } from '../constants/theme';
 
 interface SheetAction {
   icon: keyof typeof Ionicons.glyphMap;
@@ -32,7 +32,7 @@ export default function BottomSheet({ visible, title, actions, onClose }: Props)
           activeOpacity={1}
           onPress={(e) => e.stopPropagation()}
           style={{
-            backgroundColor: N.canvas,
+            backgroundColor: DARK.surface,
             borderTopLeftRadius: 20,
             borderTopRightRadius: 20,
             paddingBottom: 30,
@@ -43,7 +43,7 @@ export default function BottomSheet({ visible, title, actions, onClose }: Props)
               width: 36,
               height: 4,
               borderRadius: 2,
-              backgroundColor: N.lineStrong,
+              backgroundColor: DARK.hairlineStrong,
               marginTop: 10,
               marginBottom: 14,
               alignSelf: 'center',
@@ -53,7 +53,7 @@ export default function BottomSheet({ visible, title, actions, onClose }: Props)
             style={{
               fontSize: 16,
               fontWeight: '700',
-              color: N.text,
+              color: DARK.ink,
               paddingHorizontal: 16,
               paddingBottom: 12,
               letterSpacing: -0.01 * 16,
@@ -76,7 +76,7 @@ export default function BottomSheet({ visible, title, actions, onClose }: Props)
                 paddingHorizontal: 16,
                 paddingVertical: 14,
                 borderBottomWidth: 1,
-                borderBottomColor: N.line,
+                borderBottomColor: DARK.hairline,
               }}
             >
               <View
@@ -84,7 +84,7 @@ export default function BottomSheet({ visible, title, actions, onClose }: Props)
                   width: 34,
                   height: 34,
                   borderRadius: 10,
-                  backgroundColor: action.danger ? N.redSoft : N.panel,
+                  backgroundColor: action.danger ? 'rgba(248,113,122,0.15)' : DARK.surface2,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
@@ -92,13 +92,13 @@ export default function BottomSheet({ visible, title, actions, onClose }: Props)
                 <Ionicons
                   name={action.icon}
                   size={17}
-                  color={action.danger ? N.red : N.text2}
+                  color={action.danger ? DARK.dead : DARK.ink2}
                 />
               </View>
               <Text
                 style={{
                   fontSize: 15,
-                  color: action.danger ? N.red : N.text,
+                  color: action.danger ? DARK.dead : DARK.ink,
                 }}
               >
                 {action.label}

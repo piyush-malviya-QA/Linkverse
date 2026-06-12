@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, Pressable, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { N } from '../constants/theme';
+import { DARK } from '../constants/theme';
 import { Tooltip } from './Tooltip';
 
 interface CheckboxRowProps {
@@ -22,7 +22,7 @@ export function CheckboxRow({ checked, onToggle, label, hint, tooltip }: Checkbo
       accessibilityLabel={label}
     >
       <View style={[styles.checkbox, checked && styles.checkboxChecked]}>
-        {checked && <Ionicons name="checkmark" size={14} color={N.bg} />}
+        {checked && <Ionicons name="checkmark" size={14} color="#fff" />}
       </View>
       <View style={styles.textCol}>
         <Text style={[styles.label, checked && styles.labelChecked]}>{label}</Text>
@@ -51,21 +51,21 @@ const styles = StyleSheet.create({
     height: 20,
     borderRadius: 4,
     borderWidth: 2,
-    borderColor: N.inkFaint,
-    backgroundColor: N.bg,
+    borderColor: DARK.ink3,
+    backgroundColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
   },
   checkboxChecked: {
-    borderColor: N.accent,
-    backgroundColor: N.accent,
+    borderColor: DARK.violet,
+    backgroundColor: DARK.violet,
   },
   textCol: { flex: 1 },
   label: {
     fontSize: 14,
     fontWeight: '500',
-    color: N.ink,
+    color: DARK.ink,
     marginBottom: 2,
   },
   labelChecked: {
@@ -73,7 +73,7 @@ const styles = StyleSheet.create({
   },
   hint: {
     fontSize: 12,
-    color: N.inkFaint,
+    color: DARK.ink3,
     lineHeight: 17,
   },
 });

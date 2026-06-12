@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, TouchableWithoutFeedback, View, ViewStyle } from 'react-native';
-import { N } from '../constants/theme';
+import { DARK } from '../constants/theme';
 
 interface TooltipProps {
   content: string;
@@ -48,13 +48,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 40,
   },
   tooltip: {
-    backgroundColor: N.ink,
+    backgroundColor: DARK.surface3,
     borderRadius: 12,
     padding: 16,
     maxWidth: 280,
   },
   tooltipText: {
-    color: N.bg,
+    color: DARK.ink,
     fontSize: 14,
     lineHeight: 20,
     textAlign: 'center',

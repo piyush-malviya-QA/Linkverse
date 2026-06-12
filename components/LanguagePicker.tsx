@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
-import { N } from '../constants/theme';
+import { DARK } from '../constants/theme';
 import { AVAILABLE_LANGUAGES, changeLanguage } from '../locales';
 
 interface Props {
@@ -56,7 +56,7 @@ export function LanguagePicker({ visible, onClose }: Props) {
                 {lang.name}
               </Text>
               {i18n.language === lang.code && (
-                <Ionicons name="checkmark" size={16} color={N.accent} />
+                <Ionicons name="checkmark" size={16} color={DARK.violet} />
               )}
             </TouchableOpacity>
           ))}
@@ -75,7 +75,7 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
   },
   sheet: {
-    backgroundColor: N.bg,
+    backgroundColor: DARK.screen,
     borderTopLeftRadius: 12,
     borderTopRightRadius: 12,
     paddingHorizontal: 16,
@@ -85,7 +85,7 @@ const styles = StyleSheet.create({
   handle: {
     width: 36,
     height: 4,
-    backgroundColor: N.ruleStrong,
+    backgroundColor: DARK.hairlineStrong,
     borderRadius: 2,
     alignSelf: 'center',
     marginTop: 10,
@@ -94,7 +94,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 16,
     fontWeight: '600',
-    color: N.ink,
+    color: DARK.ink,
     marginBottom: 12,
   },
   option: {
@@ -107,14 +107,14 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   optionSelected: {
-    backgroundColor: N.hover,
+    backgroundColor: DARK.surface2,
   },
   optionText: {
     fontSize: 14,
-    color: N.ink,
+    color: DARK.ink,
   },
   optionTextSelected: {
     fontWeight: '600',
-    color: N.accent,
+    color: DARK.violet,
   },
 });

@@ -15,7 +15,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
 import { Button } from './Button';
-import { N } from '../constants/theme';
+import { DARK } from '../constants/theme';
 import { Collection } from '../interfaces/interfaces';
 import { getCollections, createCollection } from '../utils/db';
 import { useSafeInsets } from '../utils/responsive';
@@ -100,13 +100,13 @@ export function CollectionPicker({ selectedId, onSelect }: CollectionPickerProps
           </>
         ) : (
           <>
-            <Ionicons name="add" size={14} color={N.inkMuted} />
+            <Ionicons name="add" size={14} color={DARK.ink2} />
             <Text style={[styles.triggerText, styles.triggerPlaceholder]}>
               {t('components.collectionPicker.addToCollection')}
             </Text>
           </>
         )}
-        <Ionicons name="chevron-forward" size={12} color={N.inkFaint} />
+        <Ionicons name="chevron-forward" size={12} color={DARK.ink3} />
       </TouchableOpacity>
 
       <Modal
@@ -135,7 +135,7 @@ export function CollectionPicker({ selectedId, onSelect }: CollectionPickerProps
                     style={styles.newBtn}
                     activeOpacity={0.6}
                   >
-                    <Ionicons name="add" size={13} color={N.accent} />
+                    <Ionicons name="add" size={13} color={DARK.violet} />
                     <Text style={styles.newBtnText}>{t('components.collectionPicker.new')}</Text>
                   </TouchableOpacity>
                 )}
@@ -149,7 +149,7 @@ export function CollectionPicker({ selectedId, onSelect }: CollectionPickerProps
                     onChangeText={setNewName}
                     onSubmitEditing={handleCreate}
                     placeholder={t('common.collectionName')}
-                    placeholderTextColor={N.inkFaint}
+                    placeholderTextColor={DARK.ink3}
                     autoFocus
                     style={styles.newInput}
                     editable={!creating}
@@ -163,7 +163,7 @@ export function CollectionPicker({ selectedId, onSelect }: CollectionPickerProps
                     style={styles.cancelNewBtn}
                     hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
                   >
-                    <Ionicons name="close" size={14} color={N.inkMuted} />
+                    <Ionicons name="close" size={14} color={DARK.ink2} />
                   </TouchableOpacity>
                 </View>
               )}
@@ -171,7 +171,7 @@ export function CollectionPicker({ selectedId, onSelect }: CollectionPickerProps
               {/* Options list */}
               {loading ? (
                 <View style={styles.loading}>
-                  <ActivityIndicator size="small" color={N.accent} />
+                  <ActivityIndicator size="small" color={DARK.violet} />
                 </View>
               ) : (
                 <View style={styles.listContainer}>
@@ -187,14 +187,14 @@ export function CollectionPicker({ selectedId, onSelect }: CollectionPickerProps
                     }}
                   >
                     <View style={styles.noIconBox}>
-                      <Ionicons name="close" size={12} color={N.inkMuted} />
+                      <Ionicons name="close" size={12} color={DARK.ink2} />
                     </View>
                     <Text style={styles.optionText}>{t('components.collectionPicker.noCollection')}</Text>
                     {selectedId === null && (
                       <Ionicons
                         name="checkmark"
                         size={14}
-                        color={N.accent}
+                        color={DARK.violet}
                       />
                     )}
                   </Pressable>
@@ -224,7 +224,7 @@ export function CollectionPicker({ selectedId, onSelect }: CollectionPickerProps
                         <Ionicons
                           name="checkmark"
                           size={14}
-                          color={N.accent}
+                          color={DARK.violet}
                         />
                       )}
                     </Pressable>
@@ -246,11 +246,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     borderWidth: 1,
-    borderColor: N.rule,
+    borderColor: DARK.hairline,
     borderRadius: 6,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    backgroundColor: N.panel,
+    backgroundColor: DARK.surface,
   },
   triggerIcon: {
     fontSize: 16,
@@ -259,11 +259,11 @@ const styles = StyleSheet.create({
   triggerText: {
     flex: 1,
     fontSize: 14,
-    color: N.ink,
+    color: DARK.ink,
     fontWeight: '500',
   },
   triggerPlaceholder: {
-    color: N.inkMuted,
+    color: DARK.ink2,
     fontWeight: '400',
   },
 
@@ -278,12 +278,12 @@ const styles = StyleSheet.create({
   },
   sheetContainer: {
     width: '100%',
-    backgroundColor: N.bg,
+    backgroundColor: DARK.screen,
     borderTopLeftRadius: 12,
     borderTopRightRadius: 12,
   },
   sheet: {
-    backgroundColor: N.bg,
+    backgroundColor: DARK.screen,
     borderTopLeftRadius: 12,
     borderTopRightRadius: 12,
     paddingHorizontal: 16,
@@ -295,7 +295,7 @@ const styles = StyleSheet.create({
   handle: {
     width: 36,
     height: 4,
-    backgroundColor: N.ruleStrong,
+    backgroundColor: DARK.hairlineStrong,
     borderRadius: 2,
     alignSelf: 'center',
     marginTop: 10,
@@ -312,7 +312,7 @@ const styles = StyleSheet.create({
   sheetTitle: {
     fontSize: 16,
     fontWeight: '600',
-    color: N.ink,
+    color: DARK.ink,
   },
   newBtn: {
     flexDirection: 'row',
@@ -322,7 +322,7 @@ const styles = StyleSheet.create({
   },
   newBtnText: {
     fontSize: 13,
-    color: N.accent,
+    color: DARK.violet,
     fontWeight: '500',
   },
 
@@ -333,20 +333,20 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingHorizontal: 8,
     paddingVertical: 8,
-    backgroundColor: N.panel,
+    backgroundColor: DARK.surface,
     borderRadius: 6,
     marginBottom: 10,
   },
   newInput: {
     flex: 1,
     fontSize: 13,
-    color: N.ink,
+    color: DARK.ink,
     borderWidth: 1,
-    borderColor: N.ruleStrong,
+    borderColor: DARK.hairlineStrong,
     borderRadius: 4,
     paddingHorizontal: 10,
     paddingVertical: 7,
-    backgroundColor: N.bg,
+    backgroundColor: DARK.screen,
   },
   cancelNewBtn: {
     paddingHorizontal: 4,
@@ -373,12 +373,12 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   optionSelected: {
-    backgroundColor: N.hover,
+    backgroundColor: DARK.surface2,
   },
   optionText: {
     flex: 1,
     fontSize: 14,
-    color: N.ink,
+    color: DARK.ink,
   },
   optionName: {
     fontWeight: '500',
@@ -387,7 +387,7 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 4,
-    backgroundColor: N.panel,
+    backgroundColor: DARK.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
