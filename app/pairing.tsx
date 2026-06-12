@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { View, Text, ScrollView, StyleSheet, Alert, ActivityIndicator } from 'react-native'
+import { View, Text, ScrollView, StyleSheet, Alert, ActivityIndicator, Platform } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { generateLibrarySecret, deriveKeys } from '../utils/yjs/crypto'
@@ -9,9 +9,12 @@ import { initSyncProvider } from '../utils/yjs/wsSyncProvider'
 import { ydoc, markYdocInitialized, isYdocInitialized } from '../utils/yjs/ydoc'
 import { PairingQR } from '../components/PairingQR'
 import { Button } from '../components/Button'
-import { N } from '../constants/theme'
+import { DARK } from '../constants/theme'
 
-const DEFAULT_WS_URL = 'wss://sync.linkverse.dev'
+let Notifications: typeof import('expo-notifications') | null = null
+try { Notifications = require('expo-notifications') } catch { /* unavailable in Expo Go on Android SDK 53+ */ }
+
+const DEFAULT_WS_URL = 'wss://sync.geassforge.com'
 
 export default function PairingScreen() {
   const [loading, setLoading] = useState(true)
@@ -80,6 +83,17 @@ export default function PairingScreen() {
               }
               const provider = initSyncProvider({ wsUrl: wsUrl as string, roomId, encKey })
               provider.connect()
+              // Register push token so background sync notifications reach this new room immediately.
+              if (Notifications) {
+                Notifications.getDevicePushTokenAsync().then(token => {
+                  const platform = Platform.OS === 'ios' ? 'ios' : 'android'
+                  fetch(`${wsUrl as string}/register`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ roomId, pushToken: token.data, platform }),
+                  }).catch(console.error)
+                }).catch(console.error)
+              }
               setPaired(true)
               setQrData(JSON.stringify({ docId: roomId, secret, wsUrl }))
               setMode('display')
@@ -130,11 +144,11 @@ export default function PairingScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: N.surface },
+  container: { flex: 1, backgroundColor: DARK.canvas },
   content: { padding: 24 },
-  title: { fontSize: 24, fontWeight: '700', color: N.ink, marginBottom: 8 },
-  subtitle: { fontSize: 14, color: N.inkMuted, marginBottom: 32 },
-  sectionLabel: { fontSize: 12, fontWeight: '600', color: N.inkMuted, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 16 },
+  title: { fontSize: 24, fontWeight: '700', color: DARK.ink, marginBottom: 8 },
+  subtitle: { fontSize: 14, color: DARK.ink3, marginBottom: 32 },
+  sectionLabel: { fontSize: 12, fontWeight: '600', color: DARK.ink3, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 16 },
   buttonRow: { marginTop: 16 },
   scanContainer: { height: 320, borderRadius: 12, overflow: 'hidden', marginBottom: 16 },
 })

@@ -1,6 +1,6 @@
 import { TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { N } from '../constants/theme';
+import { DARK } from '../constants/theme';
 
 interface Props {
   icon: keyof typeof Ionicons.glyphMap;
@@ -8,7 +8,7 @@ interface Props {
   color?: string;
 }
 
-export default function NavIconButton({ icon, onPress, color = N.text2 }: Props) {
+export default function NavIconButton({ icon, onPress, color = DARK.ink2 }: Props) {
   return (
     <TouchableOpacity
       onPress={onPress}
