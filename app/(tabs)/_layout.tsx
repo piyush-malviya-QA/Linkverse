@@ -1,7 +1,7 @@
 import { Tabs } from 'expo-router';
 import { useColorScheme } from 'react-native';
 import { Provider as PaperProvider } from 'react-native-paper';
-import { lightTheme, darkTheme } from '../../constants/theme';
+import { lightTheme, darkTheme, DARK } from '../../constants/theme';
 import CustomTabBar from '../../components/CustomTabBar';
 import i18n from '../../locales';
 
@@ -13,7 +13,7 @@ export default function TabLayout() {
     <PaperProvider theme={theme}>
       <Tabs
         tabBar={(props) => <CustomTabBar {...props} />}
-        screenOptions={{ headerShown: false }}
+        screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: DARK.canvas } }}
       >
         <Tabs.Screen name="index" options={{ title: i18n.t('tabs.library') }} />
         <Tabs.Screen name="collections" options={{ title: i18n.t('tabs.collections') }} />
