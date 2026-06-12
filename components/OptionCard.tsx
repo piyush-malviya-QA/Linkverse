@@ -1,6 +1,6 @@
 import { View, Text, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { N } from '../constants/theme';
+import { DARK } from '../constants/theme';
 
 interface Props {
   title: string;
@@ -17,11 +17,11 @@ export default function OptionCard({ title, description, checked, onToggle, chil
       activeOpacity={0.7}
       style={{
         borderWidth: 1.5,
-        borderColor: checked ? N.accent : N.line2,
+        borderColor: checked ? DARK.violet : DARK.hairline,
         borderRadius: 12,
         padding: 14,
         marginBottom: 10,
-        backgroundColor: checked ? N.accentSoft : N.canvas,
+        backgroundColor: checked ? 'rgba(124,58,237,0.12)' : DARK.surface,
       }}
     >
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
@@ -31,8 +31,8 @@ export default function OptionCard({ title, description, checked, onToggle, chil
             height: 20,
             borderRadius: 5,
             borderWidth: 1.5,
-            borderColor: checked ? N.accent : N.lineStrong,
-            backgroundColor: checked ? N.accent : 'transparent',
+            borderColor: checked ? DARK.violet : DARK.hairlineStrong,
+            backgroundColor: checked ? DARK.violet : 'transparent',
             alignItems: 'center',
             justifyContent: 'center',
             marginTop: 1,
@@ -42,10 +42,10 @@ export default function OptionCard({ title, description, checked, onToggle, chil
           {checked && <Ionicons name="checkmark" size={12} color="#fff" />}
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={{ fontSize: 14, fontWeight: '600', color: N.text, marginBottom: 3 }}>
+          <Text style={{ fontSize: 14, fontWeight: '600', color: DARK.ink, marginBottom: 3 }}>
             {title}
           </Text>
-          <Text style={{ fontSize: 12, color: checked ? N.accentText : N.muted, lineHeight: 12 * 1.45 }}>
+          <Text style={{ fontSize: 12, color: checked ? DARK.violetBright : DARK.ink2, lineHeight: 12 * 1.45 }}>
             {description}
           </Text>
         </View>
@@ -56,7 +56,7 @@ export default function OptionCard({ title, description, checked, onToggle, chil
             marginTop: 12,
             paddingTop: 12,
             borderTopWidth: 1,
-            borderTopColor: '#D6DAF0',
+            borderTopColor: DARK.hairline,
             flexDirection: 'column',
             gap: 8,
           }}

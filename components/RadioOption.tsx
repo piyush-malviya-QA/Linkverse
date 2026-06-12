@@ -1,5 +1,5 @@
 import { View, Text, TouchableOpacity } from 'react-native';
-import { N } from '../constants/theme';
+import { DARK } from '../constants/theme';
 
 interface Props {
   label: string;
@@ -20,7 +20,7 @@ export default function RadioOption({ label, selected, onPress }: Props) {
           height: 20,
           borderRadius: 10,
           borderWidth: 1.5,
-          borderColor: selected ? N.accent : N.lineStrong,
+          borderColor: selected ? DARK.violet : DARK.hairlineStrong,
           alignItems: 'center',
           justifyContent: 'center',
         }}
@@ -31,12 +31,12 @@ export default function RadioOption({ label, selected, onPress }: Props) {
               width: 10,
               height: 10,
               borderRadius: 5,
-              backgroundColor: N.accent,
+              backgroundColor: DARK.violet,
             }}
           />
         )}
       </View>
-      <Text style={{ fontSize: 14, color: N.text }}>{label}</Text>
+      <Text style={{ fontSize: 14, color: DARK.ink }}>{label}</Text>
     </TouchableOpacity>
   );
 }
