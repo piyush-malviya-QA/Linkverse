@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
-import { N } from '../constants/theme';
+import { DARK } from '../constants/theme';
 import { FilterDropdown } from './FilterDropdown';
 import type { Collection } from '../interfaces/interfaces';
 
@@ -58,7 +58,7 @@ export function FilterBar({
 
       {hasActiveFilter && (
         <TouchableOpacity onPress={onClearAll} activeOpacity={0.6} style={styles.clearAllBtn}>
-          <Ionicons name="close-circle-outline" size={16} color={N.accent} />
+          <Ionicons name="close-circle-outline" size={16} color={DARK.dead} />
           <Text style={styles.clearAllText}>{t('components.filterBar.clear')}</Text>
         </TouchableOpacity>
       )}
@@ -75,7 +75,7 @@ const styles = StyleSheet.create({
   clearAllBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 4,
     paddingHorizontal: 8, paddingVertical: 4, borderRadius: 4,
-    backgroundColor: N.accentSoft,
+    backgroundColor: 'rgba(248,113,122,0.12)',
   },
-  clearAllText: { fontSize: 12, color: N.accent, fontWeight: '600' },
+  clearAllText: { fontSize: 12, color: DARK.dead, fontWeight: '600' },
 });

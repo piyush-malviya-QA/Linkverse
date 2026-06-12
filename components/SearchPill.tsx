@@ -1,6 +1,6 @@
 import { View, TextInput, TouchableOpacity, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { N } from '../constants/theme';
+import { DARK } from '../constants/theme';
 import { useTranslation } from 'react-i18next';
 
 interface Props {
@@ -20,31 +20,31 @@ export default function SearchPill({ value, onChangeText, onCancel, placeholder 
         flexDirection: 'row',
         alignItems: 'center',
         gap: 8,
-        backgroundColor: N.panel,
+        backgroundColor: DARK.surface,
         borderWidth: 1,
-        borderColor: N.line2,
-        borderRadius: 12,
+        borderColor: DARK.hairlineStrong,
+        borderRadius: 15,
         paddingHorizontal: 12,
         paddingVertical: 10,
-        height: 40,
+        height: 44,
       }}
     >
-      <Ionicons name="search-outline" size={16} color={N.muted} />
+      <Ionicons name="search-outline" size={16} color={DARK.ink3} />
       <TextInput
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder ?? t('search.placeholder')}
-        placeholderTextColor={N.faint}
+        placeholderTextColor={DARK.ink3}
         style={{
           flex: 1,
           fontSize: 15,
-          color: N.text,
+          color: DARK.ink,
           padding: 0,
         }}
       />
       {value.length > 0 && onCancel && (
         <TouchableOpacity onPress={onCancel} activeOpacity={0.7}>
-          <Text style={{ fontSize: 15, color: N.accent, fontWeight: '500' }}>{t('common.cancel')}</Text>
+          <Text style={{ fontSize: 15, color: DARK.violetBright, fontWeight: '500' }}>{t('common.cancel')}</Text>
         </TouchableOpacity>
       )}
     </View>

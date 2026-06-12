@@ -4,7 +4,7 @@ import { FlatList, Text, View, Linking, Share, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getLinks, updateLink, deleteLink, getCollections, getDistinctTags, getDistinctDomains } from '../../utils/db';
 import { Link, Collection } from '../../interfaces/interfaces';
-import { N } from '../../constants/theme';
+import { DARK, MONO } from '../../constants/theme';
 import LargeTitle from '../../components/LargeTitle';
 import SearchPill from '../../components/SearchPill';
 import { FilterBar } from '../../components/FilterBar';
@@ -141,7 +141,7 @@ export default function SearchTabScreen() {
   const showResultsCount = query.trim().length > 0 || hasActiveFilter;
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: N.surface }} edges={['top']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: DARK.canvas }} edges={['top']}>
       <LargeTitle title={t('search.title')} />
       <View style={{ paddingTop: 8 }}>
         <SearchPill
@@ -171,9 +171,14 @@ export default function SearchTabScreen() {
 
       {showResultsCount && (
         <View style={{ paddingHorizontal: 16, paddingBottom: 8 }}>
-          <Text style={{ fontSize: 13, color: N.muted, fontWeight: '500' }}>
-            {t('search.results', { count: filtered.length })}
-          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4 }}>
+            <Text style={{ fontFamily: MONO, fontSize: 11, color: DARK.violetBright, fontWeight: '700', letterSpacing: 0.5 }}>
+              {filtered.length}
+            </Text>
+            <Text style={{ fontFamily: MONO, fontSize: 10, color: DARK.ink3, letterSpacing: 1.2, textTransform: 'uppercase' }}>
+              {t('search.results', { count: filtered.length })}
+            </Text>
+          </View>
         </View>
       )}
 
