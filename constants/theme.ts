@@ -1,216 +1,162 @@
 import { MD3LightTheme, MD3DarkTheme } from 'react-native-paper';
 import { Platform } from 'react-native';
+
+// Font family constants (files already bundled; new Google Fonts loaded separately)
 export const MONO = Platform.OS === 'ios' ? 'Menlo' : 'monospace';
+export const DISP = 'System'; // will be replaced by Bricolage Grotesque once fonts load
+export const UI   = 'System';
 
-// ─── New Light UI Palette (from prototype) ────────────────────────────────
-// Surfaces
-const bg = '#FAFAFA';
-const canvas = '#FFFFFF';
-const panel = '#F7F7F8';
-const panel2 = '#F1F1F2';
-const hover = '#F4F4F5';
-const selected = '#EEF2FF';
-
-// Borders
-const line = '#ECECEE';
-const line2 = '#E4E4E7';
-const lineStrong = '#D4D4D8';
-
-// Text
-const text = '#18181B';
-const text2 = '#3F3F46';
-const muted = '#71717A';
-const faint = '#A1A1AA';
-
-// Accent
-const accent = '#5E6AD2';
-const accent2 = '#4E5BC7';
-const accentSoft = '#EEF0FB';
-const accentText = '#3D49B0';
-
-// Status
-const green = '#16A34A';
-const greenSoft = '#DCFCE7';
-const red = '#DC2626';
-const redSoft = '#FEE2E2';
-const amber = '#D97706';
-const amberSoft = '#FEF3C7';
-const blue = '#2563EB';
-const blueSoft = '#DBEAFE';
-const purple = '#7C3AED';
-const purpleSoft = '#EDE9FE';
-const pink = '#DB2777';
-const pinkSoft = '#FCE7F3';
-const orange = '#EA580C';
-const orangeSoft = '#FFEDD5';
-
-// ─── Design Tokens ────────────────────────────────────────────────────────
-export const N = {
+// ── Dark palette ("Midnight Atelier") ─────────────────────────────────────
+export const DARK = {
   // Surfaces
-  bg: canvas,
-  canvas,
-  panel,
-  panel2,
-  hover,
-  selected,
-  surface: bg,
+  canvas:   '#08070D',
+  screen:   '#0D0B14',
+  surface:  '#15121F',
+  surface2: '#1C1729',
+  surface3: '#241D35',
+  hairline: 'rgba(255,255,255,0.07)',
+  hairlineStrong: 'rgba(255,255,255,0.12)',
 
-  // Borders
-  rule: line,
-  line,
-  line2,
-  lineStrong,
-  ruleStrong: lineStrong,
+  // Ink
+  ink:  '#F0EDF8',
+  ink2: '#9C95B5',
+  ink3: '#615A7C',
 
-  // Text
-  ink: text,
-  text,
-  text2,
-  inkMuted: muted,
-  muted,
-  inkFaint: faint,
-  faint,
-
-  // Accent
-  accent,
-  accent2,
-  accentSoft,
-  accentText,
+  // Brand
+  violet:       '#8B5CF6',
+  violetBright: '#A78BFA',
+  violetDeep:   '#7C3AED',
 
   // Status
-  green,
-  greenSoft,
-  red,
-  redSoft,
-  amber,
-  amberSoft,
-  blue,
-  blueSoft,
-  purple,
-  purpleSoft,
-  pink,
-  pinkSoft,
-  orange,
-  orangeSoft,
+  alive: '#34D399',
+  dead:  '#F8717A',
+  warn:  '#FBBF24',
 
-  // Legacy / convenience aliases (for gradual migration)
-  tagBlue: blueSoft,
-  tagBlueText: '#1E40AF',
-  tagGreen: greenSoft,
-  tagGreenText: '#166534',
-  tagPurple: purpleSoft,
-  tagPurpleText: '#5B21B6',
-  tagOrange: orangeSoft,
-  tagOrangeText: '#9A3412',
-  tagPink: pinkSoft,
-  tagPinkText: '#9D174D',
-  tagAmber: amberSoft,
-  tagAmberText: '#92400E',
-  tagRed: redSoft,
-  tagRedText: '#991B1B',
-  tagGray: panel2,
-  tagGrayText: text2,
-  pinYellow: amberSoft,
-  pinYellowText: amber,
-  archive: muted,
-  danger: red,
-  success: green,
-  warning: amber,
-
-  // Buttons
-  btnPrimary: accent,
-  btnPrimaryDisabled: '#B0C4DE',
-  btnSecondary: accent2,
-  btnSecondaryDisabled: '#C8CEEC',
-  btnTertiary: accent,
-  btnTertiaryDisabled: '#C8CEEC',
-  btnDisabledBg: panel2,
-  btnDisabledText: faint,
+  // Gradient stops (use with LinearGradient colors prop)
+  gradStart: '#7C3AED',
+  gradEnd:   '#A855F7',
 };
 
-// ─── Tag color helper ─────────────────────────────────────────────────────
-export const TAG_COLORS: Record<string, { bg: string; fg: string }> = {
-  design: { bg: N.blueSoft, fg: N.tagBlueText },
-  teardown: { bg: N.purpleSoft, fg: N.tagPurpleText },
-  figma: { bg: N.orangeSoft, fg: N.tagOrangeText },
-  tools: { bg: N.purpleSoft, fg: N.tagPurpleText },
-  api: { bg: N.tagGray, fg: N.tagGrayText },
-  devops: { bg: N.greenSoft, fg: N.tagGreenText },
-  docs: { bg: N.blueSoft, fg: N.tagBlueText },
-  snippet: { bg: N.tagGray, fg: N.tagGrayText },
-  ai: { bg: N.purpleSoft, fg: N.tagPurpleText },
-  prompts: { bg: N.tagGray, fg: N.tagGrayText },
-  craft: { bg: N.orangeSoft, fg: N.tagOrangeText },
-  longread: { bg: N.blueSoft, fg: N.tagBlueText },
-  essay: { bg: N.purpleSoft, fg: N.tagPurpleText },
-  ml: { bg: N.greenSoft, fg: N.tagGreenText },
-  research: { bg: N.blueSoft, fg: N.tagBlueText },
-  reference: { bg: N.tagGray, fg: N.tagGrayText },
-  video: { bg: N.amberSoft, fg: N.tagAmberText },
-  'case-study': { bg: N.purpleSoft, fg: N.tagPurpleText },
-  tokens: { bg: N.tagGray, fg: N.tagGrayText },
+// ── Light palette ("Daylight") ─────────────────────────────────────────────
+export const LIGHT = {
+  canvas:   '#EFEDF6',
+  screen:   '#FBFAFE',
+  surface:  '#FFFFFF',
+  surface2: '#F2EFF9',
+  surface3: '#E9E4F6',
+  hairline: 'rgba(28,18,56,0.08)',
+  hairlineStrong: 'rgba(28,18,56,0.15)',
+
+  ink:  '#1C1532',
+  ink2: '#5E5679',
+  ink3: '#9089AA',
+
+  violet:       '#7C3AED',
+  violetBright: '#7C3AED',
+  violetDeep:   '#6D28D9',
+
+  alive: '#0E9F6E',
+  dead:  '#E0344A',
+  warn:  '#B45309',
+
+  gradStart: '#7C3AED',
+  gradEnd:   '#A855F7',
 };
 
-export function tagColor(t: string) {
-  return TAG_COLORS[t] || { bg: N.panel2, fg: N.muted };
-}
+// ── N = DARK palette (all existing N.xxx imports stay dark by default) ────
+export const N = DARK;
 
-// ─── Favicon / letter color helper ────────────────────────────────────────
-const LETTER_COLORS = [
-  { bg: N.blueSoft, fg: N.blue },
-  { bg: N.greenSoft, fg: N.green },
-  { bg: N.purpleSoft, fg: N.purple },
-  { bg: N.orangeSoft, fg: N.orange },
-  { bg: N.pinkSoft, fg: N.pink },
-  { bg: N.amberSoft, fg: N.amber },
-  { bg: N.redSoft, fg: N.red },
+// ── Gradient arrays for LinearGradient colors prop ────────────────────────
+export const GRAD      = ['#7C3AED', '#A855F7'] as const;
+export const GRAD_SOFT = ['rgba(124,58,237,0.22)', 'rgba(168,85,247,0.10)'] as const;
+
+// ── Letter-favicon gradients (v1–v6 matching mockup) ─────────────────────
+export const LETTER_GRADIENTS: [string, string][] = [
+  ['#7C3AED', '#A855F7'], // v1 violet
+  ['#0EA5E9', '#6366F1'], // v2 blue-indigo
+  ['#F59E0B', '#EF4444'], // v3 amber-red
+  ['#10B981', '#0EA5E9'], // v4 green-blue
+  ['#EC4899', '#8B5CF6'], // v5 pink-violet
+  ['#64748B', '#334155'], // v6 slate
 ];
 
-export function letterColor(input: string) {
+export function letterGradient(input: string): [string, string] {
   let hash = 0;
   for (let i = 0; i < input.length; i++) {
     hash = input.charCodeAt(i) + ((hash << 5) - hash);
   }
-  const idx = Math.abs(hash) % LETTER_COLORS.length;
-  return LETTER_COLORS[idx];
+  return LETTER_GRADIENTS[Math.abs(hash) % LETTER_GRADIENTS.length];
 }
 
-// ─── React Native Paper themes ────────────────────────────────────────────
-export const lightTheme = {
-  ...MD3LightTheme,
-  colors: {
-    ...MD3LightTheme.colors,
-    primary: accent,
-    primaryContainer: accentSoft,
-    secondary: muted,
-    secondaryContainer: panel,
-    surface: canvas,
-    surfaceVariant: panel,
-    onSurface: text,
-    onSurfaceVariant: muted,
-    outline: line,
-    background: bg,
-    error: red,
-    errorContainer: redSoft,
-  },
+// ── Tag colors ────────────────────────────────────────────────────────────
+export const TAG_COLORS: Record<string, { bg: string; fg: string }> = {
+  design:       { bg: 'rgba(14,165,233,0.15)',  fg: '#7DD3FC' },
+  teardown:     { bg: 'rgba(139,92,246,0.15)',  fg: '#A78BFA' },
+  figma:        { bg: 'rgba(245,158,11,0.15)',  fg: '#FCD34D' },
+  tools:        { bg: 'rgba(139,92,246,0.15)',  fg: '#A78BFA' },
+  api:          { bg: 'rgba(255,255,255,0.07)', fg: '#9C95B5' },
+  devops:       { bg: 'rgba(52,211,153,0.12)',  fg: '#34D399' },
+  docs:         { bg: 'rgba(14,165,233,0.15)',  fg: '#7DD3FC' },
+  snippet:      { bg: 'rgba(255,255,255,0.07)', fg: '#9C95B5' },
+  ai:           { bg: 'rgba(139,92,246,0.15)',  fg: '#A78BFA' },
+  prompts:      { bg: 'rgba(255,255,255,0.07)', fg: '#9C95B5' },
+  craft:        { bg: 'rgba(245,158,11,0.15)',  fg: '#FCD34D' },
+  longread:     { bg: 'rgba(14,165,233,0.15)',  fg: '#7DD3FC' },
+  essay:        { bg: 'rgba(139,92,246,0.15)',  fg: '#A78BFA' },
+  ml:           { bg: 'rgba(52,211,153,0.12)',  fg: '#34D399' },
+  research:     { bg: 'rgba(14,165,233,0.15)',  fg: '#7DD3FC' },
+  reference:    { bg: 'rgba(255,255,255,0.07)', fg: '#9C95B5' },
+  video:        { bg: 'rgba(251,191,36,0.12)',  fg: '#FBBF24' },
+  'case-study': { bg: 'rgba(139,92,246,0.15)',  fg: '#A78BFA' },
+  tokens:       { bg: 'rgba(255,255,255,0.07)', fg: '#9C95B5' },
 };
 
+export function tagColor(t: string) {
+  return TAG_COLORS[t] || { bg: 'rgba(255,255,255,0.07)', fg: '#9C95B5' };
+}
+
+// ── Legacy letterColor kept for any un-migrated call sites ────────────────
+export function letterColor(input: string) {
+  const [bg, fg] = letterGradient(input);
+  return { bg, fg };
+}
+
+// ── React Native Paper themes ─────────────────────────────────────────────
 export const darkTheme = {
   ...MD3DarkTheme,
   colors: {
     ...MD3DarkTheme.colors,
-    primary: '#7B8AF7',
-    primaryContainer: '#1E2140',
-    secondary: '#A1A1AA',
-    secondaryContainer: '#232325',
-    surface: '#1C1C1E',
-    surfaceVariant: '#2C2C2E',
-    onSurface: '#F4F4F5',
-    onSurfaceVariant: '#A1A1AA',
-    outline: '#3F3F46',
-    background: '#0C0C0E',
-    error: '#F87171',
-    errorContainer: '#450A0A',
+    primary: '#A78BFA',
+    primaryContainer: '#241D35',
+    secondary: '#9C95B5',
+    secondaryContainer: '#1C1729',
+    surface: '#15121F',
+    surfaceVariant: '#1C1729',
+    onSurface: '#F0EDF8',
+    onSurfaceVariant: '#9C95B5',
+    outline: 'rgba(255,255,255,0.07)',
+    background: '#08070D',
+    error: '#F8717A',
+    errorContainer: '#3B0A0D',
+  },
+};
+
+export const lightTheme = {
+  ...MD3LightTheme,
+  colors: {
+    ...MD3LightTheme.colors,
+    primary: '#7C3AED',
+    primaryContainer: '#E9E4F6',
+    secondary: '#5E5679',
+    secondaryContainer: '#F2EFF9',
+    surface: '#FFFFFF',
+    surfaceVariant: '#F2EFF9',
+    onSurface: '#1C1532',
+    onSurfaceVariant: '#5E5679',
+    outline: 'rgba(28,18,56,0.08)',
+    background: '#EFEDF6',
+    error: '#E0344A',
+    errorContainer: '#FEE2E2',
   },
 };
 
@@ -220,19 +166,19 @@ export const material3Colors = {
 };
 
 export const bottomNavigationStyles = {
-  light: {
-    backgroundColor: canvas,
-    activeColor: accent,
-    inactiveColor: faint,
-    activeIndicatorColor: accentSoft,
-    shadowColor: line,
-  },
   dark: {
-    backgroundColor: '#1C1C1E',
-    activeColor: '#7B8AF7',
-    inactiveColor: '#636366',
-    activeIndicatorColor: '#1E2140',
-    shadowColor: 'rgba(0,0,0,0.3)',
+    backgroundColor: '#0D0B14',
+    activeColor: '#A78BFA',
+    inactiveColor: '#615A7C',
+    activeIndicatorColor: 'rgba(124,58,237,0.15)',
+    shadowColor: 'rgba(0,0,0,0.5)',
+  },
+  light: {
+    backgroundColor: '#FBFAFE',
+    activeColor: '#7C3AED',
+    inactiveColor: '#9089AA',
+    activeIndicatorColor: 'rgba(124,58,237,0.1)',
+    shadowColor: 'rgba(28,18,56,0.08)',
   },
 };
 
@@ -247,5 +193,5 @@ export const materialBottomBarStyles = {
   borderTopLeftRadius: 0,
   borderTopRightRadius: 0,
   borderTopWidth: 1,
-  borderTopColor: line,
+  borderTopColor: 'rgba(255,255,255,0.07)',
 };
