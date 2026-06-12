@@ -1,5 +1,5 @@
 import { View, Text } from 'react-native';
-import { N, MONO } from '../constants/theme';
+import { MONO } from '../constants/theme';
 import { useTranslation } from 'react-i18next';
 import type { Link } from '../interfaces/interfaces';
 
@@ -23,18 +23,18 @@ const ERROR_KEYS: Record<string, string> = {
 };
 
 const STYLES = {
-  alive: { bg: N.greenSoft, fg: '#14532D' },
-  dead: { bg: N.redSoft, fg: '#7F1D1D' },
-  unknown: { bg: N.panel2, fg: N.text2 },
+  alive: { bg: 'rgba(52,211,153,0.15)', fg: '#34D399' },
+  dead: { bg: 'rgba(248,113,122,0.15)', fg: '#F8717A' },
+  unknown: { bg: 'rgba(255,255,255,0.07)', fg: '#9C95B5' },
 };
 
 const ERROR_STYLES: Record<string, { bg: string; fg: string }> = {
-  auth_gated: { bg: N.amberSoft, fg: '#92400E' },
-  bot_blocked: { bg: N.redSoft, fg: '#7F1D1D' },
-  rate_limited: { bg: N.amberSoft, fg: '#92400E' },
-  bad_request: { bg: N.panel2, fg: N.text2 },
-  timeout: { bg: N.orangeSoft, fg: '#9A3412' },
-  connection_failed: { bg: N.redSoft, fg: '#7F1D1D' },
+  auth_gated: { bg: 'rgba(251,191,36,0.15)', fg: '#FBBF24' },
+  bot_blocked: { bg: 'rgba(248,113,122,0.15)', fg: '#F8717A' },
+  rate_limited: { bg: 'rgba(251,191,36,0.15)', fg: '#FBBF24' },
+  bad_request: { bg: 'rgba(255,255,255,0.07)', fg: '#9C95B5' },
+  timeout: { bg: 'rgba(251,191,36,0.12)', fg: '#FBBF24' },
+  connection_failed: { bg: 'rgba(248,113,122,0.15)', fg: '#F8717A' },
 };
 
 export default function Badge({ status, errorDetail }: Props) {

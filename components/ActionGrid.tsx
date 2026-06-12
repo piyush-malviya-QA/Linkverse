@@ -1,6 +1,6 @@
 import { View, Text, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { N } from '../constants/theme';
+import { DARK } from '../constants/theme';
 
 interface Action {
   icon: keyof typeof Ionicons.glyphMap;
@@ -35,21 +35,21 @@ export default function ActionGrid({ actions }: Props) {
               paddingHorizontal: 6,
               paddingVertical: 12,
               borderWidth: 1,
-              borderColor: isDisabled ? N.line : N.line2,
+              borderColor: isDisabled ? DARK.hairline : DARK.hairline,
               borderRadius: 12,
-              backgroundColor: isDisabled ? N.panel2 : isActive ? N.accentSoft : N.canvas,
+              backgroundColor: isDisabled ? DARK.surface2 : isActive ? 'rgba(124,58,237,0.15)' : DARK.surface,
               opacity: isDisabled ? 0.5 : 1,
             }}
           >
             <Ionicons
               name={action.icon}
               size={16}
-              color={isDisabled ? N.muted : action.danger ? N.red : isActive ? N.accentText : N.text2}
+              color={isDisabled ? DARK.ink3 : action.danger ? DARK.dead : isActive ? DARK.violetBright : DARK.ink2}
             />
             <Text
               style={{
                 fontSize: 11.5,
-                color: isDisabled ? N.muted : action.danger ? N.red : isActive ? N.accentText : N.text2,
+                color: isDisabled ? DARK.ink3 : action.danger ? DARK.dead : isActive ? DARK.violetBright : DARK.ink2,
               }}
             >
               {action.label}

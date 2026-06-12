@@ -12,7 +12,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Link as LinkType, Collection } from '../../interfaces/interfaces';
-import { N, MONO } from '../../constants/theme';
+import { DARK, MONO } from '../../constants/theme';
 import { getSavedAtLabel } from '../../components/LinkCard';
 import { advanceInterval, handleMarkRead, handleRequeueResurface, handleLinkOpened } from '../../utils/resurfaceEngine';
 import { cancelLinkReminder, rescheduleOnIntervalAdvance } from '../../utils/notificationScheduler';
@@ -343,12 +343,12 @@ export default function LinkDetails() {
                   elevation: 3,
                 }}
               >
-                <Ionicons name="arrow-back" size={18} color={N.text} />
+                <Ionicons name="arrow-back" size={18} color={DARK.ink} />
               </Pressable>
             </View>
           ) : (
             <LinearGradient
-              colors={['#EEF0FB', '#F5E0E9']}
+              colors={['#2A1554', '#7C3AED', '#D8B4FE']}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={{ height: scale(200) }}
@@ -372,7 +372,7 @@ export default function LinkDetails() {
                   elevation: 3,
                 }}
               >
-                <Ionicons name="arrow-back" size={18} color={N.text} />
+                <Ionicons name="arrow-back" size={18} color={DARK.ink} />
               </Pressable>
           </LinearGradient>
         )}
@@ -388,8 +388,8 @@ export default function LinkDetails() {
             onPress={handleOpen}
             style={{ marginTop: 8, flexDirection: 'row', alignItems: 'center', gap: 6 }}
           >
-            <Ionicons name="link-outline" size={12} color={N.accent} />
-            <Text style={{ fontSize: 12, color: N.accent, fontFamily: MONO }} numberOfLines={1}>
+            <Ionicons name="link-outline" size={12} color={DARK.violetBright} />
+            <Text style={{ fontSize: 12, color: DARK.violetBright, fontFamily: MONO }} numberOfLines={1}>
               {(() => {
                 const u = link.url.replace(/^https?:\/\//, '');
                 return u.length > 52 ? u.slice(0, 52) + '…' : u;
@@ -398,11 +398,15 @@ export default function LinkDetails() {
           </Pressable>
 
           {/* Open in browser CTA */}
-          <Pressable
-            onPress={handleOpen}
-            style={{ marginTop: 16, backgroundColor: N.accent, paddingVertical: 14, borderRadius: 12, alignItems: 'center' }}
-          >
-            <Text style={{ color: '#fff', fontSize: 16, fontWeight: '600' }}>{t('links.openInBrowser')}</Text>
+          <Pressable onPress={handleOpen} style={{ marginTop: 16, borderRadius: 12, overflow: 'hidden' }}>
+            <LinearGradient
+              colors={['#7C3AED', '#A855F7']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={{ paddingVertical: 14, alignItems: 'center' }}
+            >
+              <Text style={{ color: '#fff', fontSize: 16, fontWeight: '700' }}>{t('links.openInBrowser')}</Text>
+            </LinearGradient>
           </Pressable>
 
           {/* ActionGrid */}
@@ -452,10 +456,10 @@ export default function LinkDetails() {
           {/* Properties */}
           <Text style={styles.sectionLabel}>{t('links.properties')}</Text>
           <View style={{
-            backgroundColor: N.canvas,
+            backgroundColor: DARK.surface,
             borderRadius: 12,
             borderWidth: 1,
-            borderColor: N.line,
+            borderColor: DARK.hairline,
             overflow: 'hidden',
             marginBottom: 16,
           }}>
@@ -481,22 +485,22 @@ export default function LinkDetails() {
 
             {collection && (
               <PropertyRow icon="folder-outline" label={t('links.propertiesLabels.collection')}>
-                <Text style={{ fontSize: 14, color: N.ink }}>{collection.name}</Text>
+                <Text style={{ fontSize: 14, color: DARK.ink }}>{collection.name}</Text>
               </PropertyRow>
             )}
 
             {link.author ? (
               <PropertyRow icon="person-outline" label={t('links.propertiesLabels.author')}>
-                <Text style={{ fontSize: 14, color: N.ink }} numberOfLines={1}>{link.author}</Text>
+                <Text style={{ fontSize: 14, color: DARK.ink }} numberOfLines={1}>{link.author}</Text>
               </PropertyRow>
             ) : null}
 
             <PropertyRow icon="time-outline" label={t('links.propertiesLabels.saved')}>
-              <Text style={{ fontSize: 14, color: N.ink }}>{savedAt}</Text>
+              <Text style={{ fontSize: 14, color: DARK.ink }}>{savedAt}</Text>
             </PropertyRow>
 
             <PropertyRow icon="checkmark-circle-outline" label={t('links.propertiesLabels.lastCheck')} isLast>
-              <Text style={{ fontSize: 14, color: N.ink }}>
+              <Text style={{ fontSize: 14, color: DARK.ink }}>
                 {link.lastCheckedAt ? getRelativeTimeLabel(link.lastCheckedAt) : t('links.propertiesLabels.never')}
               </Text>
             </PropertyRow>
@@ -515,9 +519,9 @@ export default function LinkDetails() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: N.surface },
+  container: { flex: 1, backgroundColor: DARK.canvas },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32 },
-  mutedText: { fontSize: 18, color: N.inkMuted },
+  mutedText: { fontSize: 18, color: DARK.ink3 },
 
   // Scroll content
   scrollContent: {},
@@ -526,13 +530,13 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 24,
     fontWeight: '700',
-    color: N.ink,
+    color: DARK.ink,
     letterSpacing: -0.03 * 24,
     lineHeight: 30,
   },
   titleFallback: {
     fontSize: 14,
-    color: N.accent,
+    color: DARK.violetBright,
     fontWeight: '500',
     lineHeight: 20,
   },
@@ -540,14 +544,14 @@ const styles = StyleSheet.create({
   // Section label / body
   sectionLabel: {
     fontSize: 12,
-    color: N.inkFaint,
+    color: DARK.ink3,
     fontWeight: '600',
     textTransform: 'uppercase',
     letterSpacing: 0.6,
     marginBottom: 8,
     marginTop: 4,
   },
-  bodyText: { fontSize: 15, lineHeight: 23, color: N.ink },
+  bodyText: { fontSize: 15, lineHeight: 23, color: DARK.ink },
 
   // Formatted description
   descBlock: { marginBottom: 4 },
@@ -561,19 +565,19 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   listRow: { flexDirection: 'row', alignItems: 'flex-start' },
-  bullet: { fontSize: 15, lineHeight: 23, color: N.inkMuted, marginRight: 8, minWidth: 14 },
+  bullet: { fontSize: 15, lineHeight: 23, color: DARK.ink3, marginRight: 8, minWidth: 14 },
   listContent: { flex: 1 },
   paragraphGap: { height: 8 },
-  bold: { fontWeight: '700', color: N.ink },
-  italic: { fontStyle: 'italic', color: N.ink },
-  inlineLink: { color: N.accent, fontWeight: '500' },
+  bold: { fontWeight: '700', color: DARK.ink },
+  italic: { fontStyle: 'italic', color: DARK.ink },
+  inlineLink: { color: DARK.violetBright, fontWeight: '500' },
 
   // Ignored badge
   ignoredBadge: {
-    backgroundColor: N.amberSoft,
+    backgroundColor: 'rgba(251,191,36,0.15)',
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 6,
   },
-  ignoredText: { fontSize: 13, color: '#92400e', fontWeight: '600' },
+  ignoredText: { fontSize: 13, color: '#FBBF24', fontWeight: '600' },
 });
