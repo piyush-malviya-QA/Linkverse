@@ -2,11 +2,12 @@ import { useIsFocused } from '@react-navigation/native';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { getLinks, updateLink, deleteLink } from '../../utils/db';
+import { ydoc } from '../../utils/yjs/ydoc';
 import { Alert, AppState, FlatList, Text, View, Linking, Share } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Link as LinkType } from '../../interfaces/interfaces';
-import { N, MONO } from '../../constants/theme';
+import { DARK, MONO } from '../../constants/theme';
 import { useResponsiveSize } from '../../utils/responsive';
 import { checkStaleLinks } from '../../utils/linkCheckerScheduler';
 import { getSavedDay } from '../../components/LinkCard';
@@ -86,23 +87,18 @@ function TabScene({ tab, handlersRef }: { tab: TabId; handlersRef: React.RefObje
     if (item.type === 'header') {
       return (
         <View style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          paddingHorizontal: 16,
-          paddingVertical: 6,
-          backgroundColor: N.panel,
-          borderBottomWidth: 1,
-          borderBottomColor: N.line,
+          flexDirection: 'row', alignItems: 'center', gap: 10,
+          marginHorizontal: 16, marginTop: 20, marginBottom: 8,
         }}>
           <Text style={{
-            fontSize: 12,
-            color: N.muted,
-            fontWeight: '600',
-            letterSpacing: 0.48,
-            textTransform: 'uppercase',
-            fontFamily: MONO,
+            fontFamily: MONO, fontSize: 10, fontWeight: '600',
+            letterSpacing: 1.8, textTransform: 'uppercase', color: DARK.ink3,
           }}>
-            {item.label} · {item.count}
+            {item.label}
+          </Text>
+          <View style={{ flex: 1, height: 1, backgroundColor: DARK.hairline }} />
+          <Text style={{ fontFamily: MONO, fontSize: 10, color: DARK.ink3 }}>
+            {item.count}
           </Text>
         </View>
       );
@@ -260,11 +256,21 @@ export default function Index() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Refresh whenever a remote sync update lands while this screen is mounted.
+  useEffect(() => {
+    const handler = (_update: Uint8Array, origin: unknown) => {
+      if (origin !== 'local' && origin !== 'seed') fetchLinks();
+    };
+    ydoc.on('update', handler);
+    return () => ydoc.off('update', handler);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const allItems = buildListItems(links, activeTab, t);
   const visibleCount = allItems.filter(i => i.type === 'link').length;
 
   return (
-    <View style={{ flex: 1, backgroundColor: N.canvas, paddingTop: safeInsets.top }}>
+    <View style={{ flex: 1, backgroundColor: DARK.canvas, paddingTop: safeInsets.top }}>
       <LargeTitle
         title={t('tabs.library')}
         subtitle={visibleCount === 1 ? t('library.linksSaved', { count: 1 }) : t('library.linksSaved', { count: visibleCount })}
