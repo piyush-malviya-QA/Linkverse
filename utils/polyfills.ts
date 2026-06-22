@@ -1,6 +1,22 @@
 // Polyfills for React Native
 import { LogBox } from 'react-native';
 import 'react-native-url-polyfill/auto';
+import * as ExpoCrypto from 'expo-crypto';
+
+// Hermes has no global.crypto in release builds. expo-crypto's
+// getRandomValues is synchronous, which Yjs/lib0 require at module load.
+// Note: this does NOT provide crypto.subtle — utils/yjs/crypto.ts uses
+// expo-crypto's native AES-GCM and its own HKDF instead of depending on it.
+if (typeof global.crypto === 'undefined') {
+  (global as any).crypto = {};
+}
+if (typeof global.crypto.getRandomValues === 'undefined') {
+  (global.crypto as any).getRandomValues = (array: ArrayBufferView) =>
+    ExpoCrypto.getRandomValues(array as any);
+}
+if (typeof global.crypto.randomUUID === 'undefined') {
+  (global.crypto as any).randomUUID = () => ExpoCrypto.randomUUID();
+}
 
 // Suppress NativeEventEmitter warnings
 LogBox.ignoreLogs([

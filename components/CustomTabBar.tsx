@@ -1,8 +1,10 @@
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { useMemo } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
 import { Ionicons } from '@expo/vector-icons';
-import { DARK, MONO } from '../constants/theme';
+import { MONO } from '../constants/theme';
+import { useTheme } from '../hooks/useTheme';
 
 export const TAB_BAR_HEIGHT = 82;
 
@@ -15,6 +17,40 @@ const TABS = [
 
 export default function CustomTabBar({ state, descriptors, navigation }: any) {
   const insets = useSafeAreaInsets();
+  const T = useTheme();
+
+  const styles = useMemo(() => StyleSheet.create({
+    bar: {
+      flexDirection: 'row',
+      borderRadius: 24,
+      borderWidth: 1,
+      borderColor: T.hairlineStrong,
+      paddingVertical: 8,
+      paddingHorizontal: 10,
+      overflow: 'hidden',
+      backgroundColor: 'rgba(28,23,41,0.92)',
+    },
+    tab: {
+      flex: 1,
+      alignItems: 'center',
+      gap: 3.5,
+      paddingVertical: 5,
+      borderRadius: 14,
+    },
+    label: {
+      fontFamily: MONO,
+      fontSize: 8.5,
+      letterSpacing: 1,
+      textTransform: 'uppercase',
+    },
+    dot: {
+      width: 14,
+      height: 2,
+      borderRadius: 2,
+      backgroundColor: T.violetBright,
+      marginTop: 1,
+    },
+  }), [T]);
 
   return (
     <View style={{ paddingBottom: insets.bottom + 8, paddingHorizontal: 16, paddingTop: 10 }}>
@@ -48,9 +84,9 @@ export default function CustomTabBar({ state, descriptors, navigation }: any) {
               <Ionicons
                 name={(isFocused ? tabDef.activeIcon : tabDef.icon) as any}
                 size={22}
-                color={isFocused ? DARK.violetBright : DARK.ink3}
+                color={isFocused ? T.violetBright : T.ink3}
               />
-              <Text style={[styles.label, { color: isFocused ? DARK.violetBright : DARK.ink3 }]}>
+              <Text style={[styles.label, { color: isFocused ? T.violetBright : T.ink3 }]}>
                 {tabDef.label}
               </Text>
               {isFocused && <View style={styles.dot} />}
@@ -61,36 +97,3 @@ export default function CustomTabBar({ state, descriptors, navigation }: any) {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  bar: {
-    flexDirection: 'row',
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: DARK.hairlineStrong,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    overflow: 'hidden',
-    backgroundColor: 'rgba(28,23,41,0.92)',
-  },
-  tab: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 3.5,
-    paddingVertical: 5,
-    borderRadius: 14,
-  },
-  label: {
-    fontFamily: MONO,
-    fontSize: 8.5,
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-  },
-  dot: {
-    width: 14,
-    height: 2,
-    borderRadius: 2,
-    backgroundColor: DARK.violetBright,
-    marginTop: 1,
-  },
-});

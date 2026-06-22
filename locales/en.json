@@ -42,9 +42,18 @@
       "earlier": "Earlier"
     },
     "empty": {
-      "all": { "title": "Nothing here", "subtitle": "Tap + to save your first link." },
-      "pinned": { "title": "Nothing here", "subtitle": "Pin a link to keep it close." },
-      "archive": { "title": "Nothing here", "subtitle": "Archived links will appear here." }
+      "all": {
+        "title": "Nothing here",
+        "subtitle": "Tap + to save your first link."
+      },
+      "pinned": {
+        "title": "Nothing here",
+        "subtitle": "Pin a link to keep it close."
+      },
+      "archive": {
+        "title": "Nothing here",
+        "subtitle": "Archived links will appear here."
+      }
     },
     "deleteAlert": {
       "title": "Delete Link",
@@ -100,16 +109,25 @@
     "sections": {
       "preferences": "Preferences",
       "monitoring": "Monitoring",
-      "data": "Data"
+      "data": "Data",
+      "sync": "Sync"
     },
     "appearance": "Appearance",
+    "themeOptions": {
+      "description": "Choose your preferred color scheme",
+      "light": "Light",
+      "dark": "Dark",
+      "system": "System"
+    },
     "defaultCollection": "Default collection",
     "defaultSort": "Default sort",
     "healthChecks": "Health checks",
     "deadLinkAlerts": "Dead link alerts",
     "resurfaceReminders": "Resurface reminders",
     "exportData": "Export data",
-    "importData": "Import data"
+    "importData": "Import data",
+    "linkDevice": "Link a Device",
+    "linkDeviceDescription": "Sync with Chrome extension via end-to-end encryption"
   },
   "settings": {
     "title": "Settings",

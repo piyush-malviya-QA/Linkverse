@@ -1,7 +1,7 @@
 import * as Y from 'yjs'
 import { ydoc } from './ydoc'
 import { persistYDoc } from './persistence'
-import { encrypt, decrypt } from './crypto'
+import { encrypt, decrypt, type SyncEncKey } from './crypto'
 import { serializeEnvelope, parseServerMessage, type Envelope, type WelcomeMessage } from './protocol'
 
 const RECONNECT_BASE_MS = 1_000
@@ -21,7 +21,7 @@ export interface WsSyncProvider {
 export function createWsSyncProvider(params: {
   wsUrl: string
   roomId: string
-  encKey: CryptoKey
+  encKey: SyncEncKey
   doc?: Y.Doc
 }): WsSyncProvider {
   const doc = params.doc ?? ydoc
@@ -144,7 +144,7 @@ export function getSyncProvider(): WsSyncProvider | null {
 export function initSyncProvider(params: {
   wsUrl: string
   roomId: string
-  encKey: CryptoKey
+  encKey: SyncEncKey
 }): WsSyncProvider {
   _provider?.disconnect()
   _provider = createWsSyncProvider(params)

@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { Link } from '../interfaces/interfaces';
 import { DARK } from '../constants/theme';
+import { useTheme } from '../hooks/useTheme';
 import { useResponsiveSize } from '../utils/responsive';
 import { decodeHtmlEntities } from '../utils/sanitizeText';
 import { imageSource } from '../utils/imageHeaders';
@@ -52,12 +53,120 @@ export function getSavedAtLabel(createdAt: string): string {
 
 export const LinkCard: React.FC<LinkRowProps> = ({ link, onOpen }) => {
   const { scale } = useResponsiveSize();
+  const T = useTheme();
   const savedAt = getSavedAtLabel(link.createdAt);
   const platformLabel = link.platform || link.domain;
   const faviconServiceUri = `https://www.google.com/s2/favicons?domain=${link.domain}&sz=28`;
 
   const isFallback = !link.title || link.title === 'Link';
   const displayUrl = link.url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/+$/, '');
+
+  const styles = useMemo(() => StyleSheet.create({
+    row: {
+      backgroundColor: T.screen,
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingVertical: 12,
+      paddingHorizontal: 12,
+      borderRadius: 10,
+      gap: 12,
+      borderWidth: 1,
+      borderColor: T.hairline,
+      marginBottom: 10,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.04,
+      shadowRadius: 3,
+      elevation: 1,
+    },
+    faviconTile: {
+      width: 80,
+      height: 80,
+      borderRadius: 8,
+      backgroundColor: '#faf9f7',
+      alignItems: 'center',
+      justifyContent: 'center',
+      flexShrink: 0,
+      overflow: 'hidden',
+    },
+    faviconImg: {
+      width: 80,
+      height: 80,
+      borderRadius: 8,
+    },
+    faviconEmoji: {
+      fontSize: 29,
+    },
+    content: {
+      flex: 1,
+      minWidth: 0,
+    },
+    titleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+    },
+    pinIcon: {
+      flexShrink: 0,
+    },
+    title: {
+      fontSize: 16,
+      fontWeight: '600',
+      color: T.ink,
+      lineHeight: 21,
+      flex: 1,
+      marginBottom: 5,
+    },
+    metaRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+    },
+    faviconIcon: {
+      width: 14,
+      height: 14,
+      borderRadius: 2,
+      flexShrink: 0,
+    },
+    meta: {
+      fontSize: 13,
+      color: T.ink2,
+      flexShrink: 1,
+    },
+    dot: {
+      color: T.ink3,
+    },
+    tagRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 6,
+      marginBottom: 5,
+    },
+    tagChip: {
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 5,
+      flexShrink: 0,
+      borderWidth: 0.5,
+      borderColor: 'rgba(0,0,0,0.08)',
+    },
+    tagText: {
+      fontSize: 12,
+      fontWeight: '500',
+      lineHeight: 16,
+    },
+    fallbackContent: {
+      flex: 1,
+      minWidth: 0,
+      paddingVertical: 4,
+    },
+    fallbackUrl: {
+      fontSize: 14,
+      color: T.ink2,
+      lineHeight: 20,
+      marginBottom: 6,
+    },
+  }), [T]);
 
   if (isFallback) {
     return (
@@ -129,111 +238,5 @@ export const LinkCard: React.FC<LinkRowProps> = ({ link, onOpen }) => {
   );
 };
 
-const styles = StyleSheet.create({
-  row: {
-    backgroundColor: DARK.screen,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 12,
-    borderRadius: 10,
-    gap: 12,
-    borderWidth: 1,
-    borderColor: DARK.hairline,
-    marginBottom: 10,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 3,
-    elevation: 1,
-  },
-  faviconTile: {
-    width: 80,
-    height: 80,
-    borderRadius: 8,
-    backgroundColor: '#faf9f7',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-    overflow: 'hidden',
-  },
-  faviconImg: {
-    width: 80,
-    height: 80,
-    borderRadius: 8,
-  },
-  faviconEmoji: {
-    fontSize: 29,
-  },
-  content: {
-    flex: 1,
-    minWidth: 0,
-  },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  pinIcon: {
-    flexShrink: 0,
-  },
-  title: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: DARK.ink,
-    lineHeight: 21,
-    flex: 1,
-    marginBottom: 5,
-  },
-  metaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  faviconIcon: {
-    width: 14,
-    height: 14,
-    borderRadius: 2,
-    flexShrink: 0,
-  },
-  meta: {
-    fontSize: 13,
-    color: DARK.ink2,
-    flexShrink: 1,
-  },
-  dot: {
-    color: DARK.ink3,
-  },
-  tagRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-    marginBottom: 5,
-  },
-  tagChip: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 5,
-    flexShrink: 0,
-    borderWidth: 0.5,
-    borderColor: 'rgba(0,0,0,0.08)',
-  },
-  tagText: {
-    fontSize: 12,
-    fontWeight: '500',
-    lineHeight: 16,
-  },
-  fallbackContent: {
-    flex: 1,
-    minWidth: 0,
-    paddingVertical: 4,
-  },
-  fallbackUrl: {
-    fontSize: 14,
-    color: DARK.ink2,
-    lineHeight: 20,
-    marginBottom: 6,
-  },
-});
 
 export default LinkCard;

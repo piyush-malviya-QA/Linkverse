@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Modal, Pressable, StyleSheet, Text, TouchableWithoutFeedback, View, ViewStyle } from 'react-native';
-import { DARK } from '../constants/theme';
+import { useTheme } from '../hooks/useTheme';
 
 interface TooltipProps {
   content: string;
@@ -10,6 +10,29 @@ interface TooltipProps {
 
 export function Tooltip({ content, children, style }: TooltipProps) {
   const [visible, setVisible] = useState(false);
+  const T = useTheme();
+
+  const styles = useMemo(() => StyleSheet.create({
+    overlay: {
+      flex: 1,
+      backgroundColor: 'rgba(0,0,0,0.4)',
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingHorizontal: 40,
+    },
+    tooltip: {
+      backgroundColor: T.surface3,
+      borderRadius: 12,
+      padding: 16,
+      maxWidth: 280,
+    },
+    tooltipText: {
+      color: T.ink,
+      fontSize: 14,
+      lineHeight: 20,
+      textAlign: 'center',
+    },
+  }), [T]);
 
   const handleLongPress = () => {
     setVisible(true);
@@ -38,25 +61,3 @@ export function Tooltip({ content, children, style }: TooltipProps) {
     </>
   );
 }
-
-const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.4)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 40,
-  },
-  tooltip: {
-    backgroundColor: DARK.surface3,
-    borderRadius: 12,
-    padding: 16,
-    maxWidth: 280,
-  },
-  tooltipText: {
-    color: DARK.ink,
-    fontSize: 14,
-    lineHeight: 20,
-    textAlign: 'center',
-  },
-});

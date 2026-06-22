@@ -1,5 +1,5 @@
 import { View, Text } from 'react-native';
-import { DARK } from '../constants/theme';
+import { useTheme } from '../hooks/useTheme';
 
 interface Props {
   emoji: string;
@@ -8,6 +8,7 @@ interface Props {
 }
 
 export default function EmptyState({ emoji, title, subtitle }: Props) {
+  const T = useTheme();
   return (
     <View
       style={{
@@ -21,8 +22,8 @@ export default function EmptyState({ emoji, title, subtitle }: Props) {
       }}
     >
       <Text style={{ fontSize: 40, marginBottom: 6 }}>{emoji}</Text>
-      <Text style={{ fontSize: 16, fontWeight: '700', color: DARK.ink }}>{title}</Text>
-      <Text style={{ fontSize: 14, color: DARK.ink3, lineHeight: 21, textAlign: 'center' }}>
+      <Text style={{ fontSize: 16, fontWeight: '700', color: T.ink }}>{title}</Text>
+      <Text style={{ fontSize: 14, color: T.ink3, lineHeight: 21, textAlign: 'center' }}>
         {subtitle}
       </Text>
     </View>

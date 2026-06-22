@@ -1,7 +1,7 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { StyleSheet, Text, Pressable, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { DARK } from '../constants/theme';
+import { useTheme } from '../hooks/useTheme';
 import { Tooltip } from './Tooltip';
 
 interface CheckboxRowProps {
@@ -13,6 +13,48 @@ interface CheckboxRowProps {
 }
 
 export function CheckboxRow({ checked, onToggle, label, hint, tooltip }: CheckboxRowProps) {
+  const T = useTheme();
+
+  const styles = useMemo(() => StyleSheet.create({
+    row: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: 12,
+      paddingVertical: 12,
+      paddingHorizontal: 4,
+    },
+    checkbox: {
+      width: 20,
+      height: 20,
+      borderRadius: 4,
+      borderWidth: 2,
+      borderColor: T.ink3,
+      backgroundColor: 'transparent',
+      alignItems: 'center',
+      justifyContent: 'center',
+      flexShrink: 0,
+    },
+    checkboxChecked: {
+      borderColor: T.violet,
+      backgroundColor: T.violet,
+    },
+    textCol: { flex: 1 },
+    label: {
+      fontSize: 14,
+      fontWeight: '500',
+      color: T.ink,
+      marginBottom: 2,
+    },
+    labelChecked: {
+      fontWeight: '600',
+    },
+    hint: {
+      fontSize: 12,
+      color: T.ink3,
+      lineHeight: 17,
+    },
+  }), [T]);
+
   const content = (
     <Pressable
       style={styles.row}
@@ -37,43 +79,3 @@ export function CheckboxRow({ checked, onToggle, label, hint, tooltip }: Checkbo
 
   return content;
 }
-
-const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 12,
-    paddingVertical: 12,
-    paddingHorizontal: 4,
-  },
-  checkbox: {
-    width: 20,
-    height: 20,
-    borderRadius: 4,
-    borderWidth: 2,
-    borderColor: DARK.ink3,
-    backgroundColor: 'transparent',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  checkboxChecked: {
-    borderColor: DARK.violet,
-    backgroundColor: DARK.violet,
-  },
-  textCol: { flex: 1 },
-  label: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: DARK.ink,
-    marginBottom: 2,
-  },
-  labelChecked: {
-    fontWeight: '600',
-  },
-  hint: {
-    fontSize: 12,
-    color: DARK.ink3,
-    lineHeight: 17,
-  },
-});

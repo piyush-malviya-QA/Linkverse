@@ -18,6 +18,7 @@ try {
 }
 import '../utils/polyfills';
 import './quicksaveEntry';
+import { useThemeSetup } from '../hooks/useTheme';
 import { setupDeepLinking, setupShareIntents } from '../utils/shareHandler';
 import { initDb, getLinksWithPendingResurface } from '../utils/db';
 import { registerBackgroundTask } from '../utils/backgroundLinkChecker';
@@ -84,6 +85,8 @@ async function requestBackgroundTaskPermission(): Promise<boolean> {
 export default Sentry.wrap(function RootLayout() {
   const [dbInitError, setDbInitError] = useState<string | null>(null);
   const { t } = useTranslation();
+
+  useThemeSetup();
 
   useEffect(() => {
     Font.loadAsync({
@@ -220,7 +223,6 @@ export default Sentry.wrap(function RootLayout() {
             <Stack.Screen name="deadlinks" options={{ headerShown: false }} />
             <Stack.Screen name="resurface" options={{ headerShown: false, animation: 'fade' }} />
             <Stack.Screen name="addlink" options={{ headerShown: false }} />
-            <Stack.Screen name="settings" options={{ headerShown: false }} />
             <Stack.Screen name="pairing" options={{ headerShown: false }} />
           </Stack>
         </GestureHandlerRootView>

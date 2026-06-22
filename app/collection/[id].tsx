@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { getLinks, getCollections, updateCollection, deleteCollection, updateLink } from '../../utils/db';
 import { Link, Collection } from '../../interfaces/interfaces';
-import { DARK, MONO } from '../../constants/theme';
+import { useTheme } from '../../hooks/useTheme';
 import { useResponsiveSize } from '../../utils/responsive';
 import LinkRow from '../../components/LinkRow';
 import DotPopover, { DotPopoverAction } from '../../components/DotPopover';
@@ -28,6 +28,7 @@ export default function CollectionDetailScreen() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [showPopover, setShowPopover] = useState(false);
   const { insets } = useResponsiveSize();
+  const T = useTheme();
 
   useEffect(() => {
     let cancelled = false;
@@ -132,9 +133,9 @@ export default function CollectionDetailScreen() {
 
   if (!collection && !loading) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: DARK.canvas }} edges={['top']}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: T.canvas }} edges={['top']}>
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-          <Text style={{ color: DARK.ink3 }}>{t('collectionDetail.notFound')}</Text>
+          <Text style={{ color: T.ink3 }}>{t('collectionDetail.notFound')}</Text>
         </View>
       </SafeAreaView>
     );
@@ -142,7 +143,7 @@ export default function CollectionDetailScreen() {
 
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: DARK.canvas }} edges={['top']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: T.canvas }} edges={['top']}>
       <ScrollView
         contentContainerStyle={{ paddingBottom: 24 + insets.bottom }}
         showsVerticalScrollIndicator={false}
@@ -162,18 +163,18 @@ export default function CollectionDetailScreen() {
               width: 36,
               height: 36,
               borderRadius: 8,
-              backgroundColor: DARK.surface,
+              backgroundColor: T.surface,
               alignItems: 'center',
               justifyContent: 'center',
             }}
           >
-            <Ionicons name={selectionMode ? 'close' : 'chevron-back'} size={20} color={DARK.ink} />
+            <Ionicons name={selectionMode ? 'close' : 'chevron-back'} size={20} color={T.ink} />
           </TouchableOpacity>
           <View style={{ flex: 1, marginLeft: 12 }}>
-            <Text style={{ fontSize: 28, fontWeight: '700', color: DARK.ink }}>
+            <Text style={{ fontSize: 28, fontWeight: '700', color: T.ink }}>
               {collection?.name || t('common.collectionName')}
             </Text>
-            <Text style={{ fontSize: 13, color: DARK.ink3, marginTop: 4 }}>
+            <Text style={{ fontSize: 13, color: T.ink3, marginTop: 4 }}>
               {selectionMode ? t('collectionDetail.selected', { count: selectedLinks.size }) : t('collectionDetail.links', { count: links.length })}
             </Text>
           </View>
@@ -185,12 +186,12 @@ export default function CollectionDetailScreen() {
                   width: 36,
                   height: 36,
                   borderRadius: 8,
-                  backgroundColor: DARK.surface,
+                  backgroundColor: T.surface,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
               >
-                <Ionicons name="ellipsis-vertical" size={20} color={DARK.ink} />
+                <Ionicons name="ellipsis-vertical" size={20} color={T.ink} />
               </TouchableOpacity>
               <DotPopover
                 visible={showPopover}
@@ -232,7 +233,7 @@ export default function CollectionDetailScreen() {
               style={{
                 paddingHorizontal: 12,
                 paddingVertical: 8,
-                backgroundColor: DARK.violet,
+                backgroundColor: T.violet,
                 borderRadius: 8,
                 marginLeft: 8,
               }}
@@ -245,12 +246,12 @@ export default function CollectionDetailScreen() {
         {/* Links List */}
         {loading ? (
           <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', marginVertical: 40 }}>
-            <Text style={{ color: DARK.ink3 }}>{t('common.loading')}</Text>
+            <Text style={{ color: T.ink3 }}>{t('common.loading')}</Text>
           </View>
         ) : links.length === 0 ? (
           <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', marginVertical: 40 }}>
-            <Ionicons name="folder-open-outline" size={48} color={DARK.ink3} />
-            <Text style={{ color: DARK.ink3, marginTop: 12, fontSize: 16 }}>{t('collectionDetail.noLinks')}</Text>
+            <Ionicons name="folder-open-outline" size={48} color={T.ink3} />
+            <Text style={{ color: T.ink3, marginTop: 12, fontSize: 16 }}>{t('collectionDetail.noLinks')}</Text>
           </View>
         ) : (
           <View style={{ marginHorizontal: 16 }}>
@@ -265,8 +266,8 @@ export default function CollectionDetailScreen() {
                         height: 24,
                         borderRadius: 6,
                         borderWidth: 2,
-                        borderColor: selectedLinks.has(link.id) ? DARK.violet : DARK.hairline,
-                        backgroundColor: selectedLinks.has(link.id) ? DARK.violet : 'transparent',
+                        borderColor: selectedLinks.has(link.id) ? T.violet : T.hairline,
+                        backgroundColor: selectedLinks.has(link.id) ? T.violet : 'transparent',
                         alignItems: 'center',
                         justifyContent: 'center',
                         marginTop: 12,
@@ -294,7 +295,7 @@ export default function CollectionDetailScreen() {
                   <View
                     style={{
                       height: 1,
-                      backgroundColor: DARK.hairline,
+                      backgroundColor: T.hairline,
                       marginVertical: 0,
                       marginLeft: selectionMode ? 34 : 0,
                     }}
@@ -324,7 +325,7 @@ export default function CollectionDetailScreen() {
         >
           <View
             style={{
-              backgroundColor: DARK.canvas,
+              backgroundColor: T.canvas,
               borderRadius: 16,
               padding: 20,
               width: '100%',
@@ -335,7 +336,7 @@ export default function CollectionDetailScreen() {
               style={{
                 fontSize: 18,
                 fontWeight: '600',
-                color: DARK.ink,
+                color: T.ink,
                 marginBottom: 12,
               }}
             >
@@ -344,17 +345,17 @@ export default function CollectionDetailScreen() {
             <TextInput
               style={{
                 borderWidth: 1,
-                borderColor: DARK.hairline,
+                borderColor: T.hairline,
                 borderRadius: 8,
                 paddingHorizontal: 12,
                 paddingVertical: 10,
                 fontSize: 16,
-                color: DARK.ink,
+                color: T.ink,
                 marginBottom: 16,
-                backgroundColor: DARK.surface,
+                backgroundColor: T.surface,
               }}
               placeholder={t('common.collectionName')}
-              placeholderTextColor={DARK.ink3}
+              placeholderTextColor={T.ink3}
               value={renameValue}
               onChangeText={setRenameValue}
               editable={!isProcessing}
@@ -366,13 +367,13 @@ export default function CollectionDetailScreen() {
                   paddingVertical: 10,
                   paddingHorizontal: 12,
                   borderRadius: 8,
-                  backgroundColor: DARK.surface,
+                  backgroundColor: T.surface,
                   alignItems: 'center',
                 }}
                 onPress={() => setShowRenameModal(false)}
                 disabled={isProcessing}
               >
-                <Text style={{ color: DARK.ink, fontWeight: '500' }}>{t('common.cancel')}</Text>
+                <Text style={{ color: T.ink, fontWeight: '500' }}>{t('common.cancel')}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={{
@@ -380,7 +381,7 @@ export default function CollectionDetailScreen() {
                   paddingVertical: 10,
                   paddingHorizontal: 12,
                   borderRadius: 8,
-                  backgroundColor: DARK.violet,
+                  backgroundColor: T.violet,
                   alignItems: 'center',
                 }}
                 onPress={handleRenameCollection}
@@ -416,7 +417,7 @@ export default function CollectionDetailScreen() {
         >
           <View
             style={{
-              backgroundColor: DARK.canvas,
+              backgroundColor: T.canvas,
               borderRadius: 16,
               padding: 20,
               width: '100%',
@@ -428,7 +429,7 @@ export default function CollectionDetailScreen() {
               style={{
                 fontSize: 18,
                 fontWeight: '600',
-                color: DARK.ink,
+                color: T.ink,
                 marginBottom: 16,
               }}
             >
@@ -448,16 +449,16 @@ export default function CollectionDetailScreen() {
                       paddingVertical: 12,
                       paddingHorizontal: 12,
                       borderRadius: 8,
-                      backgroundColor: targetCollectionId === col.id ? 'rgba(124,58,237,0.15)' : DARK.surface,
+                      backgroundColor: targetCollectionId === col.id ? 'rgba(124,58,237,0.15)' : T.surface,
                       marginBottom: 8,
                       flexDirection: 'row',
                       alignItems: 'center',
                       justifyContent: 'space-between',
                     }}
                   >
-                    <Text style={{ color: DARK.ink, fontWeight: '500' }}>{col.name}</Text>
+                    <Text style={{ color: T.ink, fontWeight: '500' }}>{col.name}</Text>
                     {targetCollectionId === col.id && (
-                      <Ionicons name="checkmark-circle" size={20} color={DARK.violet} />
+                      <Ionicons name="checkmark-circle" size={20} color={T.violet} />
                     )}
                   </TouchableOpacity>
                 ))}
@@ -469,7 +470,7 @@ export default function CollectionDetailScreen() {
                   paddingVertical: 10,
                   paddingHorizontal: 12,
                   borderRadius: 8,
-                  backgroundColor: DARK.surface,
+                  backgroundColor: T.surface,
                   alignItems: 'center',
                 }}
                 onPress={() => {
@@ -478,7 +479,7 @@ export default function CollectionDetailScreen() {
                 }}
                 disabled={isProcessing}
               >
-                <Text style={{ color: DARK.ink, fontWeight: '500' }}>{t('common.cancel')}</Text>
+                <Text style={{ color: T.ink, fontWeight: '500' }}>{t('common.cancel')}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={{
@@ -486,13 +487,13 @@ export default function CollectionDetailScreen() {
                   paddingVertical: 10,
                   paddingHorizontal: 12,
                   borderRadius: 8,
-                  backgroundColor: targetCollectionId ? DARK.violet : DARK.hairline,
+                  backgroundColor: targetCollectionId ? T.violet : T.hairline,
                   alignItems: 'center',
                 }}
                 onPress={handleMoveLinks}
                 disabled={!targetCollectionId || isProcessing}
               >
-                <Text style={{ color: targetCollectionId ? '#fff' : DARK.ink3, fontWeight: '600' }}>
+                <Text style={{ color: targetCollectionId ? '#fff' : T.ink3, fontWeight: '600' }}>
                   {isProcessing ? t('common.moving') : t('common.move')}
                 </Text>
               </TouchableOpacity>

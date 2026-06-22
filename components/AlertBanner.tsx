@@ -1,12 +1,13 @@
 import { View, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { DARK } from '../constants/theme';
+import { useTheme } from '../hooks/useTheme';
 
 interface Props {
   message: string;
 }
 
 export default function AlertBanner({ message }: Props) {
+  const T = useTheme();
   return (
     <View
       style={{
@@ -23,8 +24,8 @@ export default function AlertBanner({ message }: Props) {
         alignItems: 'flex-start',
       }}
     >
-      <Ionicons name="warning-outline" size={16} color={DARK.dead} style={{ marginTop: 1 }} />
-      <Text style={{ fontSize: 13, color: DARK.dead, flex: 1 }}>{message}</Text>
+      <Ionicons name="warning-outline" size={16} color={T.dead} style={{ marginTop: 1 }} />
+      <Text style={{ fontSize: 13, color: T.dead, flex: 1 }}>{message}</Text>
     </View>
   );
 }

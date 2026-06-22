@@ -575,6 +575,11 @@ export async function saveLinkWithDuplicateCheck(link: Link): Promise<{ success:
     outcome = { success: (result.changes ?? 0) > 0, duplicate: false };
     console.log('[saveLinkWithDuplicateCheck] ✓ saved, changes:', result.changes);
   });
+  // Mirror the new link into the Y.Doc so it syncs out to paired devices.
+  // (saveLink does this at its own call site; this path needs it too.)
+  if (outcome.success) {
+    try { (await import('./yjs/syncMirror')).getSyncMirror().onLocalSave(link) } catch { /* sync not initialized */ }
+  }
   return outcome;
 }
 
@@ -644,6 +649,11 @@ export async function deleteLinks(ids: string[]): Promise<void> {
   const db = await getDb();
   const placeholders = ids.map(() => '?').join(', ');
   await db.runAsync(`DELETE FROM links WHERE id IN (${placeholders})`, ids);
+  // Mirror each deletion into the Y.Doc so bulk deletes sync out too.
+  try {
+    const mirror = (await import('./yjs/syncMirror')).getSyncMirror();
+    for (const id of ids) mirror.onLocalDelete(id);
+  } catch { /* sync not initialized */ }
 }
 
 export async function getCollectionById(id: string): Promise<Collection | null> {

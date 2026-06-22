@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
-import { DARK } from '../constants/theme';
+import { useTheme } from '../hooks/useTheme';
 
 const CHIP_COLORS = [
   { bg: 'rgba(14,165,233,0.15)', fg: '#7DD3FC' },   // blue
@@ -37,6 +37,7 @@ interface TagInputProps {
 
 export function TagInput({ tags, onChange, allTags = [], placeholder, onFocus: onFocusProp }: TagInputProps) {
   const { t } = useTranslation();
+  const T = useTheme();
   const [input, setInput] = useState('');
   const [focused, setFocused] = useState(false);
   const inputRef = useRef<TextInput>(null);
@@ -86,6 +87,102 @@ export function TagInput({ tags, onChange, allTags = [], placeholder, onFocus: o
     }, 150);
   };
 
+  const styles = useMemo(() => StyleSheet.create({
+    wrapper: {
+      position: 'relative',
+      zIndex: 10,
+    },
+    container: {
+      borderWidth: 1.5,
+      borderColor: T.hairlineStrong,
+      borderRadius: 6,
+      paddingHorizontal: 8,
+      paddingVertical: 6,
+      backgroundColor: T.screen,
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      gap: 4,
+      minHeight: 40,
+    },
+    containerFocused: {
+      borderColor: T.violet,
+    },
+    chip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 6,
+      paddingVertical: 1,
+      borderRadius: 3,
+      gap: 4,
+    },
+    chipMd: {
+      paddingVertical: 3,
+      paddingHorizontal: 8,
+    },
+    chipText: {
+      fontSize: 11,
+      fontWeight: '500',
+      lineHeight: 14,
+    },
+    chipX: {
+      fontSize: 14,
+      fontWeight: '600',
+      marginLeft: 2,
+      lineHeight: 14,
+    },
+    textInput: {
+      flex: 1,
+      minWidth: 100,
+      fontSize: 13,
+      color: T.ink,
+      paddingVertical: 4,
+      paddingHorizontal: 2,
+    },
+    suggestionsBox: {
+      marginTop: 6,
+      padding: 6,
+      backgroundColor: T.screen,
+      borderWidth: 1,
+      borderColor: T.hairline,
+      borderRadius: 6,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.08,
+      shadowRadius: 12,
+      elevation: 4,
+    },
+    suggestionsHeader: {
+      fontSize: 10,
+      color: T.ink3,
+      fontWeight: '500',
+      textTransform: 'uppercase',
+      letterSpacing: 0.8,
+      paddingHorizontal: 4,
+      paddingBottom: 6,
+    },
+    suggestionsRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 4,
+    },
+    createTagBtn: {
+      borderWidth: 1,
+      borderStyle: 'dashed',
+      borderColor: T.hairlineStrong,
+      borderRadius: 3,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+    },
+    createTagText: {
+      fontSize: 12,
+      color: T.ink2,
+    },
+  }), [T]);
+
   return (
     <View style={styles.wrapper}>
       <View style={[styles.container, focused && styles.containerFocused]}>
@@ -112,7 +209,7 @@ export function TagInput({ tags, onChange, allTags = [], placeholder, onFocus: o
           onFocus={() => { setFocused(true); onFocusProp?.(); }}
           onBlur={handleBlur}
           placeholder={tags.length ? '' : (placeholder ?? t('components.tagInput.placeholder'))}
-          placeholderTextColor={DARK.ink3}
+          placeholderTextColor={T.ink3}
           autoCapitalize="none"
           autoCorrect={false}
           style={styles.textInput}
@@ -146,7 +243,7 @@ export function TagInput({ tags, onChange, allTags = [], placeholder, onFocus: o
                 activeOpacity={0.6}
               >
                 <View style={styles.createTagBtn}>
-                  <Ionicons name="add" size={10} color={DARK.ink2} />
+                  <Ionicons name="add" size={10} color={T.ink2} />
                   <Text style={styles.createTagText}>
                     {t('components.tagInput.create', { tag: input.trim().toLowerCase() })}
                   </Text>
@@ -159,99 +256,3 @@ export function TagInput({ tags, onChange, allTags = [], placeholder, onFocus: o
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  wrapper: {
-    position: 'relative',
-    zIndex: 10,
-  },
-  container: {
-    borderWidth: 1.5,
-    borderColor: DARK.hairlineStrong,
-    borderRadius: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-    backgroundColor: DARK.screen,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: 4,
-    minHeight: 40,
-  },
-  containerFocused: {
-    borderColor: DARK.violet,
-  },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 6,
-    paddingVertical: 1,
-    borderRadius: 3,
-    gap: 4,
-  },
-  chipMd: {
-    paddingVertical: 3,
-    paddingHorizontal: 8,
-  },
-  chipText: {
-    fontSize: 11,
-    fontWeight: '500',
-    lineHeight: 14,
-  },
-  chipX: {
-    fontSize: 14,
-    fontWeight: '600',
-    marginLeft: 2,
-    lineHeight: 14,
-  },
-  textInput: {
-    flex: 1,
-    minWidth: 100,
-    fontSize: 13,
-    color: DARK.ink,
-    paddingVertical: 4,
-    paddingHorizontal: 2,
-  },
-  suggestionsBox: {
-    marginTop: 6,
-    padding: 6,
-    backgroundColor: DARK.screen,
-    borderWidth: 1,
-    borderColor: DARK.hairline,
-    borderRadius: 6,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    elevation: 4,
-  },
-  suggestionsHeader: {
-    fontSize: 10,
-    color: DARK.ink3,
-    fontWeight: '500',
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-    paddingHorizontal: 4,
-    paddingBottom: 6,
-  },
-  suggestionsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 4,
-  },
-  createTagBtn: {
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: DARK.hairlineStrong,
-    borderRadius: 3,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  createTagText: {
-    fontSize: 12,
-    color: DARK.ink2,
-  },
-});

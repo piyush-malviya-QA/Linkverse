@@ -7,7 +7,8 @@ import { Alert, AppState, FlatList, Text, View, Linking, Share } from 'react-nat
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Link as LinkType } from '../../interfaces/interfaces';
-import { DARK, MONO } from '../../constants/theme';
+import { MONO } from '../../constants/theme';
+import { useTheme } from '../../hooks/useTheme';
 import { useResponsiveSize } from '../../utils/responsive';
 import { checkStaleLinks } from '../../utils/linkCheckerScheduler';
 import { getSavedDay } from '../../components/LinkCard';
@@ -73,6 +74,7 @@ type SceneHandlers = {
 };
 
 function TabScene({ tab, handlersRef }: { tab: TabId; handlersRef: React.RefObject<SceneHandlers> }) {
+  const T = useTheme();
   const { t } = useTranslation();
   const h = handlersRef.current!;
   const items = buildListItems(h.links, tab, t);
@@ -92,12 +94,12 @@ function TabScene({ tab, handlersRef }: { tab: TabId; handlersRef: React.RefObje
         }}>
           <Text style={{
             fontFamily: MONO, fontSize: 10, fontWeight: '600',
-            letterSpacing: 1.8, textTransform: 'uppercase', color: DARK.ink3,
+            letterSpacing: 1.8, textTransform: 'uppercase', color: T.ink3,
           }}>
             {item.label}
           </Text>
-          <View style={{ flex: 1, height: 1, backgroundColor: DARK.hairline }} />
-          <Text style={{ fontFamily: MONO, fontSize: 10, color: DARK.ink3 }}>
+          <View style={{ flex: 1, height: 1, backgroundColor: T.hairline }} />
+          <Text style={{ fontFamily: MONO, fontSize: 10, color: T.ink3 }}>
             {item.count}
           </Text>
         </View>
@@ -150,6 +152,7 @@ function ArchiveScene({ handlersRef }: { handlersRef: React.RefObject<SceneHandl
 }
 
 export default function Index() {
+  const T = useTheme();
   const [tabIndex, setTabIndex] = useState(0);
   const [links, setLinks] = useState<LinkType[]>([]);
   const safeInsets = useSafeAreaInsets();
@@ -270,7 +273,7 @@ export default function Index() {
   const visibleCount = allItems.filter(i => i.type === 'link').length;
 
   return (
-    <View style={{ flex: 1, backgroundColor: DARK.canvas, paddingTop: safeInsets.top }}>
+    <View style={{ flex: 1, backgroundColor: T.canvas, paddingTop: safeInsets.top }}>
       <LargeTitle
         title={t('tabs.library')}
         subtitle={visibleCount === 1 ? t('library.linksSaved', { count: 1 }) : t('library.linksSaved', { count: visibleCount })}

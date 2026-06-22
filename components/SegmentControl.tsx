@@ -1,5 +1,5 @@
 import { View, Text, Pressable } from 'react-native';
-import { DARK } from '../constants/theme';
+import { useTheme } from '../hooks/useTheme';
 
 interface Props {
   tabs: string[];
@@ -8,6 +8,7 @@ interface Props {
 }
 
 export default function SegmentControl({ tabs, selectedIndex, onSelect }: Props) {
+  const T = useTheme();
   return (
     <View
       style={{
@@ -15,9 +16,9 @@ export default function SegmentControl({ tabs, selectedIndex, onSelect }: Props)
         marginTop: 16,
         marginBottom: 4,
         flexDirection: 'row',
-        backgroundColor: DARK.surface,
+        backgroundColor: T.surface,
         borderWidth: 1,
-        borderColor: DARK.hairline,
+        borderColor: T.hairline,
         borderRadius: 13,
         padding: 3,
         gap: 2,
@@ -34,7 +35,7 @@ export default function SegmentControl({ tabs, selectedIndex, onSelect }: Props)
               paddingVertical: 7,
               paddingHorizontal: 4,
               borderRadius: 10,
-              backgroundColor: isActive ? DARK.surface3 : 'transparent',
+              backgroundColor: isActive ? T.surface3 : 'transparent',
               alignItems: 'center',
               shadowColor: isActive ? 'rgba(0,0,0,0.4)' : 'transparent',
               shadowOpacity: isActive ? 0.4 : 0,
@@ -47,7 +48,7 @@ export default function SegmentControl({ tabs, selectedIndex, onSelect }: Props)
               style={{
                 fontSize: 13,
                 fontWeight: '600',
-                color: isActive ? DARK.ink : DARK.ink3,
+                color: isActive ? T.ink : T.ink3,
                 textAlign: 'center',
               }}
             >
@@ -61,7 +62,7 @@ export default function SegmentControl({ tabs, selectedIndex, onSelect }: Props)
                   width: 14,
                   height: 2,
                   borderRadius: 2,
-                  backgroundColor: DARK.violetBright,
+                  backgroundColor: T.violetBright,
                   transform: [{ translateX: -7 }],
                   left: '50%',
                 }}

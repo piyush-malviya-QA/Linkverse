@@ -4,7 +4,8 @@ import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { Link } from '../interfaces/interfaces';
-import { DARK, MONO } from '../constants/theme';
+import { MONO } from '../constants/theme';
+import { useTheme } from '../hooks/useTheme';
 import { imageSource } from '../utils/imageHeaders';
 import LetterFavicon from './LetterFavicon';
 import StatusDot from './StatusDot';
@@ -32,6 +33,7 @@ export default function LinkRow({
   onMarkDone, onReplay, onSnooze, isPinned, selected,
 }: Props) {
   const { t } = useTranslation();
+  const T = useTheme();
   const [menuOpen, setMenuOpen] = useState(false);
   const [faviconError, setFaviconError] = useState(false);
 
@@ -74,9 +76,9 @@ export default function LinkRow({
         padding: 11,
         paddingHorizontal: 12,
         borderRadius: 16,
-        backgroundColor: selected ? DARK.surface2 : DARK.surface,
+        backgroundColor: selected ? T.surface2 : T.surface,
         borderWidth: 1,
-        borderColor: DARK.hairline,
+        borderColor: T.hairline,
         marginBottom: 8,
         overflow: 'visible',
         zIndex: menuOpen ? 999 : 0,
@@ -93,7 +95,7 @@ export default function LinkRow({
           height: 10,
           borderBottomLeftRadius: 5,
           borderBottomRightRadius: 5,
-          backgroundColor: DARK.violetDeep,
+          backgroundColor: T.violetDeep,
           alignItems: 'center',
           justifyContent: 'center',
           zIndex: 2,
@@ -105,7 +107,7 @@ export default function LinkRow({
       {showFavicon ? (
         <View style={{
           width: 42, height: 42, borderRadius: 13,
-          backgroundColor: DARK.surface2,
+          backgroundColor: T.surface2,
           alignItems: 'center', justifyContent: 'center',
           overflow: 'hidden', flexShrink: 0,
         }}>
@@ -124,7 +126,7 @@ export default function LinkRow({
         <Text
           numberOfLines={1}
           style={{
-            fontSize: 14, fontWeight: '600', color: DARK.ink,
+            fontSize: 14, fontWeight: '600', color: T.ink,
             lineHeight: 14 * 1.32, marginBottom: 4,
           }}
         >
@@ -135,7 +137,7 @@ export default function LinkRow({
             status={link.status === 'ok' ? 'alive' : link.status === 'dead' ? 'dead' : 'unknown'}
             errorDetail={link.errorDetail}
           />
-          <Text style={{ fontSize: 9.5, color: DARK.ink3, fontFamily: MONO, letterSpacing: 0.5 }}>
+          <Text style={{ fontSize: 9.5, color: T.ink3, fontFamily: MONO, letterSpacing: 0.5 }}>
             {link.domain} · {timeLabel}
           </Text>
         </View>
@@ -153,7 +155,7 @@ export default function LinkRow({
         {onOpen && (
           <TouchableOpacity onPress={onOpen} activeOpacity={0.7}
             style={{ width: 30, height: 30, borderRadius: 9, alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name="arrow-up-right-box-outline" size={15} color={DARK.ink3} />
+            <Ionicons name="arrow-up-right-box-outline" size={15} color={T.ink3} />
           </TouchableOpacity>
         )}
         {hasActions && (
@@ -163,10 +165,10 @@ export default function LinkRow({
             style={{
               width: 30, height: 30, borderRadius: 9,
               alignItems: 'center', justifyContent: 'center',
-              backgroundColor: menuOpen ? DARK.surface2 : 'transparent',
+              backgroundColor: menuOpen ? T.surface2 : 'transparent',
             }}
           >
-            <Ionicons name="ellipsis-vertical" size={15} color={menuOpen ? DARK.ink2 : DARK.ink3} />
+            <Ionicons name="ellipsis-vertical" size={15} color={menuOpen ? T.ink2 : T.ink3} />
           </TouchableOpacity>
         )}
         <DotPopover visible={menuOpen} actions={actions} />

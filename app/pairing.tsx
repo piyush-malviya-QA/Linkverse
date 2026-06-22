@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { View, Text, ScrollView, StyleSheet, Alert, ActivityIndicator, Platform } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import AsyncStorage from '@react-native-async-storage/async-storage'
@@ -9,7 +9,7 @@ import { initSyncProvider } from '../utils/yjs/wsSyncProvider'
 import { ydoc, markYdocInitialized, isYdocInitialized } from '../utils/yjs/ydoc'
 import { PairingQR } from '../components/PairingQR'
 import { Button } from '../components/Button'
-import { DARK } from '../constants/theme'
+import { useTheme } from '../hooks/useTheme'
 
 let Notifications: typeof import('expo-notifications') | null = null
 try { Notifications = require('expo-notifications') } catch { /* unavailable in Expo Go on Android SDK 53+ */ }
@@ -21,6 +21,16 @@ export default function PairingScreen() {
   const [paired, setPaired] = useState(false)
   const [qrData, setQrData] = useState<string | null>(null)
   const [mode, setMode] = useState<'display' | 'scan'>('display')
+  const T = useTheme()
+  const styles = useMemo(() => StyleSheet.create({
+    container: { flex: 1, backgroundColor: T.canvas },
+    content: { padding: 24 },
+    title: { fontSize: 24, fontWeight: '700', color: T.ink, marginBottom: 8 },
+    subtitle: { fontSize: 14, color: T.ink3, marginBottom: 32 },
+    sectionLabel: { fontSize: 12, fontWeight: '600', color: T.ink3, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 16 },
+    buttonRow: { marginTop: 16 },
+    scanContainer: { height: 320, borderRadius: 12, overflow: 'hidden', marginBottom: 16 },
+  }), [T])
 
   useEffect(() => {
     (async () => {
@@ -143,12 +153,3 @@ export default function PairingScreen() {
   )
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: DARK.canvas },
-  content: { padding: 24 },
-  title: { fontSize: 24, fontWeight: '700', color: DARK.ink, marginBottom: 8 },
-  subtitle: { fontSize: 14, color: DARK.ink3, marginBottom: 32 },
-  sectionLabel: { fontSize: 12, fontWeight: '600', color: DARK.ink3, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 16 },
-  buttonRow: { marginTop: 16 },
-  scanContainer: { height: 320, borderRadius: 12, overflow: 'hidden', marginBottom: 16 },
-})

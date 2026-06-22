@@ -2,7 +2,7 @@ import * as TaskManager from 'expo-task-manager'
 import * as Y from 'yjs'
 import { ydoc } from './ydoc'
 import { rehydrateYDoc, persistYDoc } from './persistence'
-import { deriveKeys, encrypt, decrypt } from './crypto'
+import { deriveKeys, encrypt, decrypt, type SyncEncKey } from './crypto'
 import { parseServerMessage, serializeEnvelope, type Envelope } from './protocol'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 
@@ -29,7 +29,7 @@ TaskManager.defineTask(BG_SYNC_TASK_NAME, async () => {
 async function performOneShot(params: {
   wsUrl: string
   roomId: string
-  encKey: CryptoKey
+  encKey: SyncEncKey
   doc: Y.Doc
 }): Promise<void> {
   return new Promise((resolve, reject) => {

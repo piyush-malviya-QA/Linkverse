@@ -4,5 +4,7 @@
 // MainActivity ever mounting the router tree, the side-effect import inside
 // _layout.tsx never runs and quicksaveEntry would be missing from
 // AppRegistry. Importing it here guarantees the registration always happens.
+// Polyfills (incl. global.crypto) must load before anything that uses them.
+import './utils/polyfills';
 import './app/quicksaveEntry';
 import 'expo-router/entry';

@@ -6,7 +6,8 @@ import { Alert, FlatList, ScrollView, Text, TouchableOpacity, View } from 'react
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { Link as LinkType } from '../interfaces/interfaces';
-import { DARK, letterColor, MONO } from '../constants/theme';
+import { letterColor, MONO } from '../constants/theme';
+import { useTheme } from '../hooks/useTheme';
 import { useResponsiveSize } from '../utils/responsive';
 import NavBar from '../components/NavBar';
 import NavIconButton from '../components/NavIconButton';
@@ -17,6 +18,7 @@ export default function DeadLinks() {
   const [links, setLinks] = useState<LinkType[]>([]);
   const isFocused = useIsFocused();
   const { insets } = useResponsiveSize();
+  const T = useTheme();
 
   const fetchLinks = async () => {
     try {
@@ -98,11 +100,11 @@ export default function DeadLinks() {
 
   if (links.length === 0) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: DARK.canvas }} edges={['top']}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: T.canvas }} edges={['top']}>
         <NavBar
           title={t('deadLinks.title')}
           onBack={() => router.back()}
-          rightActions={<NavIconButton icon="ellipsis-horizontal" color={DARK.ink3} />}
+          rightActions={<NavIconButton icon="ellipsis-horizontal" color={T.ink3} />}
         />
         <ScrollView
           style={{ flex: 1 }}
@@ -115,10 +117,10 @@ export default function DeadLinks() {
           showsVerticalScrollIndicator={false}
         >
           <Text style={{ fontSize: 48, marginBottom: 12 }}>🎉</Text>
-          <Text style={{ fontSize: 20, fontWeight: '600', color: DARK.ink, marginBottom: 6 }}>
+          <Text style={{ fontSize: 20, fontWeight: '600', color: T.ink, marginBottom: 6 }}>
             {t('deadLinks.noDeadLinks')}
           </Text>
-          <Text style={{ fontSize: 15, color: DARK.ink3, textAlign: 'center' }}>
+          <Text style={{ fontSize: 15, color: T.ink3, textAlign: 'center' }}>
             {t('deadLinks.allHealthy')}
           </Text>
 
@@ -130,19 +132,19 @@ export default function DeadLinks() {
               borderRadius: 10,
               padding: 14,
               borderWidth: 1,
-              borderColor: DARK.hairlineStrong,
+              borderColor: T.hairlineStrong,
             }}
           >
-            <Text style={{ fontSize: 13, fontWeight: '700', color: DARK.violetBright, marginBottom: 4, marginTop: 8 }}>
+            <Text style={{ fontSize: 13, fontWeight: '700', color: T.violetBright, marginBottom: 4, marginTop: 8 }}>
               {t('deadLinks.howDetected')}
             </Text>
-            <Text style={{ fontSize: 13, lineHeight: 20, color: DARK.violetBright }}>
+            <Text style={{ fontSize: 13, lineHeight: 20, color: T.violetBright }}>
               {t('deadLinks.howDetectedBody')}
             </Text>
-            <Text style={{ fontSize: 13, fontWeight: '700', color: DARK.violetBright, marginBottom: 4, marginTop: 8 }}>
+            <Text style={{ fontSize: 13, fontWeight: '700', color: T.violetBright, marginBottom: 4, marginTop: 8 }}>
               {t('deadLinks.whatYouCanDo')}
             </Text>
-            <Text style={{ fontSize: 13, lineHeight: 20, color: DARK.violetBright }}>
+            <Text style={{ fontSize: 13, lineHeight: 20, color: T.violetBright }}>
               {t('deadLinks.whatYouCanDoBody')}
             </Text>
           </View>
@@ -165,8 +167,8 @@ export default function DeadLinks() {
             paddingHorizontal: 16,
             paddingVertical: 12,
             borderBottomWidth: 1,
-            borderBottomColor: DARK.hairline,
-            backgroundColor: DARK.surface,
+            borderBottomColor: T.hairline,
+            backgroundColor: T.surface,
           }}
         >
           <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}>
@@ -175,10 +177,10 @@ export default function DeadLinks() {
             </Text>
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: '500', color: DARK.ink }}>
+            <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: '500', color: T.ink }}>
               {item.title || item.url}
             </Text>
-            <Text numberOfLines={1} style={{ fontSize: 12, color: DARK.dead, fontFamily: MONO, marginTop: 2 }}>
+            <Text numberOfLines={1} style={{ fontSize: 12, color: T.dead, fontFamily: MONO, marginTop: 2 }}>
               {item.url}
             </Text>
           </View>
@@ -190,18 +192,18 @@ export default function DeadLinks() {
             paddingHorizontal: 16,
             paddingVertical: 8,
             borderBottomWidth: 1,
-            borderBottomColor: DARK.hairline,
-            backgroundColor: DARK.surface,
+            borderBottomColor: T.hairline,
+            backgroundColor: T.surface,
           }}
         >
           <TouchableOpacity onPress={() => router.push(`/links/${item.id}`)} activeOpacity={0.7}>
-            <Text style={{ fontSize: 12, color: DARK.violet, fontWeight: '500', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6, borderWidth: 1, borderColor: DARK.hairlineStrong, backgroundColor: 'rgba(124,58,237,0.15)' }}>{t('deadLinks.actions.fixUrl')}</Text>
+            <Text style={{ fontSize: 12, color: T.violet, fontWeight: '500', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6, borderWidth: 1, borderColor: T.hairlineStrong, backgroundColor: 'rgba(124,58,237,0.15)' }}>{t('deadLinks.actions.fixUrl')}</Text>
           </TouchableOpacity>
           <TouchableOpacity onPress={() => handleArchiveLink(item.id)} activeOpacity={0.7}>
-            <Text style={{ fontSize: 12, color: DARK.ink2, fontWeight: '500', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6, borderWidth: 1, borderColor: DARK.hairline, backgroundColor: DARK.surface }}>{t('deadLinks.actions.archive')}</Text>
+            <Text style={{ fontSize: 12, color: T.ink2, fontWeight: '500', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6, borderWidth: 1, borderColor: T.hairline, backgroundColor: T.surface }}>{t('deadLinks.actions.archive')}</Text>
           </TouchableOpacity>
           <TouchableOpacity onPress={() => handleDeleteLink(item.id)} activeOpacity={0.7}>
-            <Text style={{ fontSize: 12, color: DARK.dead, fontWeight: '500', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6, borderWidth: 1, borderColor: 'rgba(248,113,122,0.15)', backgroundColor: DARK.surface }}>{t('deadLinks.actions.delete')}</Text>
+            <Text style={{ fontSize: 12, color: T.dead, fontWeight: '500', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6, borderWidth: 1, borderColor: 'rgba(248,113,122,0.15)', backgroundColor: T.surface }}>{t('deadLinks.actions.delete')}</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -209,16 +211,16 @@ export default function DeadLinks() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: DARK.canvas }} edges={['top']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: T.canvas }} edges={['top']}>
       <NavBar
         title={t('deadLinks.title')}
         onBack={() => router.back()}
-        rightActions={<NavIconButton icon="ellipsis-horizontal" color={DARK.ink3} />}
+        rightActions={<NavIconButton icon="ellipsis-horizontal" color={T.ink3} />}
       />
       <AlertBanner
         message={t('deadLinks.brokenBanner', { count: links.length })}
       />
-      <Text style={{ paddingHorizontal: 16, paddingVertical: 10, fontSize: 12, color: DARK.ink3, fontFamily: MONO }}>
+      <Text style={{ paddingHorizontal: 16, paddingVertical: 10, fontSize: 12, color: T.ink3, fontFamily: MONO }}>
         {t('deadLinks.lastChecked', { count: links.length })}
       </Text>
       <FlatList
@@ -227,15 +229,15 @@ export default function DeadLinks() {
         keyExtractor={item => item.id}
         contentContainerStyle={{ paddingBottom: 24 + insets.bottom }}
       />
-      <View style={{ margin: 16, backgroundColor: DARK.surface, borderRadius: 12, padding: 12, alignItems: 'center' }}>
-        <Text style={{ fontSize: 13, fontWeight: '600', color: DARK.ink, marginBottom: 4 }}>{t('deadLinks.bulkActions')}</Text>
-        <Text style={{ fontSize: 12, color: DARK.ink3, marginBottom: 10 }}>{t('deadLinks.bulkHint')}</Text>
+      <View style={{ margin: 16, backgroundColor: T.surface, borderRadius: 12, padding: 12, alignItems: 'center' }}>
+        <Text style={{ fontSize: 13, fontWeight: '600', color: T.ink, marginBottom: 4 }}>{t('deadLinks.bulkActions')}</Text>
+        <Text style={{ fontSize: 12, color: T.ink3, marginBottom: 10 }}>{t('deadLinks.bulkHint')}</Text>
         <TouchableOpacity
           onPress={handleDeleteAll}
           activeOpacity={0.7}
-          style={{ height: 36, paddingHorizontal: 16, borderRadius: 8, borderWidth: 1, borderColor: DARK.hairline, backgroundColor: DARK.surface, alignItems: 'center', justifyContent: 'center' }}
+          style={{ height: 36, paddingHorizontal: 16, borderRadius: 8, borderWidth: 1, borderColor: T.hairline, backgroundColor: T.surface, alignItems: 'center', justifyContent: 'center' }}
         >
-          <Text style={{ fontSize: 13, color: DARK.dead, fontWeight: '500' }}>{t('deadLinks.deleteAll', { count: links.length })}</Text>
+          <Text style={{ fontSize: 13, color: T.dead, fontWeight: '500' }}>{t('deadLinks.deleteAll', { count: links.length })}</Text>
         </TouchableOpacity>
       </View>
     </SafeAreaView>

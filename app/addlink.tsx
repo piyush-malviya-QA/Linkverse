@@ -20,7 +20,8 @@ import validator from 'validator';
 import { Link } from '../interfaces/interfaces';
 import { generateLinkId } from '../utils/idGenerator';
 import { analyzeLink } from '../utils/analyzeLink';
-import { DARK, letterGradient, MONO } from '../constants/theme';
+import { letterGradient, MONO } from '../constants/theme';
+import { useTheme } from '../hooks/useTheme';
 import { LinearGradient } from 'expo-linear-gradient';
 import { TagInput } from '../components/TagInput';
 import { CollectionPicker } from '../components/CollectionPicker';
@@ -72,6 +73,7 @@ export default function AddLink() {
   const isMountedRef = useRef(true);
 
   const { t } = useTranslation();
+  const T = useTheme();
 
   const validateUrl = (input: string): { isValid: boolean; url?: string; error?: string } => {
     if (!input?.trim()) return { isValid: false, error: t('addLink.emptyUrl') };
@@ -362,7 +364,7 @@ export default function AddLink() {
   const canSave = !!linkData && !isAnalyzing;
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: DARK.screen }} edges={['top']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: T.screen }} edges={['top']}>
       <View onLayout={e => setHeaderHeight(e.nativeEvent.layout.height)}>
         <NavBar title={t('addLink.title')} />
       </View>
@@ -401,36 +403,36 @@ export default function AddLink() {
                   </View>
                   {url && !isAnalyzing ? (
                     <Pressable onPress={() => handleUrlChange('')}>
-                      <Ionicons name="close-circle" size={16} color={DARK.ink3} />
+                      <Ionicons name="close-circle" size={16} color={T.ink3} />
                     </Pressable>
                   ) : null}
                 </View>
 
                 {urlError ? (
-                  <Text style={{ fontSize: 13, color: DARK.dead, marginBottom: 12 }}>{urlError}</Text>
+                  <Text style={{ fontSize: 13, color: T.dead, marginBottom: 12 }}>{urlError}</Text>
                 ) : null}
               </>
             )}
 
             {/* Fetched preview */}
             {linkData && (
-              <View style={{ marginBottom: 18, borderWidth: 1.5, borderColor: DARK.violet, borderRadius: 12, shadowColor: DARK.violet, shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0.15, shadowRadius: 6, overflow: 'hidden' }}>
+              <View style={{ marginBottom: 18, borderWidth: 1.5, borderColor: T.violet, borderRadius: 12, shadowColor: T.violet, shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0.15, shadowRadius: 6, overflow: 'hidden' }}>
                 <LinearGradient
                   colors={['#3B1D7A', '#7C3AED', '#C084FC']}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 1 }}
                   style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 10, gap: 10 }}
                 >
-                  <View style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: DARK.surface2, borderWidth: 1, borderColor: DARK.hairline, alignItems: 'center', justifyContent: 'center' }}>
+                  <View style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: T.surface2, borderWidth: 1, borderColor: T.hairline, alignItems: 'center', justifyContent: 'center' }}>
                     <Text style={{ fontSize: 16, fontWeight: '700', color: letterGradient(linkData.domain || '')[1] }}>
                       {(linkData.domain || '?').charAt(0).toUpperCase()}
                     </Text>
                   </View>
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: 0.06 * 10, color: DARK.violetBright, fontFamily: MONO, fontWeight: '600', marginBottom: 2 }}>
+                    <Text style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: 0.06 * 10, color: T.violetBright, fontFamily: MONO, fontWeight: '600', marginBottom: 2 }}>
                       {linkData.domain}
                     </Text>
-                    <Text style={{ fontSize: 13, fontWeight: '600', color: DARK.ink }} numberOfLines={1}>
+                    <Text style={{ fontSize: 13, fontWeight: '600', color: T.ink }} numberOfLines={1}>
                       {linkData.title}
                     </Text>
                   </View>
@@ -438,7 +440,7 @@ export default function AddLink() {
                     onPress={() => handleUrlChange('')}
                     style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.08)', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
                   >
-                    <Ionicons name="close" size={11} color={DARK.ink3} />
+                    <Ionicons name="close" size={11} color={T.ink3} />
                   </Pressable>
                 </LinearGradient>
               </View>
@@ -507,17 +509,17 @@ export default function AddLink() {
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 24 }}>
               <Pressable
                 onPress={() => { clearAll(); router.back(); }}
-                style={{ flex: 1, height: 52, borderRadius: 12, backgroundColor: DARK.surface, borderWidth: 1, borderColor: DARK.hairline, alignItems: 'center', justifyContent: 'center' }}
+                style={{ flex: 1, height: 52, borderRadius: 12, backgroundColor: T.surface, borderWidth: 1, borderColor: T.hairline, alignItems: 'center', justifyContent: 'center' }}
               >
-                <Text style={{ fontSize: 15, color: DARK.ink2, fontWeight: '600' }}>{t('common.cancel')}</Text>
+                <Text style={{ fontSize: 15, color: T.ink2, fontWeight: '600' }}>{t('common.cancel')}</Text>
               </Pressable>
               <Pressable
                 onPress={handlePaste}
                 disabled={isAnalyzing}
-                style={{ flex: 1, height: 52, borderRadius: 12, backgroundColor: DARK.surface, borderWidth: 1, borderColor: DARK.hairline, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6 }}
+                style={{ flex: 1, height: 52, borderRadius: 12, backgroundColor: T.surface, borderWidth: 1, borderColor: T.hairline, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6 }}
               >
-                <Ionicons name="clipboard-outline" size={15} color={isAnalyzing ? DARK.ink3 : DARK.violetBright} />
-                <Text style={{ fontSize: 15, color: isAnalyzing ? DARK.ink3 : DARK.violetBright, fontWeight: '600' }}>{t('addLink.paste')}</Text>
+                <Ionicons name="clipboard-outline" size={15} color={isAnalyzing ? T.ink3 : T.violetBright} />
+                <Text style={{ fontSize: 15, color: isAnalyzing ? T.ink3 : T.violetBright, fontWeight: '600' }}>{t('addLink.paste')}</Text>
               </Pressable>
               <Pressable
                 onPress={handleSave}
@@ -535,9 +537,9 @@ export default function AddLink() {
                     <Text style={{ fontSize: 15, color: '#fff', fontWeight: '700' }}>{t('common.save')}</Text>
                   </LinearGradient>
                 ) : (
-                  <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6, backgroundColor: DARK.surface2 }}>
-                    <Ionicons name="add" size={15} color={DARK.ink3} />
-                    <Text style={{ fontSize: 15, color: DARK.ink3, fontWeight: '600' }}>{t('common.save')}</Text>
+                  <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6, backgroundColor: T.surface2 }}>
+                    <Ionicons name="add" size={15} color={T.ink3} />
+                    <Text style={{ fontSize: 15, color: T.ink3, fontWeight: '600' }}>{t('common.save')}</Text>
                   </View>
                 )}
               </Pressable>
@@ -553,7 +555,7 @@ export default function AddLink() {
           bottom: 24,
           left: 16,
           right: 16,
-          backgroundColor: DARK.ink,
+          backgroundColor: T.ink,
           borderRadius: 10,
           padding: 14,
           alignItems: 'center',
@@ -563,7 +565,7 @@ export default function AddLink() {
           shadowRadius: 8,
           elevation: 4,
         }}>
-          <Text style={{ color: DARK.surface3, fontSize: 14, fontWeight: '500' }}>{snackMsg}</Text>
+          <Text style={{ color: T.surface3, fontSize: 14, fontWeight: '500' }}>{snackMsg}</Text>
         </View>
       ) : null}
     </SafeAreaView>

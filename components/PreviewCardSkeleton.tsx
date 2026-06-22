@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { Animated, View } from 'react-native';
-import { DARK } from '../constants/theme';
+import { useTheme } from '../hooks/useTheme';
 
 export function PreviewCardSkeleton() {
+  const T = useTheme();
   const shimmer = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -24,10 +25,10 @@ export function PreviewCardSkeleton() {
       style={{
         marginBottom: 18,
         borderWidth: 1.5,
-        borderColor: DARK.hairlineStrong,
+        borderColor: T.hairlineStrong,
         borderRadius: 12,
         overflow: 'hidden',
-        backgroundColor: DARK.surface,
+        backgroundColor: T.surface,
         flexDirection: 'row',
         alignItems: 'center',
         paddingHorizontal: 12,
@@ -40,16 +41,16 @@ export function PreviewCardSkeleton() {
           width: 32,
           height: 32,
           borderRadius: 8,
-          backgroundColor: DARK.hairlineStrong,
+          backgroundColor: T.hairlineStrong,
           opacity,
         }}
       />
       <View style={{ flex: 1, gap: 6 }}>
         <Animated.View
-          style={{ height: 10, width: '40%', borderRadius: 4, backgroundColor: DARK.hairlineStrong, opacity }}
+          style={{ height: 10, width: '40%', borderRadius: 4, backgroundColor: T.hairlineStrong, opacity }}
         />
         <Animated.View
-          style={{ height: 13, width: '75%', borderRadius: 4, backgroundColor: DARK.hairlineStrong, opacity }}
+          style={{ height: 13, width: '75%', borderRadius: 4, backgroundColor: T.hairlineStrong, opacity }}
         />
       </View>
     </View>

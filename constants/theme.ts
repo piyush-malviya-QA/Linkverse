@@ -63,6 +63,8 @@ export const LIGHT = {
   gradEnd:   '#A855F7',
 };
 
+export type Theme = typeof DARK;
+
 // ── N = DARK palette (all existing N.xxx imports stay dark by default) ────
 export const N = DARK;
 

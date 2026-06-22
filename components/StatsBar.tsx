@@ -1,27 +1,29 @@
 import { View, Text } from 'react-native';
-import { DARK, MONO } from '../constants/theme';
+import { MONO } from '../constants/theme';
+import { useTheme } from '../hooks/useTheme';
 
 interface Stat { label: string; value: string; danger?: boolean; }
 interface Props { stats: Stat[]; }
 
 export default function StatsBar({ stats }: Props) {
+  const T = useTheme();
   return (
     <View style={{ flexDirection: 'row', gap: 8, marginHorizontal: 2, marginVertical: 4 }}>
       {stats.map(stat => (
         <View key={stat.label} style={{
           flex: 1,
-          backgroundColor: DARK.surface,
+          backgroundColor: T.surface,
           borderWidth: 1,
-          borderColor: DARK.hairline,
+          borderColor: T.hairline,
           borderRadius: 14,
           paddingVertical: 10,
           paddingHorizontal: 6,
           alignItems: 'center',
         }}>
-          <Text style={{ fontSize: 19, fontWeight: '700', color: stat.danger ? DARK.dead : DARK.ink, letterSpacing: -0.38 }}>
+          <Text style={{ fontSize: 19, fontWeight: '700', color: stat.danger ? T.dead : T.ink, letterSpacing: -0.38 }}>
             {stat.value}
           </Text>
-          <Text style={{ fontFamily: MONO, fontSize: 8.5, letterSpacing: 1.4, textTransform: 'uppercase', color: DARK.ink3, marginTop: 2 }}>
+          <Text style={{ fontFamily: MONO, fontSize: 8.5, letterSpacing: 1.4, textTransform: 'uppercase', color: T.ink3, marginTop: 2 }}>
             {stat.label}
           </Text>
         </View>

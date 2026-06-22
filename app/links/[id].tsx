@@ -5,14 +5,15 @@ import * as Sharing from 'expo-sharing';
 import { getLinkById, updateLink, deleteLink, getCollectionById } from '../../utils/db';
 import { useResponsiveSize } from '../../utils/responsive';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, Pressable, View } from 'react-native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Link as LinkType, Collection } from '../../interfaces/interfaces';
-import { DARK, MONO } from '../../constants/theme';
+import { MONO } from '../../constants/theme';
+import { useTheme } from '../../hooks/useTheme';
 import { getSavedAtLabel } from '../../components/LinkCard';
 import { advanceInterval, handleMarkRead, handleRequeueResurface, handleLinkOpened } from '../../utils/resurfaceEngine';
 import { cancelLinkReminder, rescheduleOnIntervalAdvance } from '../../utils/notificationScheduler';
@@ -25,77 +26,6 @@ import TagChip from '../../components/TagChip';
 import { useTranslation } from 'react-i18next';
 import { Snackbar } from 'react-native-paper';
 
-// ─── Inline rich-text renderer ──────────────────────────────────────────────
-// Supports: **bold**, _italic_, and bare URLs (auto-linked)
-function InlineText({ text }: { text: string }) {
-  // Split on bold, italic, and URLs
-  const parts = text.split(/(\*\*[^*]+\*\*|_[^_]+_|https?:\/\/[^\s)]+)/g);
-  return (
-    <Text style={styles.bodyText}>
-      {parts.map((part, i) => {
-        if (part.startsWith('**') && part.endsWith('**')) {
-          return <Text key={i} style={styles.bold}>{part.slice(2, -2)}</Text>;
-        }
-        if (part.startsWith('_') && part.endsWith('_')) {
-          return <Text key={i} style={styles.italic}>{part.slice(1, -1)}</Text>;
-        }
-        if (/^https?:\/\//.test(part)) {
-          return (
-            <Text key={i} style={styles.inlineLink} onPress={() => Linking.openURL(part)}>
-              {part}
-            </Text>
-          );
-        }
-        return <Text key={i}>{part}</Text>;
-      })}
-    </Text>
-  );
-}
-
-function FormattedDescription({ text }: { text: string }) {
-  // Collapse runs of blank lines to a single blank
-  const lines = text.split('\n').reduce<string[]>((acc, line) => {
-    if (line.trim() === '' && acc.length > 0 && acc[acc.length - 1].trim() === '') return acc;
-    acc.push(line);
-    return acc;
-  }, []);
-
-  return (
-    <View style={styles.descBlock}>
-      {lines.map((line, i) => {
-        const bulletMatch = line.match(/^(\s*)([-•*])\s+(.*)/);
-        const numberedMatch = line.match(/^(\s*)(\d+)\.\s+(.*)/);
-
-        if (bulletMatch) {
-          const indent = Math.floor(bulletMatch[1].length / 2);
-          return (
-            <View key={i} style={[styles.listRow, { marginLeft: indent * 12 }]}>
-              <Text style={styles.bullet}>•</Text>
-              <View style={styles.listContent}><InlineText text={bulletMatch[3]} /></View>
-            </View>
-          );
-        }
-
-        if (numberedMatch) {
-          const indent = Math.floor(numberedMatch[1].length / 2);
-          return (
-            <View key={i} style={[styles.listRow, { marginLeft: indent * 12 }]}>
-              <Text style={styles.bullet}>{numberedMatch[2]}.</Text>
-              <View style={styles.listContent}><InlineText text={numberedMatch[3]} /></View>
-            </View>
-          );
-        }
-
-        if (line.trim() === '') {
-          return <View key={i} style={styles.paragraphGap} />;
-        }
-        return <InlineText key={i} text={line} />;
-      })}
-    </View>
-  );
-}
-// ────────────────────────────────────────────────────────────────────────────
-
 export default function LinkDetails() {
   const { id } = useLocalSearchParams();
   const router = useRouter();
@@ -107,6 +37,128 @@ export default function LinkDetails() {
   const [bannerError, setBannerError] = useState(false);
   const { insets, scale } = useResponsiveSize();
   const { t } = useTranslation();
+  const T = useTheme();
+
+  const styles = useMemo(() => StyleSheet.create({
+    container: { flex: 1, backgroundColor: T.canvas },
+    centered: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32 },
+    mutedText: { fontSize: 18, color: T.ink3 },
+    scrollContent: {},
+    title: {
+      fontSize: 24,
+      fontWeight: '700',
+      color: T.ink,
+      letterSpacing: -0.03 * 24,
+      lineHeight: 30,
+    },
+    titleFallback: {
+      fontSize: 14,
+      color: T.violetBright,
+      fontWeight: '500',
+      lineHeight: 20,
+    },
+    sectionLabel: {
+      fontSize: 12,
+      color: T.ink3,
+      fontWeight: '600',
+      textTransform: 'uppercase',
+      letterSpacing: 0.6,
+      marginBottom: 8,
+      marginTop: 4,
+    },
+    bodyText: { fontSize: 15, lineHeight: 23, color: T.ink },
+    descBlock: { marginBottom: 4 },
+    descCollapsed: { maxHeight: 120, overflow: 'hidden' },
+    descFade: {
+      position: 'absolute',
+      bottom: 0,
+      left: 0,
+      right: 0,
+      height: 40,
+      backgroundColor: 'transparent',
+    },
+    listRow: { flexDirection: 'row', alignItems: 'flex-start' },
+    bullet: { fontSize: 15, lineHeight: 23, color: T.ink3, marginRight: 8, minWidth: 14 },
+    listContent: { flex: 1 },
+    paragraphGap: { height: 8 },
+    bold: { fontWeight: '700', color: T.ink },
+    italic: { fontStyle: 'italic', color: T.ink },
+    inlineLink: { color: T.violetBright, fontWeight: '500' },
+    ignoredBadge: {
+      backgroundColor: 'rgba(251,191,36,0.15)',
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 6,
+    },
+    ignoredText: { fontSize: 13, color: '#FBBF24', fontWeight: '600' },
+  }), [T]);
+
+  // ─── Inline rich-text renderer ──────────────────────────────────────────────
+  function InlineText({ text }: { text: string }) {
+    const parts = text.split(/(\*\*[^*]+\*\*|_[^_]+_|https?:\/\/[^\s)]+)/g);
+    return (
+      <Text style={styles.bodyText}>
+        {parts.map((part, i) => {
+          if (part.startsWith('**') && part.endsWith('**')) {
+            return <Text key={i} style={styles.bold}>{part.slice(2, -2)}</Text>;
+          }
+          if (part.startsWith('_') && part.endsWith('_')) {
+            return <Text key={i} style={styles.italic}>{part.slice(1, -1)}</Text>;
+          }
+          if (/^https?:\/\//.test(part)) {
+            return (
+              <Text key={i} style={styles.inlineLink} onPress={() => Linking.openURL(part)}>
+                {part}
+              </Text>
+            );
+          }
+          return <Text key={i}>{part}</Text>;
+        })}
+      </Text>
+    );
+  }
+
+  function FormattedDescription({ text }: { text: string }) {
+    const lines = text.split('\n').reduce<string[]>((acc, line) => {
+      if (line.trim() === '' && acc.length > 0 && acc[acc.length - 1].trim() === '') return acc;
+      acc.push(line);
+      return acc;
+    }, []);
+
+    return (
+      <View style={styles.descBlock}>
+        {lines.map((line, i) => {
+          const bulletMatch = line.match(/^(\s*)([-•*])\s+(.*)/);
+          const numberedMatch = line.match(/^(\s*)(\d+)\.\s+(.*)/);
+
+          if (bulletMatch) {
+            const indent = Math.floor(bulletMatch[1].length / 2);
+            return (
+              <View key={i} style={[styles.listRow, { marginLeft: indent * 12 }]}>
+                <Text style={styles.bullet}>•</Text>
+                <View style={styles.listContent}><InlineText text={bulletMatch[3]} /></View>
+              </View>
+            );
+          }
+
+          if (numberedMatch) {
+            const indent = Math.floor(numberedMatch[1].length / 2);
+            return (
+              <View key={i} style={[styles.listRow, { marginLeft: indent * 12 }]}>
+                <Text style={styles.bullet}>{numberedMatch[2]}.</Text>
+                <View style={styles.listContent}><InlineText text={numberedMatch[3]} /></View>
+              </View>
+            );
+          }
+
+          if (line.trim() === '') {
+            return <View key={i} style={styles.paragraphGap} />;
+          }
+          return <InlineText key={i} text={line} />;
+        })}
+      </View>
+    );
+  }
 
   function getRelativeTimeLabel(iso: string): string {
     const diffMs = Date.now() - new Date(iso).getTime();
@@ -343,7 +395,7 @@ export default function LinkDetails() {
                   elevation: 3,
                 }}
               >
-                <Ionicons name="arrow-back" size={18} color={DARK.ink} />
+                <Ionicons name="arrow-back" size={18} color={T.ink} />
               </Pressable>
             </View>
           ) : (
@@ -372,7 +424,7 @@ export default function LinkDetails() {
                   elevation: 3,
                 }}
               >
-                <Ionicons name="arrow-back" size={18} color={DARK.ink} />
+                <Ionicons name="arrow-back" size={18} color={T.ink} />
               </Pressable>
           </LinearGradient>
         )}
@@ -388,8 +440,8 @@ export default function LinkDetails() {
             onPress={handleOpen}
             style={{ marginTop: 8, flexDirection: 'row', alignItems: 'center', gap: 6 }}
           >
-            <Ionicons name="link-outline" size={12} color={DARK.violetBright} />
-            <Text style={{ fontSize: 12, color: DARK.violetBright, fontFamily: MONO }} numberOfLines={1}>
+            <Ionicons name="link-outline" size={12} color={T.violetBright} />
+            <Text style={{ fontSize: 12, color: T.violetBright, fontFamily: MONO }} numberOfLines={1}>
               {(() => {
                 const u = link.url.replace(/^https?:\/\//, '');
                 return u.length > 52 ? u.slice(0, 52) + '…' : u;
@@ -456,10 +508,10 @@ export default function LinkDetails() {
           {/* Properties */}
           <Text style={styles.sectionLabel}>{t('links.properties')}</Text>
           <View style={{
-            backgroundColor: DARK.surface,
+            backgroundColor: T.surface,
             borderRadius: 12,
             borderWidth: 1,
-            borderColor: DARK.hairline,
+            borderColor: T.hairline,
             overflow: 'hidden',
             marginBottom: 16,
           }}>
@@ -485,22 +537,22 @@ export default function LinkDetails() {
 
             {collection && (
               <PropertyRow icon="folder-outline" label={t('links.propertiesLabels.collection')}>
-                <Text style={{ fontSize: 14, color: DARK.ink }}>{collection.name}</Text>
+                <Text style={{ fontSize: 14, color: T.ink }}>{collection.name}</Text>
               </PropertyRow>
             )}
 
             {link.author ? (
               <PropertyRow icon="person-outline" label={t('links.propertiesLabels.author')}>
-                <Text style={{ fontSize: 14, color: DARK.ink }} numberOfLines={1}>{link.author}</Text>
+                <Text style={{ fontSize: 14, color: T.ink }} numberOfLines={1}>{link.author}</Text>
               </PropertyRow>
             ) : null}
 
             <PropertyRow icon="time-outline" label={t('links.propertiesLabels.saved')}>
-              <Text style={{ fontSize: 14, color: DARK.ink }}>{savedAt}</Text>
+              <Text style={{ fontSize: 14, color: T.ink }}>{savedAt}</Text>
             </PropertyRow>
 
             <PropertyRow icon="checkmark-circle-outline" label={t('links.propertiesLabels.lastCheck')} isLast>
-              <Text style={{ fontSize: 14, color: DARK.ink }}>
+              <Text style={{ fontSize: 14, color: T.ink }}>
                 {link.lastCheckedAt ? getRelativeTimeLabel(link.lastCheckedAt) : t('links.propertiesLabels.never')}
               </Text>
             </PropertyRow>
@@ -518,66 +570,3 @@ export default function LinkDetails() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: DARK.canvas },
-  centered: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32 },
-  mutedText: { fontSize: 18, color: DARK.ink3 },
-
-  // Scroll content
-  scrollContent: {},
-
-  // Title
-  title: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: DARK.ink,
-    letterSpacing: -0.03 * 24,
-    lineHeight: 30,
-  },
-  titleFallback: {
-    fontSize: 14,
-    color: DARK.violetBright,
-    fontWeight: '500',
-    lineHeight: 20,
-  },
-
-  // Section label / body
-  sectionLabel: {
-    fontSize: 12,
-    color: DARK.ink3,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
-    marginBottom: 8,
-    marginTop: 4,
-  },
-  bodyText: { fontSize: 15, lineHeight: 23, color: DARK.ink },
-
-  // Formatted description
-  descBlock: { marginBottom: 4 },
-  descCollapsed: { maxHeight: 120, overflow: 'hidden' },
-  descFade: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: 40,
-    backgroundColor: 'transparent',
-  },
-  listRow: { flexDirection: 'row', alignItems: 'flex-start' },
-  bullet: { fontSize: 15, lineHeight: 23, color: DARK.ink3, marginRight: 8, minWidth: 14 },
-  listContent: { flex: 1 },
-  paragraphGap: { height: 8 },
-  bold: { fontWeight: '700', color: DARK.ink },
-  italic: { fontStyle: 'italic', color: DARK.ink },
-  inlineLink: { color: DARK.violetBright, fontWeight: '500' },
-
-  // Ignored badge
-  ignoredBadge: {
-    backgroundColor: 'rgba(251,191,36,0.15)',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-  },
-  ignoredText: { fontSize: 13, color: '#FBBF24', fontWeight: '600' },
-});

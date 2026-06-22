@@ -1,5 +1,5 @@
 import { View } from 'react-native';
-import { DARK } from '../constants/theme';
+import { useTheme } from '../hooks/useTheme';
 import type { Link } from '../interfaces/interfaces';
 
 interface Props {
@@ -7,19 +7,21 @@ interface Props {
   errorDetail?: Link['errorDetail'];
 }
 
-const COLORS: Record<string, { color: string; shadowColor?: string; shadowRadius?: number }> = {
-  alive:            { color: DARK.alive,  shadowColor: 'rgba(52,211,153,0.6)',  shadowRadius: 3 },
-  dead:             { color: DARK.dead,   shadowColor: 'rgba(248,113,122,0.6)', shadowRadius: 3 },
-  unknown:          { color: DARK.ink3 },
-  auth_gated:       { color: DARK.dead,   shadowColor: 'rgba(248,113,122,0.6)', shadowRadius: 3 },
-  bot_blocked:      { color: DARK.dead,   shadowColor: 'rgba(248,113,122,0.6)', shadowRadius: 3 },
-  rate_limited:     { color: DARK.ink3 },
-  bad_request:      { color: DARK.ink3 },
-  timeout:          { color: DARK.dead,   shadowColor: 'rgba(248,113,122,0.6)', shadowRadius: 3 },
-  connection_failed:{ color: DARK.dead,   shadowColor: 'rgba(248,113,122,0.6)', shadowRadius: 3 },
-};
-
 export default function StatusDot({ status, errorDetail }: Props) {
+  const T = useTheme();
+
+  const COLORS: Record<string, { color: string; shadowColor?: string; shadowRadius?: number }> = {
+    alive:            { color: T.alive,  shadowColor: 'rgba(52,211,153,0.6)',  shadowRadius: 3 },
+    dead:             { color: T.dead,   shadowColor: 'rgba(248,113,122,0.6)', shadowRadius: 3 },
+    unknown:          { color: T.ink3 },
+    auth_gated:       { color: T.dead,   shadowColor: 'rgba(248,113,122,0.6)', shadowRadius: 3 },
+    bot_blocked:      { color: T.dead,   shadowColor: 'rgba(248,113,122,0.6)', shadowRadius: 3 },
+    rate_limited:     { color: T.ink3 },
+    bad_request:      { color: T.ink3 },
+    timeout:          { color: T.dead,   shadowColor: 'rgba(248,113,122,0.6)', shadowRadius: 3 },
+    connection_failed:{ color: T.dead,   shadowColor: 'rgba(248,113,122,0.6)', shadowRadius: 3 },
+  };
+
   const config = status !== 'unknown'
     ? (COLORS[status] || COLORS.unknown)
     : (errorDetail ? (COLORS[errorDetail] || COLORS.unknown) : COLORS.unknown);

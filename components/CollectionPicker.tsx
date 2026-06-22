@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Keyboard,
@@ -15,7 +15,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
 import { Button } from './Button';
-import { DARK } from '../constants/theme';
+import { useTheme } from '../hooks/useTheme';
 import { Collection } from '../interfaces/interfaces';
 import { getCollections, createCollection } from '../utils/db';
 import { useSafeInsets } from '../utils/responsive';
@@ -36,6 +36,7 @@ export function CollectionPicker({ selectedId, onSelect }: CollectionPickerProps
   const [creating, setCreating] = useState(false);
   const [showNewInput, setShowNewInput] = useState(false);
   const { bottom } = useSafeInsets();
+  const T = useTheme();
 
   const fetchCollections = async () => {
     setLoading(true);
@@ -80,6 +81,165 @@ export function CollectionPicker({ selectedId, onSelect }: CollectionPickerProps
     Keyboard.dismiss();
   };
 
+  const styles = useMemo(() => StyleSheet.create({
+    trigger: {
+      width: '100%',
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      borderWidth: 1,
+      borderColor: T.hairline,
+      borderRadius: 6,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      backgroundColor: T.surface,
+    },
+    triggerIcon: {
+      fontSize: 16,
+      lineHeight: 20,
+    },
+    triggerText: {
+      flex: 1,
+      fontSize: 14,
+      color: T.ink,
+      fontWeight: '500',
+    },
+    triggerPlaceholder: {
+      color: T.ink2,
+      fontWeight: '400',
+    },
+
+    // Modal overlay
+    overlay: {
+      flex: 1,
+      justifyContent: 'flex-end',
+    },
+    backdrop: {
+      ...StyleSheet.absoluteFillObject,
+    },
+    sheetContainer: {
+      width: '100%',
+      backgroundColor: T.screen,
+      borderTopLeftRadius: 12,
+      borderTopRightRadius: 12,
+    },
+    sheet: {
+      backgroundColor: T.screen,
+      borderTopLeftRadius: 12,
+      borderTopRightRadius: 12,
+      paddingHorizontal: 16,
+      paddingBottom: 20,
+      maxHeight: '75%',
+    },
+
+    // Handle
+    handle: {
+      width: 36,
+      height: 4,
+      backgroundColor: T.hairlineStrong,
+      borderRadius: 2,
+      alignSelf: 'center',
+      marginTop: 10,
+      marginBottom: 14,
+    },
+
+    // Header
+    sheetHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: 12,
+    },
+    sheetTitle: {
+      fontSize: 16,
+      fontWeight: '600',
+      color: T.ink,
+    },
+    newBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingVertical: 4,
+    },
+    newBtnText: {
+      fontSize: 13,
+      color: T.violet,
+      fontWeight: '500',
+    },
+
+    // New collection inline form
+    newRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      paddingHorizontal: 8,
+      paddingVertical: 8,
+      backgroundColor: T.surface,
+      borderRadius: 6,
+      marginBottom: 10,
+    },
+    newInput: {
+      flex: 1,
+      fontSize: 13,
+      color: T.ink,
+      borderWidth: 1,
+      borderColor: T.hairlineStrong,
+      borderRadius: 4,
+      paddingHorizontal: 10,
+      paddingVertical: 7,
+      backgroundColor: T.screen,
+    },
+    cancelNewBtn: {
+      paddingHorizontal: 4,
+      paddingVertical: 2,
+    },
+
+    // Loading
+    loading: {
+      paddingVertical: 40,
+      alignItems: 'center',
+    },
+
+    // List
+    listContainer: {
+      paddingBottom: 8,
+    },
+    option: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      paddingVertical: 10,
+      paddingHorizontal: 10,
+      borderRadius: 4,
+      marginBottom: 2,
+    },
+    optionSelected: {
+      backgroundColor: T.surface2,
+    },
+    optionText: {
+      flex: 1,
+      fontSize: 14,
+      color: T.ink,
+    },
+    optionName: {
+      fontWeight: '500',
+    },
+    noIconBox: {
+      width: 24,
+      height: 24,
+      borderRadius: 4,
+      backgroundColor: T.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    collectionIcon: {
+      fontSize: 18,
+      lineHeight: 24,
+      width: 24,
+      textAlign: 'center',
+    },
+  }), [T]);
+
   const getIcon = (index: number) => COLLECTION_ICONS[index % COLLECTION_ICONS.length];
 
   const selected = collections.find(c => c.id === selectedId);
@@ -100,13 +260,13 @@ export function CollectionPicker({ selectedId, onSelect }: CollectionPickerProps
           </>
         ) : (
           <>
-            <Ionicons name="add" size={14} color={DARK.ink2} />
+            <Ionicons name="add" size={14} color={T.ink2} />
             <Text style={[styles.triggerText, styles.triggerPlaceholder]}>
               {t('components.collectionPicker.addToCollection')}
             </Text>
           </>
         )}
-        <Ionicons name="chevron-forward" size={12} color={DARK.ink3} />
+        <Ionicons name="chevron-forward" size={12} color={T.ink3} />
       </TouchableOpacity>
 
       <Modal
@@ -135,7 +295,7 @@ export function CollectionPicker({ selectedId, onSelect }: CollectionPickerProps
                     style={styles.newBtn}
                     activeOpacity={0.6}
                   >
-                    <Ionicons name="add" size={13} color={DARK.violet} />
+                    <Ionicons name="add" size={13} color={T.violet} />
                     <Text style={styles.newBtnText}>{t('components.collectionPicker.new')}</Text>
                   </TouchableOpacity>
                 )}
@@ -149,7 +309,7 @@ export function CollectionPicker({ selectedId, onSelect }: CollectionPickerProps
                     onChangeText={setNewName}
                     onSubmitEditing={handleCreate}
                     placeholder={t('common.collectionName')}
-                    placeholderTextColor={DARK.ink3}
+                    placeholderTextColor={T.ink3}
                     autoFocus
                     style={styles.newInput}
                     editable={!creating}
@@ -163,7 +323,7 @@ export function CollectionPicker({ selectedId, onSelect }: CollectionPickerProps
                     style={styles.cancelNewBtn}
                     hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
                   >
-                    <Ionicons name="close" size={14} color={DARK.ink2} />
+                    <Ionicons name="close" size={14} color={T.ink2} />
                   </TouchableOpacity>
                 </View>
               )}
@@ -171,7 +331,7 @@ export function CollectionPicker({ selectedId, onSelect }: CollectionPickerProps
               {/* Options list */}
               {loading ? (
                 <View style={styles.loading}>
-                  <ActivityIndicator size="small" color={DARK.violet} />
+                  <ActivityIndicator size="small" color={T.violet} />
                 </View>
               ) : (
                 <View style={styles.listContainer}>
@@ -187,14 +347,14 @@ export function CollectionPicker({ selectedId, onSelect }: CollectionPickerProps
                     }}
                   >
                     <View style={styles.noIconBox}>
-                      <Ionicons name="close" size={12} color={DARK.ink2} />
+                      <Ionicons name="close" size={12} color={T.ink2} />
                     </View>
                     <Text style={styles.optionText}>{t('components.collectionPicker.noCollection')}</Text>
                     {selectedId === null && (
                       <Ionicons
                         name="checkmark"
                         size={14}
-                        color={DARK.violet}
+                        color={T.violet}
                       />
                     )}
                   </Pressable>
@@ -224,7 +384,7 @@ export function CollectionPicker({ selectedId, onSelect }: CollectionPickerProps
                         <Ionicons
                           name="checkmark"
                           size={14}
-                          color={DARK.violet}
+                          color={T.violet}
                         />
                       )}
                     </Pressable>
@@ -238,163 +398,3 @@ export function CollectionPicker({ selectedId, onSelect }: CollectionPickerProps
     </>
   );
 }
-
-const styles = StyleSheet.create({
-  trigger: {
-    width: '100%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    borderWidth: 1,
-    borderColor: DARK.hairline,
-    borderRadius: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    backgroundColor: DARK.surface,
-  },
-  triggerIcon: {
-    fontSize: 16,
-    lineHeight: 20,
-  },
-  triggerText: {
-    flex: 1,
-    fontSize: 14,
-    color: DARK.ink,
-    fontWeight: '500',
-  },
-  triggerPlaceholder: {
-    color: DARK.ink2,
-    fontWeight: '400',
-  },
-
-  // Modal overlay
-  overlay: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  backdrop: {
-    ...StyleSheet.absoluteFillObject,
-    //backgroundColor: 'rgba(15,15,15,0.4)', (intentional)
-  },
-  sheetContainer: {
-    width: '100%',
-    backgroundColor: DARK.screen,
-    borderTopLeftRadius: 12,
-    borderTopRightRadius: 12,
-  },
-  sheet: {
-    backgroundColor: DARK.screen,
-    borderTopLeftRadius: 12,
-    borderTopRightRadius: 12,
-    paddingHorizontal: 16,
-    paddingBottom: 20,
-    maxHeight: '75%',
-  },
-
-  // Handle
-  handle: {
-    width: 36,
-    height: 4,
-    backgroundColor: DARK.hairlineStrong,
-    borderRadius: 2,
-    alignSelf: 'center',
-    marginTop: 10,
-    marginBottom: 14,
-  },
-
-  // Header
-  sheetHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-  },
-  sheetTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: DARK.ink,
-  },
-  newBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingVertical: 4,
-  },
-  newBtnText: {
-    fontSize: 13,
-    color: DARK.violet,
-    fontWeight: '500',
-  },
-
-  // New collection inline form
-  newRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 8,
-    backgroundColor: DARK.surface,
-    borderRadius: 6,
-    marginBottom: 10,
-  },
-  newInput: {
-    flex: 1,
-    fontSize: 13,
-    color: DARK.ink,
-    borderWidth: 1,
-    borderColor: DARK.hairlineStrong,
-    borderRadius: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    backgroundColor: DARK.screen,
-  },
-  cancelNewBtn: {
-    paddingHorizontal: 4,
-    paddingVertical: 2,
-  },
-
-  // Loading
-  loading: {
-    paddingVertical: 40,
-    alignItems: 'center',
-  },
-
-  // List
-  listContainer: {
-    paddingBottom: 8,
-  },
-  option: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 10,
-    paddingHorizontal: 10,
-    borderRadius: 4,
-    marginBottom: 2,
-  },
-  optionSelected: {
-    backgroundColor: DARK.surface2,
-  },
-  optionText: {
-    flex: 1,
-    fontSize: 14,
-    color: DARK.ink,
-  },
-  optionName: {
-    fontWeight: '500',
-  },
-  noIconBox: {
-    width: 24,
-    height: 24,
-    borderRadius: 4,
-    backgroundColor: DARK.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  collectionIcon: {
-    fontSize: 18,
-    lineHeight: 24,
-    width: 24,
-    textAlign: 'center',
-  },
-});

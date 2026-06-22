@@ -1,6 +1,6 @@
 import { View, Text, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { N } from '../constants/theme';
+import { useTheme } from '../hooks/useTheme';
 import IOSToggle from './IOSToggle';
 
 interface Props {
@@ -38,6 +38,7 @@ export function SettingsRow({
   pickerLabel,
   onPickerPress,
 }: Props) {
+  const T = useTheme();
   const displayTitle = title ?? label ?? '';
   const toggleVal = toggleValue ?? value ?? false;
   const handleToggle = onToggleChange ?? onToggle;
@@ -55,31 +56,27 @@ export function SettingsRow({
       {icon && (
         <View
           style={{
-            width: 30,
-            height: 30,
-            borderRadius: 8,
-            backgroundColor: iconBg ?? N.panel2,
-            alignItems: 'center',
-            justifyContent: 'center',
-            flexShrink: 0,
+            width: 32, height: 32, borderRadius: 9,
+            backgroundColor: iconBg ?? T.surface2,
+            alignItems: 'center', justifyContent: 'center', flexShrink: 0,
           }}
         >
-          <Ionicons name={icon} size={16} color={iconColor ?? N.muted} />
+          <Ionicons name={icon} size={17} color={iconColor ?? T.ink3} />
         </View>
       )}
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={{ fontSize: 14, fontWeight: '500', color: N.text }}>{displayTitle}</Text>
-        {description && <Text style={{ fontSize: 12, color: N.muted, marginTop: 1 }}>{description}</Text>}
+        <Text style={{ fontSize: 14, fontWeight: '500', color: T.ink }}>{displayTitle}</Text>
+        {description && <Text style={{ fontSize: 12, color: T.ink3, marginTop: 1 }}>{description}</Text>}
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        {right === 'chevron' && <Ionicons name="chevron-forward" size={16} color={N.faint} />}
+        {right === 'chevron' && <Ionicons name="chevron-forward" size={16} color={T.ink3} />}
         {right === 'toggle' && handleToggle && (
           <IOSToggle value={toggleVal} onValueChange={handleToggle} />
         )}
         {typeof right !== 'string' && right}
         {type === 'picker' && onPickerPress && (
           <TouchableOpacity onPress={onPickerPress} activeOpacity={0.7}>
-            <Text style={{ fontSize: 13, color: N.accent }}>{pickerLabel}</Text>
+            <Text style={{ fontSize: 13, color: T.violetBright }}>{pickerLabel}</Text>
           </TouchableOpacity>
         )}
         {type !== 'picker' && handleToggle && right !== 'toggle' && right !== 'chevron' && !right && (

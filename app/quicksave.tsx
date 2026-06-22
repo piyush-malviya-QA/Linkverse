@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -19,7 +19,7 @@ import { generateLinkId } from '../utils/idGenerator';
 import { saveLinkWithDuplicateCheck, getDistinctTags, waitForDb, getCollectionById, findByUrl } from '../utils/db';
 import { TagInput } from '../components/TagInput';
 import { CollectionPicker } from '../components/CollectionPicker';
-import { DARK } from '../constants/theme';
+import { useTheme } from '../hooks/useTheme';
 import { useResponsiveSize } from '../utils/responsive';
 import { minimizeApp } from '../utils/minimizeApp';
 import { prepareResurfaceOnSave } from '../utils/resurfaceEngine';
@@ -40,6 +40,111 @@ interface QuickSaveProps {
 export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
   const { t } = useTranslation();
   const { insets } = useResponsiveSize();
+  const T = useTheme();
+
+  const styles = useMemo(() => StyleSheet.create({
+    container: { flex: 1, backgroundColor: T.canvas },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 16,
+      paddingVertical: 12,
+      borderBottomWidth: 1,
+      borderBottomColor: T.hairline,
+    },
+    closeBtn: {
+      width: 36,
+      height: 36,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    headerTitle: {
+      fontSize: 17,
+      fontWeight: '600',
+      color: T.ink,
+    },
+
+    scroll: { flex: 1 },
+    body: { paddingHorizontal: 24, paddingTop: 24, paddingBottom: 16, gap: 16 },
+
+    errorBlock: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      paddingVertical: 16,
+      paddingHorizontal: 14,
+      backgroundColor: '#fef2f2',
+      borderRadius: 10,
+    },
+    errorText: { fontSize: 14, color: T.dead, flex: 1 },
+
+    previewCard: {
+      borderWidth: 1,
+      borderColor: T.hairline,
+      borderRadius: 12,
+      padding: 16,
+      gap: 6,
+      backgroundColor: T.surface,
+    },
+    previewTitle: { fontSize: 16, fontWeight: '600', color: T.ink, lineHeight: 22 },
+    previewDesc: { fontSize: 14, color: T.ink2, lineHeight: 20 },
+    previewMeta: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
+    previewDomain: { fontSize: 12, color: T.ink3 },
+    dot: { color: T.ink3 },
+
+    sectionLabel: {
+      fontSize: 11,
+      fontWeight: '600',
+      color: T.ink3,
+      letterSpacing: 0.4,
+      textTransform: 'uppercase' as const,
+    },
+    sectionLabelRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      marginBottom: 6,
+    },
+    tagSection: { marginTop: 18 },
+    collectionSection: { marginTop: 18 },
+
+    remindSection: { gap: 12 },
+    reminderPicker: {
+      flexDirection: 'column',
+      gap: 4,
+    },
+    reminderOption: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      paddingVertical: 6,
+      paddingHorizontal: 4,
+    },
+    reminderOptionActive: {},
+    reminderEmoji: { fontSize: 15 },
+    reminderLabel: { fontSize: 14, color: T.ink2 },
+    reminderLabelActive: { color: T.violet, fontWeight: '600' },
+
+    buttonRow: {
+      flexDirection: 'row',
+      gap: 8,
+      marginTop: 8,
+      alignItems: 'center',
+    },
+
+    snack: {
+      position: 'absolute',
+      bottom: 24,
+      left: 16,
+      right: 16,
+      backgroundColor: T.ink,
+      borderRadius: 10,
+      padding: 14,
+      alignItems: 'center',
+    },
+    snackText: { color: T.screen, fontSize: 14, fontWeight: '500' },
+  }), [T]);
 
   const [phase, setPhase] = useState<Phase>('idle');
   const [preview, setPreview] = useState<Partial<Link> | null>(null);
@@ -256,7 +361,7 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
       {/* Header */}
       <View style={styles.header}>
         <Pressable onPress={handleClose} style={styles.closeBtn}>
-          <Ionicons name="close" size={20} color={DARK.ink2} />
+          <Ionicons name="close" size={20} color={T.ink2} />
         </Pressable>
         <Text style={styles.headerTitle}>{t('quickSave.title')}</Text>
         <View style={styles.closeBtn} />
@@ -278,7 +383,7 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
                 <Text style={styles.previewDesc} numberOfLines={1}>{preview.description}</Text>
               ) : null}
               <View style={styles.previewMeta}>
-                <Ionicons name="globe-outline" size={12} color={DARK.ink3} />
+                <Ionicons name="globe-outline" size={12} color={T.ink3} />
                 <Text style={styles.previewDomain}>{preview.domain}</Text>
                 {preview.platform && (
                   <>
@@ -292,7 +397,7 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
 
           {error ? (
             <View style={styles.errorBlock}>
-              <Ionicons name="alert-circle" size={20} color={DARK.dead} />
+              <Ionicons name="alert-circle" size={20} color={T.dead} />
               <Text style={styles.errorText}>{error}</Text>
             </View>
           ) : null}
@@ -329,7 +434,7 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
                     <Ionicons
                       name={reminderChoice === key ? 'radio-button-on' : 'radio-button-off'}
                       size={18}
-                      color={reminderChoice === key ? DARK.violet : DARK.ink3}
+                      color={reminderChoice === key ? T.violet : T.ink3}
                     />
                     <Text style={styles.reminderEmoji}>{emoji}</Text>
                     <Text style={[styles.reminderLabel, reminderChoice === key && styles.reminderLabelActive]}>
@@ -352,7 +457,7 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
           {/* Tags */}
           <View style={styles.tagSection}>
             <View style={styles.sectionLabelRow}>
-              <Ionicons name="filter-outline" size={11} color={DARK.ink3} />
+              <Ionicons name="filter-outline" size={11} color={T.ink3} />
               <Text style={styles.sectionLabel}>{t('addLink.tags')}</Text>
             </View>
             <TagInput tags={tags} onChange={setTags} allTags={allTags} placeholder={t('quickSave.addTagPlaceholder')} onFocus={() => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 350)} />
@@ -361,7 +466,7 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
           {/* Collection */}
           <View style={styles.collectionSection}>
             <View style={styles.sectionLabelRow}>
-              <Ionicons name="file-tray-full-outline" size={11} color={DARK.ink3} />
+              <Ionicons name="file-tray-full-outline" size={11} color={T.ink3} />
               <Text style={styles.sectionLabel}>{t('addLink.collection')}</Text>
             </View>
             <CollectionPicker selectedId={collectionId} onSelect={setCollectionId} />
@@ -392,108 +497,3 @@ function QuicksaveRoute() {
 }
 
 export default QuicksaveRoute;
-
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: DARK.canvas },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: DARK.hairline,
-  },
-  closeBtn: {
-    width: 36,
-    height: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    fontSize: 17,
-    fontWeight: '600',
-    color: DARK.ink,
-  },
-
-  scroll: { flex: 1 },
-  body: { paddingHorizontal: 24, paddingTop: 24, paddingBottom: 16, gap: 16 },
-
-  errorBlock: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingVertical: 16,
-    paddingHorizontal: 14,
-    backgroundColor: '#fef2f2',
-    borderRadius: 10,
-  },
-  errorText: { fontSize: 14, color: DARK.dead, flex: 1 },
-
-  previewCard: {
-    borderWidth: 1,
-    borderColor: DARK.hairline,
-    borderRadius: 12,
-    padding: 16,
-    gap: 6,
-    backgroundColor: DARK.surface,
-  },
-  previewTitle: { fontSize: 16, fontWeight: '600', color: DARK.ink, lineHeight: 22 },
-  previewDesc: { fontSize: 14, color: DARK.ink2, lineHeight: 20 },
-  previewMeta: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
-  previewDomain: { fontSize: 12, color: DARK.ink3 },
-  dot: { color: DARK.ink3 },
-
-  sectionLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: DARK.ink3,
-    letterSpacing: 0.4,
-    textTransform: 'uppercase' as any,
-  },
-  sectionLabelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 6,
-  },
-  tagSection: { marginTop: 18 },
-  collectionSection: { marginTop: 18 },
-
-  // Remind Me section
-  remindSection: { gap: 12 },
-  reminderPicker: {
-    flexDirection: 'column',
-    gap: 4,
-  },
-  reminderOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingVertical: 6,
-    paddingHorizontal: 4,
-  },
-  reminderOptionActive: {},
-  reminderEmoji: { fontSize: 15 },
-  reminderLabel: { fontSize: 14, color: DARK.ink2 },
-  reminderLabelActive: { color: DARK.violet, fontWeight: '600' },
-
-  buttonRow: {
-    flexDirection: 'row',
-    gap: 8,
-    marginTop: 8,
-    alignItems: 'center',
-  },
-
-  snack: {
-    position: 'absolute',
-    bottom: 24,
-    left: 16,
-    right: 16,
-    backgroundColor: DARK.ink,
-    borderRadius: 10,
-    padding: 14,
-    alignItems: 'center',
-  },
-  snackText: { color: DARK.screen, fontSize: 14, fontWeight: '500' },
-});

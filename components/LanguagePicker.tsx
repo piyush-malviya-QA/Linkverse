@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   Modal,
   Pressable,
@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
-import { DARK } from '../constants/theme';
+import { useTheme } from '../hooks/useTheme';
 import { AVAILABLE_LANGUAGES, changeLanguage } from '../locales';
 
 interface Props {
@@ -19,11 +19,65 @@ interface Props {
 
 export function LanguagePicker({ visible, onClose }: Props) {
   const { t, i18n } = useTranslation();
+  const T = useTheme();
 
   const handleSelect = async (code: string) => {
     await changeLanguage(code);
     onClose();
   };
+
+  const styles = useMemo(() => StyleSheet.create({
+    overlay: {
+      flex: 1,
+      justifyContent: 'flex-end',
+    },
+    backdrop: {
+      ...StyleSheet.absoluteFillObject,
+    },
+    sheet: {
+      backgroundColor: T.screen,
+      borderTopLeftRadius: 12,
+      borderTopRightRadius: 12,
+      paddingHorizontal: 16,
+      paddingBottom: 40,
+      maxHeight: '50%',
+    },
+    handle: {
+      width: 36,
+      height: 4,
+      backgroundColor: T.hairlineStrong,
+      borderRadius: 2,
+      alignSelf: 'center',
+      marginTop: 10,
+      marginBottom: 14,
+    },
+    title: {
+      fontSize: 16,
+      fontWeight: '600',
+      color: T.ink,
+      marginBottom: 12,
+    },
+    option: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingVertical: 12,
+      paddingHorizontal: 10,
+      borderRadius: 6,
+      marginBottom: 2,
+    },
+    optionSelected: {
+      backgroundColor: T.surface2,
+    },
+    optionText: {
+      fontSize: 14,
+      color: T.ink,
+    },
+    optionTextSelected: {
+      fontWeight: '600',
+      color: T.violet,
+    },
+  }), [T]);
 
   return (
     <Modal
@@ -56,7 +110,7 @@ export function LanguagePicker({ visible, onClose }: Props) {
                 {lang.name}
               </Text>
               {i18n.language === lang.code && (
-                <Ionicons name="checkmark" size={16} color={DARK.violet} />
+                <Ionicons name="checkmark" size={16} color={T.violet} />
               )}
             </TouchableOpacity>
           ))}
@@ -65,56 +119,3 @@ export function LanguagePicker({ visible, onClose }: Props) {
     </Modal>
   );
 }
-
-const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  backdrop: {
-    ...StyleSheet.absoluteFillObject,
-  },
-  sheet: {
-    backgroundColor: DARK.screen,
-    borderTopLeftRadius: 12,
-    borderTopRightRadius: 12,
-    paddingHorizontal: 16,
-    paddingBottom: 40,
-    maxHeight: '50%',
-  },
-  handle: {
-    width: 36,
-    height: 4,
-    backgroundColor: DARK.hairlineStrong,
-    borderRadius: 2,
-    alignSelf: 'center',
-    marginTop: 10,
-    marginBottom: 14,
-  },
-  title: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: DARK.ink,
-    marginBottom: 12,
-  },
-  option: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 12,
-    paddingHorizontal: 10,
-    borderRadius: 6,
-    marginBottom: 2,
-  },
-  optionSelected: {
-    backgroundColor: DARK.surface2,
-  },
-  optionText: {
-    fontSize: 14,
-    color: DARK.ink,
-  },
-  optionTextSelected: {
-    fontWeight: '600',
-    color: DARK.violet,
-  },
-});

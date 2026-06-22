@@ -6,7 +6,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { getLinks, getCollections, createCollection } from '../../utils/db';
 import { Link, Collection } from '../../interfaces/interfaces';
-import { DARK, MONO } from '../../constants/theme';
+import { MONO } from '../../constants/theme';
+import { useTheme } from '../../hooks/useTheme';
 import { useResponsiveSize } from '../../utils/responsive';
 import { isEligibleForResurfacing } from '../../utils/resurfaceEngine';
 import LargeTitle from '../../components/LargeTitle';
@@ -14,6 +15,7 @@ import StatsBar from '../../components/StatsBar';
 import CollectionCard from '../../components/CollectionCard';
 
 export default function CollectionsScreen() {
+  const T = useTheme();
   const [links, setLinks] = useState<Link[]>([]);
   const [collections, setCollections] = useState<Collection[]>([]);
   const [showNewCollectionModal, setShowNewCollectionModal] = useState(false);
@@ -88,7 +90,7 @@ export default function CollectionsScreen() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: DARK.canvas }} edges={['top']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: T.canvas }} edges={['top']}>
       <ScrollView
         contentContainerStyle={{ paddingBottom: 24 + insets.bottom }}
         showsVerticalScrollIndicator={false}
@@ -101,7 +103,7 @@ export default function CollectionsScreen() {
           style={{
             fontSize: 12,
             fontWeight: '600',
-            color: DARK.ink3,
+            color: T.ink3,
             textTransform: 'uppercase',
             fontFamily: MONO,
             paddingHorizontal: 16,
@@ -147,7 +149,7 @@ export default function CollectionsScreen() {
         {/* Smart Filters section */}
         <Text style={{
           fontFamily: MONO, fontSize: 10, letterSpacing: 1.8,
-          textTransform: 'uppercase', color: DARK.ink3,
+          textTransform: 'uppercase', color: T.ink3,
           marginTop: 20, marginBottom: 8, marginHorizontal: 2,
           paddingHorizontal: 16,
         }}>
@@ -159,7 +161,7 @@ export default function CollectionsScreen() {
             onPress={() => router.push('/deadlinks')}
             style={{
               flexDirection: 'row', alignItems: 'center', gap: 12,
-              backgroundColor: DARK.surface, borderWidth: 1, borderColor: DARK.hairline,
+              backgroundColor: T.surface, borderWidth: 1, borderColor: T.hairline,
               borderRadius: 16, padding: 13, paddingHorizontal: 14, marginBottom: 8,
             }}>
             <View style={{
@@ -167,22 +169,22 @@ export default function CollectionsScreen() {
               backgroundColor: 'rgba(248,113,122,0.1)',
               alignItems: 'center', justifyContent: 'center',
             }}>
-              <Ionicons name="unlink-outline" size={17} color={DARK.dead} />
+              <Ionicons name="unlink-outline" size={17} color={T.dead} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 14, fontWeight: '600', color: DARK.ink }}>Dead Links</Text>
-              <Text style={{ fontFamily: MONO, fontSize: 9.5, color: DARK.ink3, letterSpacing: 0.6 }}>
+              <Text style={{ fontSize: 14, fontWeight: '600', color: T.ink }}>Dead Links</Text>
+              <Text style={{ fontFamily: MONO, fontSize: 9.5, color: T.ink3, letterSpacing: 0.6 }}>
                 BROKEN · NEEDS ATTENTION
               </Text>
             </View>
-            <Ionicons name="chevron-forward" size={15} color={DARK.ink3} />
+            <Ionicons name="chevron-forward" size={15} color={T.ink3} />
           </TouchableOpacity>
 
           <TouchableOpacity
             onPress={() => router.push('/resurface' as any)}
             style={{
               flexDirection: 'row', alignItems: 'center', gap: 12,
-              backgroundColor: DARK.surface, borderWidth: 1, borderColor: DARK.hairline,
+              backgroundColor: T.surface, borderWidth: 1, borderColor: T.hairline,
               borderRadius: 16, padding: 13, paddingHorizontal: 14, marginBottom: 8,
             }}>
             <View style={{
@@ -191,15 +193,15 @@ export default function CollectionsScreen() {
               borderWidth: 1, borderColor: 'rgba(167,139,250,0.22)',
               alignItems: 'center', justifyContent: 'center',
             }}>
-              <Ionicons name="refresh-circle-outline" size={17} color={DARK.violetBright} />
+              <Ionicons name="refresh-circle-outline" size={17} color={T.violetBright} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 14, fontWeight: '600', color: DARK.ink }}>Resurface</Text>
-              <Text style={{ fontFamily: MONO, fontSize: 9.5, color: DARK.ink3, letterSpacing: 0.6 }}>
+              <Text style={{ fontSize: 14, fontWeight: '600', color: T.ink }}>Resurface</Text>
+              <Text style={{ fontFamily: MONO, fontSize: 9.5, color: T.ink3, letterSpacing: 0.6 }}>
                 READY TO REVISIT TODAY
               </Text>
             </View>
-            <Ionicons name="chevron-forward" size={15} color={DARK.ink3} />
+            <Ionicons name="chevron-forward" size={15} color={T.ink3} />
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -222,7 +224,7 @@ export default function CollectionsScreen() {
         >
           <View
             style={{
-              backgroundColor: DARK.surface,
+              backgroundColor: T.surface,
               borderRadius: 16,
               padding: 20,
               width: '100%',
@@ -233,7 +235,7 @@ export default function CollectionsScreen() {
               style={{
                 fontSize: 18,
                 fontWeight: '600',
-                color: DARK.ink,
+                color: T.ink,
                 marginBottom: 12,
               }}
             >
@@ -242,17 +244,17 @@ export default function CollectionsScreen() {
             <TextInput
               style={{
                 borderWidth: 1,
-                borderColor: DARK.hairline,
+                borderColor: T.hairline,
                 borderRadius: 8,
                 paddingHorizontal: 12,
                 paddingVertical: 10,
                 fontSize: 16,
-                color: DARK.ink,
+                color: T.ink,
                 marginBottom: 16,
-                backgroundColor: DARK.canvas,
+                backgroundColor: T.canvas,
               }}
               placeholder={t('common.collectionName')}
-              placeholderTextColor={DARK.ink3}
+              placeholderTextColor={T.ink3}
               value={newCollectionName}
               onChangeText={setNewCollectionName}
               editable={!isCreating}
@@ -264,13 +266,13 @@ export default function CollectionsScreen() {
                   paddingVertical: 10,
                   paddingHorizontal: 12,
                   borderRadius: 8,
-                  backgroundColor: DARK.canvas,
+                  backgroundColor: T.canvas,
                   alignItems: 'center',
                 }}
                 onPress={() => setShowNewCollectionModal(false)}
                 disabled={isCreating}
               >
-                <Text style={{ color: DARK.ink, fontWeight: '500' }}>{t('common.cancel')}</Text>
+                <Text style={{ color: T.ink, fontWeight: '500' }}>{t('common.cancel')}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={{
@@ -278,7 +280,7 @@ export default function CollectionsScreen() {
                   paddingVertical: 10,
                   paddingHorizontal: 12,
                   borderRadius: 8,
-                  backgroundColor: DARK.violetBright,
+                  backgroundColor: T.violetBright,
                   alignItems: 'center',
                 }}
                 onPress={handleCreateNewCollection}
