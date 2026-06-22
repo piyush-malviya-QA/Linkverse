@@ -50,7 +50,6 @@
       "favicon": "./assets/images/logo.png"
     },
     "plugins": [
-      "expo-camera",
       "expo-router",
       [
         "expo-splash-screen",

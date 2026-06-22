@@ -109,8 +109,7 @@
     "sections": {
       "preferences": "Preferences",
       "monitoring": "Monitoring",
-      "data": "Data",
-      "sync": "Sync"
+      "data": "Data"
     },
     "appearance": "Appearance",
     "themeOptions": {
@@ -125,9 +124,7 @@
     "deadLinkAlerts": "Dead link alerts",
     "resurfaceReminders": "Resurface reminders",
     "exportData": "Export data",
-    "importData": "Import data",
-    "linkDevice": "Link a Device",
-    "linkDeviceDescription": "Sync with Chrome extension via end-to-end encryption"
+    "importData": "Import data"
   },
   "settings": {
     "title": "Settings",
