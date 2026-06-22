@@ -1,7 +1,5 @@
-import React, { useState, useMemo } from 'react';
+import React, { useMemo } from 'react';
 import {
-  Modal,
-  Pressable,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -11,6 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../hooks/useTheme';
 import { AVAILABLE_LANGUAGES, changeLanguage } from '../locales';
+import { SwipeableSheet } from './SwipeableSheet';
 
 interface Props {
   visible: boolean;
@@ -27,20 +26,12 @@ export function LanguagePicker({ visible, onClose }: Props) {
   };
 
   const styles = useMemo(() => StyleSheet.create({
-    overlay: {
-      flex: 1,
-      justifyContent: 'flex-end',
-    },
-    backdrop: {
-      ...StyleSheet.absoluteFillObject,
-    },
     sheet: {
       backgroundColor: T.screen,
       borderTopLeftRadius: 12,
       borderTopRightRadius: 12,
       paddingHorizontal: 16,
       paddingBottom: 40,
-      maxHeight: '50%',
     },
     handle: {
       width: 36,
@@ -80,42 +71,37 @@ export function LanguagePicker({ visible, onClose }: Props) {
   }), [T]);
 
   return (
-    <Modal
+    <SwipeableSheet
       visible={visible}
-      animationType="slide"
-      transparent
-      onRequestClose={onClose}
+      onClose={onClose}
+      backdropOpacity={0.4}
+      sheetStyle={styles.sheet}
     >
-      <View style={styles.overlay}>
-        <Pressable style={styles.backdrop} onPress={onClose} />
-        <View style={styles.sheet}>
-          <View style={styles.handle} />
-          <Text style={styles.title}>{t('languagePicker.title')}</Text>
-          {AVAILABLE_LANGUAGES.map((lang) => (
-            <TouchableOpacity
-              key={lang.code}
-              style={[
-                styles.option,
-                i18n.language === lang.code && styles.optionSelected,
-              ]}
-              onPress={() => handleSelect(lang.code)}
-              activeOpacity={0.7}
-            >
-              <Text
-                style={[
-                  styles.optionText,
-                  i18n.language === lang.code && styles.optionTextSelected,
-                ]}
-              >
-                {lang.name}
-              </Text>
-              {i18n.language === lang.code && (
-                <Ionicons name="checkmark" size={16} color={T.violet} />
-              )}
-            </TouchableOpacity>
-          ))}
-        </View>
-      </View>
-    </Modal>
+      <View style={styles.handle} />
+      <Text style={styles.title}>{t('languagePicker.title')}</Text>
+      {AVAILABLE_LANGUAGES.map((lang) => (
+        <TouchableOpacity
+          key={lang.code}
+          style={[
+            styles.option,
+            i18n.language === lang.code && styles.optionSelected,
+          ]}
+          onPress={() => handleSelect(lang.code)}
+          activeOpacity={0.7}
+        >
+          <Text
+            style={[
+              styles.optionText,
+              i18n.language === lang.code && styles.optionTextSelected,
+            ]}
+          >
+            {lang.name}
+          </Text>
+          {i18n.language === lang.code && (
+            <Ionicons name="checkmark" size={16} color={T.violet} />
+          )}
+        </TouchableOpacity>
+      ))}
+    </SwipeableSheet>
   );
 }

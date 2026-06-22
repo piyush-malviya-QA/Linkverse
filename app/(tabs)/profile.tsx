@@ -1,17 +1,24 @@
 import { useEffect, useState } from 'react';
 import { ScrollView, Text, View, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
+import { router } from 'expo-router';
+import type { User } from '@supabase/supabase-js';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { supabase } from '../../utils/supabase';
+import { unregisterPushToken } from '../../utils/pushTokens';
 import { useTheme } from '../../hooks/useTheme';
 import { setAppTheme, ThemeMode } from '../../hooks/useTheme';
 import LargeTitle from '../../components/LargeTitle';
 import ProfileCard from '../../components/ProfileCard';
 import SettingsCard from '../../components/SettingsCard';
 import SettingsRow from '../../components/SettingsRow';
+import SettingsDropdown from '../../components/SettingsDropdown';
 import { LanguagePicker } from '../../components/LanguagePicker';
 import { registerBackgroundTask, unregisterBackgroundTask } from '../../utils/backgroundLinkChecker';
-import { cancelAllReminders } from '../../utils/notificationScheduler';
+import { cancelAllReminders, scheduleCatchupForExistingLinks } from '../../utils/notificationScheduler';
+import { getLinksWithPendingResurface } from '../../utils/db';
 
 const REMINDER_OPTIONS = [
   { key: 'tomorrow', emoji: '☀️', labelKey: 'tomorrow' as const },
@@ -24,6 +31,7 @@ export default function ProfileScreen() {
   const T = useTheme();
   const { t } = useTranslation();
   const [languagePickerVisible, setLanguagePickerVisible] = useState(false);
+  const [user, setUser] = useState<User | null>(null);
 
   const [healthChecks, setHealthChecks] = useState(true);
   const [deadLinkAlerts, setDeadLinkAlerts] = useState(true);
@@ -45,6 +53,21 @@ export default function ProfileScreen() {
     })();
   }, []);
 
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setUser(session?.user ?? null);
+    });
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null);
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  const handleSignOut = async () => {
+    await unregisterPushToken();
+    await supabase.auth.signOut();
+  };
+
   const handleHealthChecksToggle = async (val: boolean) => {
     setHealthChecks(val);
     await AsyncStorage.setItem('settings_bg_checks_enabled', val ? 'true' : 'false');
@@ -63,19 +86,17 @@ export default function ProfileScreen() {
     await AsyncStorage.setItem('settings_resurface_reminders_enabled', val ? 'true' : 'false');
     if (!val) {
       await cancelAllReminders();
+    } else {
+      const pending = await getLinksWithPendingResurface(new Date().toISOString());
+      if (pending.length > 0) {
+        await scheduleCatchupForExistingLinks(pending);
+      }
     }
   };
 
   const handleDeadLinkAlertsToggle = async (val: boolean) => {
     setDeadLinkAlerts(val);
     await AsyncStorage.setItem('settings_deadlink_notifications_enabled', val ? 'true' : 'false');
-  };
-
-  const cycleDefaultReminder = async () => {
-    const currentIdx = REMINDER_OPTIONS.findIndex(o => o.key === defaultReminder);
-    const next = REMINDER_OPTIONS[(currentIdx + 1) % REMINDER_OPTIONS.length];
-    setDefaultReminder(next.key);
-    await AsyncStorage.setItem('settings_default_reminder', next.key);
   };
 
   const handleDefaultIgnoreToggle = async (val: boolean) => {
@@ -89,22 +110,63 @@ export default function ProfileScreen() {
     { key: 'system', emoji: '⚙️', labelKey: 'system' },
   ];
 
-  const cycleThemeMode = async () => {
-    const currentIdx = THEME_OPTIONS.findIndex(o => o.key === themeMode);
-    const next = THEME_OPTIONS[(currentIdx + 1) % THEME_OPTIONS.length];
-    setThemeMode(next.key);
-    await setAppTheme(next.key);
+  const handleThemeChange = async (v: string) => {
+    const mode = v as ThemeMode;
+    setThemeMode(mode);
+    await setAppTheme(mode);
   };
 
-  const currentTheme = THEME_OPTIONS.find(o => o.key === themeMode);
-
-  const currentReminder = REMINDER_OPTIONS.find(o => o.key === defaultReminder);
+  const handleReminderChange = async (v: string) => {
+    setDefaultReminder(v);
+    await AsyncStorage.setItem('settings_default_reminder', v);
+  };
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: T.canvas }} edges={['top']}>
       <ScrollView contentContainerStyle={{ paddingBottom: 0 }}>
         <LargeTitle title={t('profile.title')} />
-        <ProfileCard name="Piyush" email="piyush@example.com" badge={t('profile.pro')} />
+        {user?.email ? (
+          <ProfileCard name={user.email.split('@')[0]} email={user.email} badge={t('profile.pro')} />
+        ) : (
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={() => router.push('/auth' as any)}
+            style={{
+              marginHorizontal: 16,
+              marginVertical: 12,
+              padding: 16,
+              borderRadius: 16,
+              backgroundColor: T.surface,
+              borderWidth: 1,
+              borderColor: T.hairline,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 14,
+            }}
+          >
+            <View
+              style={{
+                width: 48,
+                height: 48,
+                borderRadius: 24,
+                backgroundColor: 'rgba(139,92,246,0.18)',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Ionicons name="cloud-outline" size={24} color={T.violetBright} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 16, fontWeight: '700', color: T.ink, letterSpacing: -0.2 }}>
+                Sign in for cloud sync & notifications
+              </Text>
+              <Text style={{ fontSize: 13, color: T.ink2, marginTop: 3 }}>
+                Get cross-device push notifications.
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={T.ink3} />
+          </TouchableOpacity>
+        )}
 
         <SettingsCard title={t('profile.sections.preferences')}>
           <SettingsRow
@@ -115,7 +177,20 @@ export default function ProfileScreen() {
             right="chevron"
             onPress={() => setLanguagePickerVisible(true)}
           />
-          <SettingsRow icon="sunny-outline" iconBg={T.violet} iconColor="#fff" title={t('profile.appearance')} description={t('profile.themeOptions.description')} type="picker" pickerLabel={`${currentTheme?.emoji} ${t(`profile.themeOptions.${currentTheme?.labelKey}` as any)}`} onPickerPress={cycleThemeMode} />
+          <SettingsDropdown
+            icon="sunny-outline"
+            iconBg={T.violet}
+            iconColor="#fff"
+            title={t('profile.appearance')}
+            description={t('profile.themeOptions.description')}
+            data={THEME_OPTIONS.map((o) => ({
+              value: o.key,
+              label: t(`profile.themeOptions.${o.labelKey}` as any),
+              emoji: o.emoji,
+            }))}
+            value={themeMode}
+            onChange={handleThemeChange}
+          />
           <SettingsRow icon="folder-outline" iconBg={T.violetDeep} iconColor="#fff" title={t('profile.defaultCollection')} right="chevron" />
           <SettingsRow icon="funnel-outline" iconBg={T.warn} iconColor="#fff" title={t('profile.defaultSort')} right="chevron" />
         </SettingsCard>
@@ -154,15 +229,19 @@ export default function ProfileScreen() {
         </SettingsCard>
 
         <SettingsCard title={t('settings.sections.saveDefaults')}>
-          <SettingsRow
+          <SettingsDropdown
             icon="alarm-outline"
             iconBg={T.warn}
             iconColor="#fff"
             title={t('settings.defaultReminder.label')}
             description={t('settings.defaultReminder.description')}
-            type="picker"
-            pickerLabel={`${currentReminder?.emoji} ${t(`settings.defaultReminder.options.${currentReminder?.labelKey}` as any)}`}
-            onPickerPress={cycleDefaultReminder}
+            data={REMINDER_OPTIONS.map((o) => ({
+              value: o.key,
+              label: t(`settings.defaultReminder.options.${o.labelKey}` as any),
+              emoji: o.emoji,
+            }))}
+            value={defaultReminder}
+            onChange={handleReminderChange}
           />
           <SettingsRow
             icon="eye-off-outline"
@@ -181,13 +260,15 @@ export default function ProfileScreen() {
           <SettingsRow icon={"upload-outline" as any} iconBg={'#F97316'} iconColor="#fff" title={t('profile.importData')} right="chevron" />
         </SettingsCard>
 
-        <View style={{ alignItems: 'center', paddingVertical: 16 }}>
-          <TouchableOpacity activeOpacity={0.7}>
-            <Text style={{ fontSize: 15, fontWeight: '500', color: T.dead }}>
-              {t('profile.signOut')}
-            </Text>
-          </TouchableOpacity>
-        </View>
+        {user && (
+          <View style={{ alignItems: 'center', paddingVertical: 16 }}>
+            <TouchableOpacity activeOpacity={0.7} onPress={handleSignOut}>
+              <Text style={{ fontSize: 15, fontWeight: '500', color: T.dead }}>
+                {t('profile.signOut')}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
 
         <View style={{ alignItems: 'center', paddingBottom: 24 }}>
           <Text style={{ fontSize: 12, color: T.ink3 }}>LinkVerse {t('profile.version')}</Text>

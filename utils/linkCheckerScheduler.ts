@@ -15,6 +15,7 @@ const BATCH_SIZE = 5;
 const INITIAL_DELAY_MS = 1000;
 const BACKOFF_MULTIPLIER = 2;
 
+
 export async function checkStaleLinks(options: {
   now: Date;
   deadlineMs: number;
@@ -42,7 +43,6 @@ export async function checkStaleLinks(options: {
   let newDeadCount = 0;
   let totalChecked = 0;
   let delayMs = INITIAL_DELAY_MS;
-  const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 
   for (let i = 0; i < stale.length; i += BATCH_SIZE) {
     if (Date.now() > deadline) break;
@@ -53,17 +53,13 @@ export async function checkStaleLinks(options: {
         try {
           const { status, errorDetail } = await checkUrlStatus(link.url);
           const statusChanged = (link.status ?? 'unknown') !== status;
-          const lastChecked = link.lastCheckedAt ? new Date(link.lastCheckedAt).getTime() : 0;
-          const longOverdue = now.getTime() - lastChecked > THIRTY_DAYS_MS;
 
-          if (statusChanged || longOverdue) {
-            const changes: Partial<Link> = { lastCheckedAt: new Date().toISOString() };
-            if (statusChanged) {
-              changes.status = status;
-              changes.errorDetail = errorDetail;
-            }
-            await updateLink(link.id, changes);
+          const changes: Partial<Link> = { lastCheckedAt: new Date().toISOString() };
+          if (statusChanged) {
+            changes.status = status;
+            changes.errorDetail = errorDetail;
           }
+          await updateLink(link.id, changes);
 
           if (status === 'dead' && link.status !== 'dead') newDeadCount++;
           totalChecked++;

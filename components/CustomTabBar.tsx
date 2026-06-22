@@ -53,7 +53,7 @@ export default function CustomTabBar({ state, descriptors, navigation }: any) {
   }), [T]);
 
   return (
-    <View style={{ paddingBottom: insets.bottom + 8, paddingHorizontal: 16, paddingTop: 10 }}>
+    <View style={{ paddingBottom: insets.bottom + 8, paddingHorizontal: 16, paddingTop: 10, backgroundColor: T.screen }}>
       <BlurView
         intensity={80}
         tint="dark"

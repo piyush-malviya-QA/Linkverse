@@ -38,7 +38,8 @@ function classifyStatus(httpStatus: number): {
   if (httpStatus === 403) return { status: 'unknown', isAuthGated: true, errorDetail: 'bot_blocked' };
   if (httpStatus === 429) return { status: 'unknown', isAuthGated: true, errorDetail: 'rate_limited' };
   if (httpStatus === 400) return { status: 'unknown', isAuthGated: false, errorDetail: 'bad_request' };
-  if (httpStatus === 404 || httpStatus === 410 || httpStatus >= 500) return { status: 'dead', isAuthGated: false };
+  if (httpStatus === 404 || httpStatus === 410) return { status: 'dead', isAuthGated: false };
+  if (httpStatus >= 500) return { status: 'unknown', isAuthGated: false, errorDetail: 'connection_failed' };
   if (httpStatus >= 200 && httpStatus < 400) {
     return { status: 'ok', isAuthGated: false };
   }

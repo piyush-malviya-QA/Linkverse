@@ -25,7 +25,8 @@ export function useThemeSetup() {
 export async function setAppTheme(mode: ThemeMode): Promise<void> {
   await AsyncStorage.setItem(STORAGE_KEY, mode);
   if (mode === 'system') {
-    Appearance.setColorScheme(null as unknown as 'light');
+    const sys = Appearance.getColorScheme() ?? 'light';
+    Appearance.setColorScheme(sys);
   } else {
     Appearance.setColorScheme(mode);
   }

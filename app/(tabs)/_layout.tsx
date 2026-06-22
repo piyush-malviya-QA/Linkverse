@@ -15,7 +15,7 @@ export default function TabLayout() {
     <PaperProvider theme={theme}>
       <Tabs
         tabBar={(props) => <CustomTabBar {...props} />}
-        screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: T.canvas } }}
+        screenOptions={{ headerShown: false }}
       >
         <Tabs.Screen name="index" options={{ title: i18n.t('tabs.library') }} />
         <Tabs.Screen name="collections" options={{ title: i18n.t('tabs.collections') }} />

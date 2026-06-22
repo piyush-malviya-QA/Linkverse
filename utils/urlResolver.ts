@@ -19,7 +19,7 @@ const SHORTENER_DOMAINS = new Set([
     'wp.me',
 ]);
 
-const FIRST_ATTEMPT_TIMEOUT_MS = 5000;
+const FIRST_ATTEMPT_TIMEOUT_MS = 8000;
 const RETRY_TIMEOUT_MS = 10000;
 const BODY_CHECK_MAX_BYTES = 8192;
 const BODY_CHECK_MIN_LEN = 200;
@@ -53,8 +53,11 @@ function evaluateStatus(code: number): {
     if (code === 429) {
         return { status: 'unknown', httpStatus: code, isAuthGated: true, errorDetail: 'rate_limited' };
     }
-    if (code === 404 || code === 410 || code >= 500) {
+    if (code === 404 || code === 410) {
         return { status: 'dead', httpStatus: code, isAuthGated: false };
+    }
+    if (code >= 500) {
+        return { status: 'unknown', httpStatus: code, isAuthGated: false, errorDetail: 'connection_failed' };
     }
     if (code >= 200 && code < 400) {
         return { status: 'ok', httpStatus: code, isAuthGated: false };

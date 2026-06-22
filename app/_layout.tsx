@@ -20,6 +20,8 @@ import './quicksaveEntry';
 import { useThemeSetup } from '../hooks/useTheme';
 import { setupDeepLinking, setupShareIntents } from '../utils/shareHandler';
 import { initDb, getLinksWithPendingResurface } from '../utils/db';
+import { supabase } from '../utils/supabase';
+import { registerPushToken } from '../utils/pushTokens';
 import { registerBackgroundTask } from '../utils/backgroundLinkChecker';
 import { scheduleCatchupForExistingLinks } from '../utils/notificationScheduler';
 import * as Sentry from '@sentry/react-native';
@@ -110,6 +112,19 @@ export default Sentry.wrap(function RootLayout() {
     requestNotificationPermission().catch(() => {});
     requestBackgroundTaskPermission().catch(() => {});
 
+    // Restore Supabase session and register the push token if already signed in.
+    supabase.auth
+      .getSession()
+      .then(({ data: { session } }) => {
+        if (session) registerPushToken().catch(console.error);
+      })
+      .catch(console.error);
+
+    // Re-register on each sign-in (covers sign-in from the auth/onboarding screens).
+    const { data: authSub } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_IN' && session) registerPushToken().catch(console.error);
+    });
+
     const responseSub = Notifications?.addNotificationResponseReceivedListener(response => {
       const data = response.notification.request.content.data as {
         type: 'success' | 'duplicate' | 'failure' | 'resurface' | 'reminder' | 'deadLinks';
@@ -145,6 +160,7 @@ export default Sentry.wrap(function RootLayout() {
     return () => {
       clearTimeout(timer);
       responseSub?.remove();
+      authSub?.subscription.unsubscribe();
     };
   }, []);
 
@@ -172,6 +188,8 @@ export default Sentry.wrap(function RootLayout() {
         <GestureHandlerRootView style={styles.root}>
           <Stack screenOptions={{ headerShown: false }}>
             <Stack.Screen name="index" options={{ headerShown: false }} />
+            <Stack.Screen name="onboarding" options={{ headerShown: false }} />
+            <Stack.Screen name="auth" options={{ headerShown: false, presentation: 'modal' }} />
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
             <Stack.Screen name="links/[id]" options={{ headerShown: false, animation: 'fade' }} />
             <Stack.Screen name="quicksave" options={{ headerShown: false }} />

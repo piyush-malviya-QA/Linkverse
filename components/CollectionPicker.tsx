@@ -3,9 +3,7 @@ import {
   ActivityIndicator,
   Keyboard,
   KeyboardAvoidingView,
-  Modal,
   Platform,
-  Pressable,
   StyleSheet,
   Text,
   TextInput,
@@ -19,6 +17,7 @@ import { useTheme } from '../hooks/useTheme';
 import { Collection } from '../interfaces/interfaces';
 import { getCollections, createCollection } from '../utils/db';
 import { useSafeInsets } from '../utils/responsive';
+import { SwipeableSheet } from './SwipeableSheet';
 
 const COLLECTION_ICONS = ['📚', '🧪', '🎨', '📥', '📁', '🗂️', '🔖', '💡', '🎯', '📦'];
 
@@ -109,30 +108,13 @@ export function CollectionPicker({ selectedId, onSelect }: CollectionPickerProps
       fontWeight: '400',
     },
 
-    // Modal overlay
-    overlay: {
-      flex: 1,
-      justifyContent: 'flex-end',
-    },
-    backdrop: {
-      ...StyleSheet.absoluteFillObject,
-    },
-    sheetContainer: {
-      width: '100%',
-      backgroundColor: T.screen,
-      borderTopLeftRadius: 12,
-      borderTopRightRadius: 12,
-    },
     sheet: {
       backgroundColor: T.screen,
       borderTopLeftRadius: 12,
       borderTopRightRadius: 12,
       paddingHorizontal: 16,
-      paddingBottom: 20,
-      maxHeight: '75%',
+      paddingBottom: Math.max(20, bottom),
     },
-
-    // Handle
     handle: {
       width: 36,
       height: 4,
@@ -142,8 +124,6 @@ export function CollectionPicker({ selectedId, onSelect }: CollectionPickerProps
       marginTop: 10,
       marginBottom: 14,
     },
-
-    // Header
     sheetHeader: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -166,8 +146,6 @@ export function CollectionPicker({ selectedId, onSelect }: CollectionPickerProps
       color: T.violet,
       fontWeight: '500',
     },
-
-    // New collection inline form
     newRow: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -193,14 +171,10 @@ export function CollectionPicker({ selectedId, onSelect }: CollectionPickerProps
       paddingHorizontal: 4,
       paddingVertical: 2,
     },
-
-    // Loading
     loading: {
       paddingVertical: 40,
       alignItems: 'center',
     },
-
-    // List
     listContainer: {
       paddingBottom: 8,
     },
@@ -238,7 +212,7 @@ export function CollectionPicker({ selectedId, onSelect }: CollectionPickerProps
       width: 24,
       textAlign: 'center',
     },
-  }), [T]);
+  }), [T, bottom]);
 
   const getIcon = (index: number) => COLLECTION_ICONS[index % COLLECTION_ICONS.length];
 
@@ -269,132 +243,119 @@ export function CollectionPicker({ selectedId, onSelect }: CollectionPickerProps
         <Ionicons name="chevron-forward" size={12} color={T.ink3} />
       </TouchableOpacity>
 
-      <Modal
+      <SwipeableSheet
         visible={visible}
-        animationType="slide"
-        transparent
-        onRequestClose={close}
+        onClose={close}
+        backdropOpacity={0.4}
+        sheetStyle={styles.sheet}
       >
-        <View style={styles.overlay}>
-          <Pressable style={styles.backdrop} onPress={close} />
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        >
+          <View style={styles.handle} />
 
-          <KeyboardAvoidingView
-            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-            style={[styles.sheetContainer, { paddingBottom: Math.max(20, bottom) }]}
-          >
-            <View style={styles.sheet}>
-              {/* Handle */}
-              <View style={styles.handle} />
+          <View style={styles.sheetHeader}>
+            <Text style={styles.sheetTitle}>{t('components.collectionPicker.chooseCollection')}</Text>
+            {!showNewInput && (
+              <TouchableOpacity
+                onPress={() => setShowNewInput(true)}
+                style={styles.newBtn}
+                activeOpacity={0.6}
+              >
+                <Ionicons name="add" size={13} color={T.violet} />
+                <Text style={styles.newBtnText}>{t('components.collectionPicker.new')}</Text>
+              </TouchableOpacity>
+            )}
+          </View>
 
-              {/* Header */}
-              <View style={styles.sheetHeader}>
-                <Text style={styles.sheetTitle}>{t('components.collectionPicker.chooseCollection')}</Text>
-                {!showNewInput && (
-                  <TouchableOpacity
-                    onPress={() => setShowNewInput(true)}
-                    style={styles.newBtn}
-                    activeOpacity={0.6}
-                  >
-                    <Ionicons name="add" size={13} color={T.violet} />
-                    <Text style={styles.newBtnText}>{t('components.collectionPicker.new')}</Text>
-                  </TouchableOpacity>
-                )}
-              </View>
-
-              {/* Inline creation form */}
-              {showNewInput && (
-                <View style={styles.newRow}>
-                  <TextInput
-                    value={newName}
-                    onChangeText={setNewName}
-                    onSubmitEditing={handleCreate}
-                    placeholder={t('common.collectionName')}
-                    placeholderTextColor={T.ink3}
-                    autoFocus
-                    style={styles.newInput}
-                    editable={!creating}
-                  />
-                  <Button label={creating ? t('components.collectionPicker.creating') : t('components.collectionPicker.create')} variant="primary" disabled={creating || !newName.trim()} loading={creating} onPress={handleCreate} />
-                  <TouchableOpacity
-                    onPress={() => {
-                      setShowNewInput(false);
-                      setNewName('');
-                    }}
-                    style={styles.cancelNewBtn}
-                    hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
-                  >
-                    <Ionicons name="close" size={14} color={T.ink2} />
-                  </TouchableOpacity>
-                </View>
-              )}
-
-              {/* Options list */}
-              {loading ? (
-                <View style={styles.loading}>
-                  <ActivityIndicator size="small" color={T.violet} />
-                </View>
-              ) : (
-                <View style={styles.listContainer}>
-                  {/* No collection option */}
-                  <Pressable
-                    style={[
-                      styles.option,
-                      selectedId === null && styles.optionSelected,
-                    ]}
-                    onPress={() => {
-                      onSelect(null);
-                      close();
-                    }}
-                  >
-                    <View style={styles.noIconBox}>
-                      <Ionicons name="close" size={12} color={T.ink2} />
-                    </View>
-                    <Text style={styles.optionText}>{t('components.collectionPicker.noCollection')}</Text>
-                    {selectedId === null && (
-                      <Ionicons
-                        name="checkmark"
-                        size={14}
-                        color={T.violet}
-                      />
-                    )}
-                  </Pressable>
-
-                  {/* Collection items */}
-                  {collections.map((col, idx) => (
-                    <Pressable
-                      key={col.id}
-                      style={[
-                        styles.option,
-                        selectedId === col.id && styles.optionSelected,
-                      ]}
-                      onPress={() => {
-                        onSelect(col.id);
-                        close();
-                      }}
-                    >
-                      <Text style={styles.collectionIcon}>
-                        {getIcon(idx)}
-                      </Text>
-                      <Text
-                        style={[styles.optionText, styles.optionName]}
-                      >
-                        {col.name}
-                      </Text>
-                      {selectedId === col.id && (
-                        <Ionicons
-                          name="checkmark"
-                          size={14}
-                          color={T.violet}
-                        />
-                      )}
-                    </Pressable>
-                  ))}
-                </View>
-              )}
+          {showNewInput && (
+            <View style={styles.newRow}>
+              <TextInput
+                value={newName}
+                onChangeText={setNewName}
+                onSubmitEditing={handleCreate}
+                placeholder={t('common.collectionName')}
+                placeholderTextColor={T.ink3}
+                autoFocus
+                style={styles.newInput}
+                editable={!creating}
+              />
+              <Button label={creating ? t('components.collectionPicker.creating') : t('components.collectionPicker.create')} variant="primary" disabled={creating || !newName.trim()} loading={creating} onPress={handleCreate} />
+              <TouchableOpacity
+                onPress={() => {
+                  setShowNewInput(false);
+                  setNewName('');
+                }}
+                style={styles.cancelNewBtn}
+                hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+              >
+                <Ionicons name="close" size={14} color={T.ink2} />
+              </TouchableOpacity>
             </View>
-          </KeyboardAvoidingView>
-        </View>
-      </Modal>
+          )}
+
+          {loading ? (
+            <View style={styles.loading}>
+              <ActivityIndicator size="small" color={T.violet} />
+            </View>
+          ) : (
+            <View style={styles.listContainer}>
+              <TouchableOpacity
+                style={[
+                  styles.option,
+                  selectedId === null && styles.optionSelected,
+                ]}
+                onPress={() => {
+                  onSelect(null);
+                  close();
+                }}
+              >
+                <View style={styles.noIconBox}>
+                  <Ionicons name="close" size={12} color={T.ink2} />
+                </View>
+                <Text style={styles.optionText}>{t('components.collectionPicker.noCollection')}</Text>
+                {selectedId === null && (
+                  <Ionicons
+                    name="checkmark"
+                    size={14}
+                    color={T.violet}
+                  />
+                )}
+              </TouchableOpacity>
+
+              {collections.map((col, idx) => (
+                <TouchableOpacity
+                  key={col.id}
+                  style={[
+                    styles.option,
+                    selectedId === col.id && styles.optionSelected,
+                  ]}
+                  onPress={() => {
+                    onSelect(col.id);
+                    close();
+                  }}
+                >
+                  <Text style={styles.collectionIcon}>
+                    {getIcon(idx)}
+                  </Text>
+                  <Text
+                    style={[styles.optionText, styles.optionName]}
+                  >
+                    {col.name}
+                  </Text>
+                  {selectedId === col.id && (
+                    <Ionicons
+                      name="checkmark"
+                      size={14}
+                      color={T.violet}
+                    />
+                  )}
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
+        </KeyboardAvoidingView>
+      </SwipeableSheet>
     </>
   );
 }

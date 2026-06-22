@@ -1,12 +1,12 @@
-import React, { useState, useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
-  View, Text, TouchableOpacity, Modal, Pressable,
-  TextInput, StyleSheet, FlatList,
+  Text, TouchableOpacity, View, StyleSheet, TextInput, FlatList, Pressable,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../hooks/useTheme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SwipeableSheet } from './SwipeableSheet';
 
 interface FilterOption {
   id: string;
@@ -43,6 +43,11 @@ export function FilterDropdown({ label, icon, options, selectedId, onSelect }: F
     setSearchText('');
   };
 
+  const close = () => {
+    setVisible(false);
+    setSearchText('');
+  };
+
   const styles = useMemo(() => StyleSheet.create({
     trigger: {
       flexDirection: 'row', alignItems: 'center', gap: 6,
@@ -52,11 +57,9 @@ export function FilterDropdown({ label, icon, options, selectedId, onSelect }: F
     triggerSelected: { borderColor: T.violet, backgroundColor: 'rgba(124,58,237,0.15)' },
     triggerText: { fontSize: 13, color: T.ink3, flex: 1 },
     triggerTextSelected: { color: T.violet, fontWeight: '500' },
-    overlay: { flex: 1, justifyContent: 'flex-end' },
-    backdrop: { ...StyleSheet.absoluteFillObject },
     sheet: {
       backgroundColor: T.screen, borderTopLeftRadius: 12, borderTopRightRadius: 12,
-      paddingHorizontal: 16, maxHeight: '60%',
+      paddingHorizontal: 16, paddingBottom: Math.max(20, insets.bottom),
     },
     handle: {
       width: 36, height: 4, backgroundColor: T.hairlineStrong,
@@ -81,7 +84,7 @@ export function FilterDropdown({ label, icon, options, selectedId, onSelect }: F
     optionSubtitle: { fontSize: 12, color: T.ink3, marginTop: 2 },
     empty: { paddingVertical: 32, alignItems: 'center' },
     emptyText: { fontSize: 14, color: T.ink3 },
-  }), [T]);
+  }), [T, insets.bottom]);
 
   return (
     <>
@@ -101,63 +104,62 @@ export function FilterDropdown({ label, icon, options, selectedId, onSelect }: F
         )}
       </TouchableOpacity>
 
-      <Modal visible={visible} animationType="slide" transparent onRequestClose={() => { setVisible(false); setSearchText(''); }}>
-        <View style={styles.overlay}>
-          <Pressable style={styles.backdrop} onPress={() => { setVisible(false); setSearchText(''); }} />
-          <View style={[styles.sheet, { paddingBottom: Math.max(20, insets.bottom) }]}>
-            <View style={styles.handle} />
-            <Text style={styles.title}>{label}</Text>
+      <SwipeableSheet
+        visible={visible}
+        onClose={close}
+        backdropOpacity={0.4}
+        sheetStyle={styles.sheet}
+      >
+        <View style={styles.handle} />
+        <Text style={styles.title}>{label}</Text>
 
-            <View style={styles.searchContainer}>
-              <Ionicons name="search" size={16} color={T.ink3} />
-              <TextInput
-                value={searchText}
-                onChangeText={setSearchText}
-                placeholder={t('components.filterDropdown.search')}
-                placeholderTextColor={T.ink3}
-                style={styles.searchInput}
-                autoCapitalize="none"
-                autoFocus
-              />
-              {searchText.length > 0 && (
-                <TouchableOpacity onPress={() => setSearchText('')}>
-                  <Ionicons name="close-circle" size={16} color={T.ink3} />
-                </TouchableOpacity>
-              )}
-            </View>
-
-            <TouchableOpacity
-              style={[styles.option, selectedId === null && styles.optionSelected]}
-              onPress={() => handleSelect(null)}
-            >
-              <Text style={[styles.optionText, selectedId === null && styles.optionTextSelected]}>{t('components.filterDropdown.all')}</Text>
-              {selectedId === null && <Ionicons name="checkmark" size={16} color={T.violet} />}
+        <View style={styles.searchContainer}>
+          <Ionicons name="search" size={16} color={T.ink3} />
+          <TextInput
+            value={searchText}
+            onChangeText={setSearchText}
+            placeholder={t('components.filterDropdown.search')}
+            placeholderTextColor={T.ink3}
+            style={styles.searchInput}
+            autoCapitalize="none"
+            autoFocus
+          />
+          {searchText.length > 0 && (
+            <TouchableOpacity onPress={() => setSearchText('')}>
+              <Ionicons name="close-circle" size={16} color={T.ink3} />
             </TouchableOpacity>
-
-            <FlatList
-              data={filtered}
-              keyExtractor={item => item.id}
-              renderItem={({ item }) => (
-                <TouchableOpacity
-                  style={[styles.option, selectedId === item.id && styles.optionSelected]}
-                  onPress={() => handleSelect(item.id)}
-                >
-                  <View style={styles.optionContent}>
-                    <Text style={styles.optionText} numberOfLines={1}>{item.label}</Text>
-                    {item.subtitle && <Text style={styles.optionSubtitle} numberOfLines={1}>{item.subtitle}</Text>}
-                  </View>
-                  {selectedId === item.id && <Ionicons name="checkmark" size={16} color={T.violet} />}
-                </TouchableOpacity>
-              )}
-              ListEmptyComponent={
-                <View style={styles.empty}><Text style={styles.emptyText}>{t('components.filterDropdown.noResults')}</Text></View>
-              }
-              style={styles.list}
-            />
-          </View>
+          )}
         </View>
-      </Modal>
+
+        <TouchableOpacity
+          style={[styles.option, selectedId === null && styles.optionSelected]}
+          onPress={() => handleSelect(null)}
+        >
+          <Text style={[styles.optionText, selectedId === null && styles.optionTextSelected]}>{t('components.filterDropdown.all')}</Text>
+          {selectedId === null && <Ionicons name="checkmark" size={16} color={T.violet} />}
+        </TouchableOpacity>
+
+        <FlatList
+          data={filtered}
+          keyExtractor={item => item.id}
+          renderItem={({ item }) => (
+            <TouchableOpacity
+              style={[styles.option, selectedId === item.id && styles.optionSelected]}
+              onPress={() => handleSelect(item.id)}
+            >
+              <View style={styles.optionContent}>
+                <Text style={styles.optionText} numberOfLines={1}>{item.label}</Text>
+                {item.subtitle && <Text style={styles.optionSubtitle} numberOfLines={1}>{item.subtitle}</Text>}
+              </View>
+              {selectedId === item.id && <Ionicons name="checkmark" size={16} color={T.violet} />}
+            </TouchableOpacity>
+          )}
+          ListEmptyComponent={
+            <View style={styles.empty}><Text style={styles.emptyText}>{t('components.filterDropdown.noResults')}</Text></View>
+          }
+          style={styles.list}
+        />
+      </SwipeableSheet>
     </>
   );
 }
-

@@ -259,7 +259,8 @@ export default function AddLink() {
       }
 
       showSnack(t('addLink.saved'));
-      if (resurfaceEnabled && linkToSave.resurfaceEnabled && linkToSave.nextResurfaceAt) {
+      const globalRemindersEnabled = await AsyncStorage.getItem('settings_resurface_reminders_enabled');
+      if (globalRemindersEnabled !== 'false' && resurfaceEnabled && linkToSave.resurfaceEnabled && linkToSave.nextResurfaceAt) {
         scheduleLinkReminder(linkToSave).catch(() => {});
       }
       clearAll();
