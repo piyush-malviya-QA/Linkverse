@@ -481,7 +481,7 @@ export async function findByUrl(url: string): Promise<Link | null> {
   return result;
 }
 
-export async function saveLink(link: Link, _source: 'local' | 'remote' = 'local'): Promise<boolean> {
+export async function saveLink(link: Link): Promise<boolean> {
   const db = await getDb();
   const result = await db.runAsync(
     `INSERT OR IGNORE INTO links
@@ -518,9 +518,6 @@ export async function saveLink(link: Link, _source: 'local' | 'remote' = 'local'
     ]
   );
   const inserted = (result.changes ?? 0) > 0;
-  if (inserted && _source === 'local') {
-    try { (await import('./yjs/syncMirror')).getSyncMirror().onLocalSave(link) } catch { /* sync not initialized */ }
-  }
   return inserted;
 }
 
@@ -575,11 +572,6 @@ export async function saveLinkWithDuplicateCheck(link: Link): Promise<{ success:
     outcome = { success: (result.changes ?? 0) > 0, duplicate: false };
     console.log('[saveLinkWithDuplicateCheck] ✓ saved, changes:', result.changes);
   });
-  // Mirror the new link into the Y.Doc so it syncs out to paired devices.
-  // (saveLink does this at its own call site; this path needs it too.)
-  if (outcome.success) {
-    try { (await import('./yjs/syncMirror')).getSyncMirror().onLocalSave(link) } catch { /* sync not initialized */ }
-  }
   return outcome;
 }
 
@@ -635,13 +627,11 @@ export async function updateLink(id: string, changes: Partial<Link>): Promise<vo
   if (setClauses.length === 0) return;
   values.push(id);
   await db.runAsync(`UPDATE links SET ${setClauses.join(', ')} WHERE id = ?`, values);
-  try { (await import('./yjs/syncMirror')).getSyncMirror().onLocalUpdate(id, changes) } catch { /* sync not initialized */ }
 }
 
 export async function deleteLink(id: string): Promise<void> {
   const db = await getDb();
   await db.runAsync('DELETE FROM links WHERE id = ?', [id]);
-  try { (await import('./yjs/syncMirror')).getSyncMirror().onLocalDelete(id) } catch { /* sync not initialized */ }
 }
 
 export async function deleteLinks(ids: string[]): Promise<void> {
@@ -649,11 +639,6 @@ export async function deleteLinks(ids: string[]): Promise<void> {
   const db = await getDb();
   const placeholders = ids.map(() => '?').join(', ');
   await db.runAsync(`DELETE FROM links WHERE id IN (${placeholders})`, ids);
-  // Mirror each deletion into the Y.Doc so bulk deletes sync out too.
-  try {
-    const mirror = (await import('./yjs/syncMirror')).getSyncMirror();
-    for (const id of ids) mirror.onLocalDelete(id);
-  } catch { /* sync not initialized */ }
 }
 
 export async function getCollectionById(id: string): Promise<Collection | null> {
@@ -699,7 +684,6 @@ export async function createCollection(name: string, color?: string): Promise<Co
     [id, name.trim(), color ?? null, sortOrder, createdAt]
   );
   const collection = { id, name: name.trim(), color, sortOrder, createdAt };
-  try { (await import('./yjs/syncMirror')).getSyncMirror().onLocalCollectionCreate(collection) } catch { /* sync not initialized */ }
   return collection;
 }
 

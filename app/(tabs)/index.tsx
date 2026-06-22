@@ -2,7 +2,6 @@ import { useIsFocused } from '@react-navigation/native';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { getLinks, updateLink, deleteLink } from '../../utils/db';
-import { ydoc } from '../../utils/yjs/ydoc';
 import { Alert, AppState, FlatList, Text, View, Linking, Share } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -256,16 +255,6 @@ export default function Index() {
       if (state === 'active') fetchLinks();
     });
     return () => sub.remove();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // Refresh whenever a remote sync update lands while this screen is mounted.
-  useEffect(() => {
-    const handler = (_update: Uint8Array, origin: unknown) => {
-      if (origin !== 'local' && origin !== 'seed') fetchLinks();
-    };
-    ydoc.on('update', handler);
-    return () => ydoc.off('update', handler);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

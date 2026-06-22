@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ScrollView, Text, View, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTheme } from '../../hooks/useTheme';
@@ -106,18 +105,6 @@ export default function ProfileScreen() {
       <ScrollView contentContainerStyle={{ paddingBottom: 0 }}>
         <LargeTitle title={t('profile.title')} />
         <ProfileCard name="Piyush" email="piyush@example.com" badge={t('profile.pro')} />
-
-        <SettingsCard title={t('profile.sections.sync')}>
-          <SettingsRow
-            icon="qr-code-outline"
-            iconBg={T.violet}
-            iconColor="#fff"
-            title={t('profile.linkDevice')}
-            description={t('profile.linkDeviceDescription')}
-            right="chevron"
-            onPress={() => router.push('/pairing' as any)}
-          />
-        </SettingsCard>
 
         <SettingsCard title={t('profile.sections.preferences')}>
           <SettingsRow
