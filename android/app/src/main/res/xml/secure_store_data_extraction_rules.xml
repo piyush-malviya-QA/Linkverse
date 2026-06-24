@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<data-extraction-rules>
-  <domain-config>
-    <domain uri="sharedpref">
-      <path-filter excludeGlob="Expo.SecureStore.xml" />
-    </domain>
-  </domain-config>
-</data-extraction-rules>
