@@ -16,6 +16,7 @@ import { router } from 'expo-router';
 import { useTheme } from '../hooks/useTheme';
 import { supabase } from '../utils/supabase';
 import { registerPushToken } from '../utils/pushTokens';
+import { validatePassword } from '../utils/passwordStrength';
 
 type Mode = 'signin' | 'signup';
 
@@ -27,6 +28,8 @@ export default function AuthScreen() {
   const [loading, setLoading] = useState(false);
 
   const isSignUp = mode === 'signup';
+  const pwCheck = validatePassword(password);
+  const submitDisabled = loading || (isSignUp && !pwCheck.valid);
 
   const handleSubmit = async () => {
     const trimmed = email.trim();
@@ -40,7 +43,7 @@ export default function AuthScreen() {
         const { data, error } = await supabase.auth.signUp({
           email: trimmed,
           password,
-          options: { emailRedirectTo: 'https://geassforge.com' },
+          options: { emailRedirectTo: 'https://geassforge.com/functions/v1/auth-callback' },
         });
         if (error) throw error;
         // Empty identities array => the email is already registered (anti-enumeration).
@@ -169,20 +172,37 @@ export default function AuthScreen() {
               paddingVertical: 14,
               fontSize: 16,
               color: T.ink,
-              marginBottom: 24,
+              marginBottom: isSignUp ? 8 : 24,
             }}
           />
 
+          {isSignUp && (
+            <View style={{ marginBottom: 16, gap: 4 }}>
+              <Text style={{ fontSize: 12, color: pwCheck.minLength ? T.ink3 : T.dead }}>
+                {pwCheck.minLength ? '\u2713' : '\u25CB'} At least 12 characters
+              </Text>
+              <Text style={{ fontSize: 12, color: pwCheck.hasUpper ? T.ink3 : T.dead }}>
+                {pwCheck.hasUpper ? '\u2713' : '\u25CB'} At least one uppercase letter
+              </Text>
+              <Text style={{ fontSize: 12, color: pwCheck.hasLower ? T.ink3 : T.dead }}>
+                {pwCheck.hasLower ? '\u2713' : '\u25CB'} At least one lowercase letter
+              </Text>
+              <Text style={{ fontSize: 12, color: pwCheck.hasDigit ? T.ink3 : T.dead }}>
+                {pwCheck.hasDigit ? '\u2713' : '\u25CB'} At least one digit
+              </Text>
+            </View>
+          )}
+
           <TouchableOpacity
             onPress={handleSubmit}
-            disabled={loading}
+            disabled={submitDisabled}
             activeOpacity={0.85}
             style={{
               backgroundColor: T.violet,
               borderRadius: 12,
               paddingVertical: 16,
               alignItems: 'center',
-              opacity: loading ? 0.7 : 1,
+              opacity: submitDisabled ? 0.4 : 1,
             }}
           >
             {loading ? (

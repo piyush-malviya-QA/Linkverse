@@ -27,10 +27,12 @@ class ShareDialogActivity : ReactActivity() {
         if (raw.isNotBlank()) {
             expo.modules.sharemodule.ShareModule.pendingUrl = raw.trim()
         }
-        android.util.Log.d(
-            "ShareDialog",
-            "onCreate hash=${hashCode()} pendingUrl=${expo.modules.sharemodule.ShareModule.pendingUrl}"
-        )
+        if (BuildConfig.DEBUG) {
+            android.util.Log.d(
+                "ShareDialog",
+                "onCreate hash=${hashCode()} pendingUrl=${expo.modules.sharemodule.ShareModule.pendingUrl}"
+            )
+        }
 
         super.onCreate(null)
     }

@@ -1,3 +1,7 @@
+// NOTE: This module decodes HTML entities — it is NOT a security sanitizer.
+// It does not strip tags, scripts, or dangerous attributes. Use `escapeHtml`
+// below if you need to safely render untrusted text in an HTML context.
+
 const ENTITY_MAP: Record<string, string> = {
   '&amp;': '&',
   '&lt;': '<',
@@ -24,4 +28,19 @@ export function decodeHtmlEntities(text: string): string {
     try { return String.fromCodePoint(parseInt(dec, 10)); } catch { return ''; }
   });
   return result;
+}
+
+const ESCAPE_MAP: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#039;',
+};
+
+const ESCAPE_RE = /[&<>"']/g;
+
+export function escapeHtml(text: string): string {
+  if (!text) return text;
+  return text.replace(ESCAPE_RE, ch => ESCAPE_MAP[ch] ?? ch);
 }

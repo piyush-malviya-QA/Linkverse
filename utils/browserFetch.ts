@@ -8,6 +8,8 @@ import {
   getNextSafariIOS,
   getNavigationHeaders,
 } from './userAgentManager';
+import { assertSafeUrl, UnsafeUrlError } from './urlSafety';
+import { log } from './logger';
 
 export interface BrowserFetchOptions {
   method?: 'GET' | 'HEAD';
@@ -53,6 +55,10 @@ export async function browserFetch(
   url: string,
   opts: BrowserFetchOptions = {},
 ): Promise<BrowserFetchResult> {
+  const safety = assertSafeUrl(url);
+  if (!safety.ok) {
+    throw new UnsafeUrlError(safety.reason, url);
+  }
   if (NATIVE_AVAILABLE && BrowserFetchNative) {
     const nativeOpts: BrowserFetchNativeOptions = {
       url,
@@ -64,7 +70,7 @@ export async function browserFetch(
       followRedirects: opts.followRedirects ?? true,
     };
     const result = await BrowserFetchNative.fetch(nativeOpts);
-    console.log('[browserFetch] protocol:', result.negotiatedProtocol, 'url:', url);
+    log('[browserFetch] protocol:', result.negotiatedProtocol, 'url:', url);
     return result;
   }
   return nodeFetchAdapter(url, opts);
@@ -72,6 +78,7 @@ export async function browserFetch(
 
 /** Fire-and-forget: warms DNS+TCP+TLS for a URL during the debounce window. */
 export function preConnect(url: string): void {
+  if (!assertSafeUrl(url).ok) return;
   if (NATIVE_AVAILABLE && BrowserFetchNative && typeof BrowserFetchNative.preConnect === 'function') {
     BrowserFetchNative.preConnect(url).catch(() => {});
   }

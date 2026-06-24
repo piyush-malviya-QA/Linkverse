@@ -14,6 +14,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import validator from 'validator';
 import { analyzeLink } from '../utils/analyzeLink';
+import { assertSafeUrl } from '../utils/urlSafety';
+import { log } from '../utils/logger';
 import { Link } from '../interfaces/interfaces';
 import { generateLinkId } from '../utils/idGenerator';
 import { saveLinkWithDuplicateCheck, getDistinctTags, waitForDb, getCollectionById, findByUrl } from '../utils/db';
@@ -190,11 +192,18 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
       await waitForDb();
 
       const formatted = urlInput.trim().startsWith('http') ? urlInput.trim() : `https://${urlInput.trim()}`;
-      console.log('[quicksave analyze] ▶ input:', formatted);
+      log('[quicksave analyze] ▶ input:', formatted);
 
-      if (!validator.isURL(formatted, { protocols: ['http', 'https'], require_protocol: true })) {
-        console.log('[quicksave analyze] validation failed');
+      if (!validator.isURL(formatted, { protocols: ['https'], require_protocol: true })) {
+        log('[quicksave analyze] validation failed');
         setError(t('quickSave.invalidUrl'));
+        setPhase('idle');
+        return;
+      }
+
+      const safety = assertSafeUrl(formatted);
+      if (!safety.ok) {
+        setError(t('quickSave.privateNetwork'));
         setPhase('idle');
         return;
       }
@@ -228,7 +237,7 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
         favicon: result.favicon,
         createdAt: new Date().toISOString(),
       };
-      console.log('[quicksave analyze] ◀ final data:', JSON.stringify(previewData, null, 2));
+      log('[quicksave analyze] ◀ final data:', JSON.stringify(previewData, null, 2));
 
       setPreview(previewData);
       setPhase('ready');

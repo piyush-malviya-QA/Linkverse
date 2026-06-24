@@ -20,25 +20,32 @@ import './quicksaveEntry';
 import { useThemeSetup } from '../hooks/useTheme';
 import { setupDeepLinking, setupShareIntents } from '../utils/shareHandler';
 import { initDb, getLinksWithPendingResurface } from '../utils/db';
+import { assertSafeUrl } from '../utils/urlSafety';
 import { supabase } from '../utils/supabase';
 import { registerPushToken } from '../utils/pushTokens';
 import { registerBackgroundTask } from '../utils/backgroundLinkChecker';
 import { scheduleCatchupForExistingLinks } from '../utils/notificationScheduler';
 import * as Sentry from '@sentry/react-native';
+import { scrubSentryEvent } from '../utils/sentryScrubber';
 import { Button } from '../components/Button';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+export let sentryOptOut = false;
+export async function refreshSentryOptOut(): Promise<void> {
+  sentryOptOut = (await AsyncStorage.getItem('sentry_opt_out')) === 'true';
+}
 
 Sentry.init({
-  dsn: 'https://77dbcef0fa22d591c2af367ffc8a2492@o4510679574970368.ingest.us.sentry.io/4511369343270912',
+  dsn: process.env.EXPO_PUBLIC_SENTRY_DSN ?? '',
 
-  // Adds more context data to events (IP address, cookies, user, etc.)
-  // For more information, visit: https://docs.sentry.io/platforms/react-native/data-management/data-collected/
-  sendDefaultPii: true,
+  sendDefaultPii: false,
 
-  // Enable Logs
-  enableLogs: true,
+  enableLogs: __DEV__,
 
-  // uncomment the line below to enable Spotlight (https://spotlightjs.com)
-  // spotlight: __DEV__,
+  beforeSend(event) {
+    if (sentryOptOut) return null;
+    return scrubSentryEvent(event);
+  },
 });
 
 Notifications?.setNotificationHandler({
@@ -93,6 +100,7 @@ export default Sentry.wrap(function RootLayout() {
 
   useEffect(() => {
     initLanguage().catch(() => {});
+    refreshSentryOptOut().catch(() => {});
     initDb().then(async (justRanV8) => {
       if (justRanV8) {
         try {
@@ -127,25 +135,33 @@ export default Sentry.wrap(function RootLayout() {
 
     const responseSub = Notifications?.addNotificationResponseReceivedListener(response => {
       const data = response.notification.request.content.data as {
-        type: 'success' | 'duplicate' | 'failure' | 'resurface' | 'reminder' | 'deadLinks';
+        type?: string;
         linkId?: string;
         sharedUrl?: string;
         count?: number;
       };
 
+      const ALLOWED_TYPES = new Set([
+        'success', 'duplicate', 'failure', 'resurface', 'reminder', 'deadLinks',
+      ]);
+      if (!data || typeof data.type !== 'string' || !ALLOWED_TYPES.has(data.type)) return;
+
+      const LINK_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+      const safeLinkId = (id?: string): id is string =>
+        typeof id === 'string' && LINK_ID_RE.test(id);
+
       if (data.type === 'success') {
         router.push('/(tabs)');
-      } else if (data.type === 'duplicate' && data.linkId) {
-        router.push(`/links/${data.linkId}`);
-      } else if (data.type === 'failure' && data.sharedUrl) {
-        router.push({
-          pathname: '/addlink',
-          params: { sharedUrl: data.sharedUrl },
-        });
+      } else if (data.type === 'duplicate') {
+        if (safeLinkId(data.linkId)) router.push({ pathname: '/links/[id]', params: { id: data.linkId } });
+      } else if (data.type === 'failure') {
+        if (typeof data.sharedUrl === 'string' && assertSafeUrl(data.sharedUrl).ok) {
+          router.push({ pathname: '/addlink', params: { sharedUrl: data.sharedUrl } });
+        }
       } else if (data.type === 'resurface') {
         router.push('/resurface' as any);
-      } else if (data.type === 'reminder' && data.linkId) {
-        router.push(`/links/${data.linkId}`);
+      } else if (data.type === 'reminder') {
+        if (safeLinkId(data.linkId)) router.push({ pathname: '/links/[id]', params: { id: data.linkId } });
       } else if (data.type === 'deadLinks') {
         router.push('/deadlinks');
       }

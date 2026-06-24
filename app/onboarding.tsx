@@ -19,6 +19,7 @@ import { router } from 'expo-router';
 import { useTheme } from '../hooks/useTheme';
 import { supabase } from '../utils/supabase';
 import { registerPushToken } from '../utils/pushTokens';
+import { validatePassword } from '../utils/passwordStrength';
 
 type Slide = {
   key: string;
@@ -35,6 +36,7 @@ const SLIDES: Slide[] = [
   { key: 'search', icon: 'search-outline', title: 'Search anything', body: 'Find any link instantly with full-text search and smart filters.' },
   { key: 'resurface', icon: 'sparkles-outline', title: 'Resurface reminders', body: 'Rediscover links you forgot about, surfaced right when they matter.' },
   { key: 'deadlinks', icon: 'pulse-outline', title: 'Dead link checker', body: 'We watch your links in the background and tell you the moment one breaks.' },
+  { key: 'privacy', icon: 'shield-checkmark-outline', title: 'Your data stays yours', body: 'Links are stored locally on your device. Anonymous crash reports help us fix bugs — opt out anytime in Settings.' },
 ];
 
 const AUTH_INDEX = SLIDES.length; // the 8th page is the inline auth step
@@ -67,6 +69,8 @@ export default function OnboardingScreen() {
   }, [index, fade]);
 
   const onAuthStep = index >= AUTH_INDEX;
+  const pwCheck = validatePassword(password);
+  const authSubmitDisabled = loading || (signUpMode && !pwCheck.valid);
 
   // Horizontal swipe to move between pages (disabled on the auth step so it
   // doesn't fight the text inputs).
@@ -100,7 +104,7 @@ export default function OnboardingScreen() {
         const { data, error } = await supabase.auth.signUp({
           email: trimmed,
           password,
-          options: { emailRedirectTo: 'https://geassforge.com' },
+          options: { emailRedirectTo: 'https://geassforge.com/functions/v1/auth-callback' },
         });
         if (error) throw error;
         // Supabase returns a user with an empty identities array when the email
@@ -225,20 +229,37 @@ export default function OnboardingScreen() {
             paddingVertical: 14,
             fontSize: 16,
             color: T.ink,
-            marginBottom: 20,
+            marginBottom: signUpMode ? 8 : 20,
           }}
         />
 
+        {signUpMode && (
+          <View style={{ marginBottom: 16, gap: 4 }}>
+            <Text style={{ fontSize: 12, color: pwCheck.minLength ? T.ink3 : T.dead }}>
+              {pwCheck.minLength ? '\u2713' : '\u25CB'} At least 12 characters
+            </Text>
+            <Text style={{ fontSize: 12, color: pwCheck.hasUpper ? T.ink3 : T.dead }}>
+              {pwCheck.hasUpper ? '\u2713' : '\u25CB'} At least one uppercase letter
+            </Text>
+            <Text style={{ fontSize: 12, color: pwCheck.hasLower ? T.ink3 : T.dead }}>
+              {pwCheck.hasLower ? '\u2713' : '\u25CB'} At least one lowercase letter
+            </Text>
+            <Text style={{ fontSize: 12, color: pwCheck.hasDigit ? T.ink3 : T.dead }}>
+              {pwCheck.hasDigit ? '\u2713' : '\u25CB'} At least one digit
+            </Text>
+          </View>
+        )}
+
         <TouchableOpacity
           onPress={handleAuth}
-          disabled={loading}
+          disabled={authSubmitDisabled}
           activeOpacity={0.85}
           style={{
             backgroundColor: T.violet,
             borderRadius: 12,
             paddingVertical: 16,
             alignItems: 'center',
-            opacity: loading ? 0.7 : 1,
+            opacity: authSubmitDisabled ? 0.4 : 1,
           }}
         >
           {loading ? (

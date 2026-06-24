@@ -1,18 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Crypto from 'expo-crypto';
 
 const APP_ID_KEY = 'linkverse_app_id';
 const USER_COUNTER_KEY = 'linkverse_user_counter';
 
 const createSecureRandomPart = (length: number = 12): string => {
-    const cryptoApi = (globalThis as any).crypto;
-
-    if (cryptoApi?.getRandomValues) {
-        const bytes = new Uint8Array(length);
-        cryptoApi.getRandomValues(bytes);
-        return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('').slice(0, length);
-    }
-
-    return Math.random().toString(36).substring(2, 2 + length);
+    const bytes = Crypto.getRandomValues(new Uint8Array(length));
+    return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('').slice(0, length);
 };
 
 // Generate a unique app ID (runs once per app installation)

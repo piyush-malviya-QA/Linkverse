@@ -2,6 +2,7 @@ import { TTLCache } from './cache';
 import { fetchWithTimeout } from './fetchUtils';
 import { matchesDomain } from './urlUtils';
 import { PLATFORMS } from './platformRegistry';
+import { log } from './logger';
 
 export interface OEmbedResult {
     title: string;
@@ -39,15 +40,15 @@ async function _fetchOEmbed(url: string, platform: NonNullable<ReturnType<typeof
         // downstream callers fall back to HTML metadata instead of pinning
         // the empty result.
         if (!result.title && !result.thumbnail && !result.author) {
-            console.log('[fetchOEmbed] returned: null (empty shell from', platform.name, ')');
+            log('[fetchOEmbed] returned: null (empty shell from', platform.name, ')');
             return null;
         }
 
         cache.set(url, result);
-        console.log('[fetchOEmbed] returned:', JSON.stringify(result));
+        log('[fetchOEmbed] returned:', JSON.stringify(result));
         return result;
     } catch (e) {
-        console.log('[fetchOEmbed] returned: null (error:', e, ')');
+        log('[fetchOEmbed] returned: null (error:', e, ')');
         return null;
     }
 }
@@ -55,7 +56,7 @@ async function _fetchOEmbed(url: string, platform: NonNullable<ReturnType<typeof
 export function fetchOEmbed(url: string): Promise<OEmbedResult | null> {
     const cached = cache.get(url);
     if (cached) {
-        console.log('[fetchOEmbed] returned (cached):', JSON.stringify(cached));
+        log('[fetchOEmbed] returned (cached):', JSON.stringify(cached));
         return Promise.resolve(cached);
     }
 
@@ -64,7 +65,7 @@ export function fetchOEmbed(url: string): Promise<OEmbedResult | null> {
 
     const platform = PLATFORMS.find(p => p.oEmbedEndpoint && matchesDomain(url, p.domains));
     if (!platform?.oEmbedEndpoint) {
-        console.log('[fetchOEmbed] returned: null (no oEmbed provider for', url, ')');
+        log('[fetchOEmbed] returned: null (no oEmbed provider for', url, ')');
         return Promise.resolve(null);
     }
 

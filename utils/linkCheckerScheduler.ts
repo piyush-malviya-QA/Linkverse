@@ -1,5 +1,6 @@
 import { getLinks, updateLink } from './db';
 import { checkUrlStatus } from './urlResolver';
+import { assertSafeUrl } from './urlSafety';
 import { Link } from '../interfaces/interfaces';
 import i18n from '../locales';
 
@@ -51,6 +52,12 @@ export async function checkStaleLinks(options: {
     await Promise.all(
       batch.map(async link => {
         try {
+          const safety = assertSafeUrl(link.url);
+          if (!safety.ok) {
+            console.warn('[linkChecker] ignoring unsafe URL:', link.id);
+            await updateLink(link.id, { ignored: true });
+            return;
+          }
           const { status, errorDetail } = await checkUrlStatus(link.url);
           const statusChanged = (link.status ?? 'unknown') !== status;
 

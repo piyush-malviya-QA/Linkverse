@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<backup-scheme>
+  <exclude domain="sharedpref" path="Expo.SecureStore.xml" />
+</backup-scheme>

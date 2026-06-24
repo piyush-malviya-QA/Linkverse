@@ -6,7 +6,7 @@ import { Link } from '../interfaces/interfaces';
 import { DARK } from '../constants/theme';
 import { useTheme } from '../hooks/useTheme';
 import { useResponsiveSize } from '../utils/responsive';
-import { decodeHtmlEntities } from '../utils/sanitizeText';
+import { decodeHtmlEntities } from '../utils/decodeHtmlEntities';
 import { imageSource } from '../utils/imageHeaders';
 import i18n from '../locales';
 

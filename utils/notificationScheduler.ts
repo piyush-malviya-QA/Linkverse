@@ -2,6 +2,7 @@ import * as Notifications from 'expo-notifications';
 import { Link } from '../interfaces/interfaces';
 import { updateLink } from './db';
 import i18n from '../locales';
+import { log } from './logger';
 
 const MAX_PENDING = 60;
 
@@ -74,6 +75,6 @@ export async function scheduleCatchupForExistingLinks(
   }
 
   if (scheduled > 0) {
-    console.log(`[Catch-up] Scheduled ${scheduled} reminder notifications for existing links`);
+    log(`[Catch-up] Scheduled ${scheduled} reminder notifications for existing links`);
   }
 }

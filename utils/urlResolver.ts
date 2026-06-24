@@ -1,5 +1,6 @@
 import { browserFetch, getCoherentNavigationHeaders } from './browserFetch';
 import { TTLCache } from './cache';
+import { log } from './logger';
 
 const SHORTENER_DOMAINS = new Set([
     // Generic shorteners
@@ -105,7 +106,7 @@ async function doFetch(url: string, timeoutMs: number): Promise<{ status: number
             && getResponse.status !== 410
             && getResponse.status < 500) {
             if (bodyLooksLikeHtml(getResponse.body)) {
-                console.log('[doFetch] body-content override: got', getResponse.status, 'but body is HTML → treating as 200');
+                log('[doFetch] body-content override: got', getResponse.status, 'but body is HTML → treating as 200');
                 return { status: 200, responseURL: getResponse.finalUrl || url };
             }
         }
@@ -145,24 +146,24 @@ export async function resolveUrl(url: string): Promise<{
     isAuthGated: boolean;
     errorDetail?: LinkErrorDetail;
 }> {
-    console.log('[resolveUrl] ▶ input:', url);
+    log('[resolveUrl] ▶ input:', url);
     const isShortened = isShortenerUrl(url);
-    console.log('[resolveUrl] isShortened:', isShortened);
+    log('[resolveUrl] isShortened:', isShortened);
 
     const cached = resolveCache.get(url);
     if (cached) {
         const evalResult = evaluateStatus(cached.status);
-        console.log('[resolveUrl] cache hit → status:', evalResult.status, 'httpStatus:', evalResult.httpStatus);
+        log('[resolveUrl] cache hit → status:', evalResult.status, 'httpStatus:', evalResult.httpStatus);
         return { resolvedUrl: cached.responseURL, originalUrl: url, isShortened, ...evalResult };
     }
 
     try {
-        console.log('[resolveUrl] attempting fetch...');
+        log('[resolveUrl] attempting fetch...');
         const result = await fetchWithRetry(url);
-        console.log('[resolveUrl] status:', result.status, 'resolvedUrl:', result.responseURL);
+        log('[resolveUrl] status:', result.status, 'resolvedUrl:', result.responseURL);
         resolveCache.set(url, result);
         const evalResult = evaluateStatus(result.status);
-        console.log('[resolveUrl]', evalResult.status === 'ok' ? '✓' : '✗', 'status:', evalResult.status);
+        log('[resolveUrl]', evalResult.status === 'ok' ? '✓' : '✗', 'status:', evalResult.status);
         return {
             resolvedUrl: result.responseURL,
             originalUrl: url,

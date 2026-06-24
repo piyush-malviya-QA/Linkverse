@@ -36,6 +36,7 @@ export default function ProfileScreen() {
   const [healthChecks, setHealthChecks] = useState(true);
   const [deadLinkAlerts, setDeadLinkAlerts] = useState(true);
   const [resurfaceReminders, setResurfaceReminders] = useState(true);
+  const [crashReporting, setCrashReporting] = useState(true);
   const [defaultReminder, setDefaultReminder] = useState('tomorrow');
   const [defaultIgnore, setDefaultIgnore] = useState(false);
   const [themeMode, setThemeMode] = useState<ThemeMode>('system');
@@ -45,6 +46,7 @@ export default function ProfileScreen() {
       setHealthChecks((await AsyncStorage.getItem('settings_bg_checks_enabled')) !== 'false');
       setResurfaceReminders((await AsyncStorage.getItem('settings_resurface_reminders_enabled')) !== 'false');
       setDeadLinkAlerts((await AsyncStorage.getItem('settings_deadlink_notifications_enabled')) !== 'false');
+      setCrashReporting((await AsyncStorage.getItem('sentry_opt_out')) !== 'true');
       const reminder = await AsyncStorage.getItem('settings_default_reminder');
       if (reminder) setDefaultReminder(reminder);
       setDefaultIgnore((await AsyncStorage.getItem('settings_default_ignore_private')) === 'true');
@@ -97,6 +99,11 @@ export default function ProfileScreen() {
   const handleDeadLinkAlertsToggle = async (val: boolean) => {
     setDeadLinkAlerts(val);
     await AsyncStorage.setItem('settings_deadlink_notifications_enabled', val ? 'true' : 'false');
+  };
+
+  const handleCrashReportingToggle = async (val: boolean) => {
+    setCrashReporting(val);
+    await AsyncStorage.setItem('sentry_opt_out', val ? 'false' : 'true');
   };
 
   const handleDefaultIgnoreToggle = async (val: boolean) => {
@@ -225,6 +232,16 @@ export default function ProfileScreen() {
             right="toggle"
             toggleValue={resurfaceReminders}
             onToggleChange={handleResurfaceToggle}
+          />
+          <SettingsRow
+            icon="shield-outline"
+            iconBg={'#6366F1'}
+            iconColor="#fff"
+            title={t('profile.crashReporting')}
+            description={t('profile.crashReportingDescription')}
+            right="toggle"
+            toggleValue={crashReporting}
+            onToggleChange={handleCrashReportingToggle}
           />
         </SettingsCard>
 

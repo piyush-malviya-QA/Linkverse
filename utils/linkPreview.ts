@@ -1,11 +1,12 @@
 import { Parser, DomHandler } from 'htmlparser2';
 import { findAll, getElementsByTagName, getAttributeValue, textContent } from 'domutils';
 import normalizeUrl from 'normalize-url';
-import { decodeHtmlEntities } from './sanitizeText';
+import { decodeHtmlEntities } from './decodeHtmlEntities';
 import { TTLCache } from './cache';
 import { browserFetch, getCoherentNavigationHeaders } from './browserFetch';
 import { getDomain } from './urlUtils';
 import i18n from '../locales';
+import { log } from './logger';
 
 const BUFFER_LIMIT = 524288; // 512KB — sites with massive inline CSS (Flipkart 260KB+ head) need headroom
 const FETCH_TIMEOUT = 10000; // 10s
@@ -194,7 +195,7 @@ function extractFromJsonLd(head: string, url: string): Partial<JsonLdData> {
 // ── Streaming fetch ─────────────────────────────────────────────────────────
 
 async function fetchHeadOnly(url: string): Promise<{ body: string; status: number; finalUrl: string }> {
-  console.log('[fetchHeadOnly] ▶ URL:', url);
+  log('[fetchHeadOnly] ▶ URL:', url);
 
   const botUA = pickUnfurlBotUA(url);
 
@@ -219,7 +220,7 @@ async function fetchHeadOnly(url: string): Promise<{ body: string; status: numbe
   try {
     result = await makeRequest();
   } catch (e) {
-    if (__DEV__) console.log('[fetchHeadOnly] first attempt failed, retrying:', e);
+    if (__DEV__) log('[fetchHeadOnly] first attempt failed, retrying:', e);
     try {
       result = await makeRequest();
     } catch {
@@ -227,7 +228,7 @@ async function fetchHeadOnly(url: string): Promise<{ body: string; status: numbe
     }
   }
 
-  if (__DEV__) console.log('[fetchHeadOnly] attempt status:', result.status, 'ua:', botUA ? 'bot' : 'browser');
+  if (__DEV__) log('[fetchHeadOnly] attempt status:', result.status, 'ua:', botUA ? 'bot' : 'browser');
   return { body: result.body, status: result.status, finalUrl: result.finalUrl || url };
 }
 
@@ -393,7 +394,7 @@ function extractWithHtmlParser(head: string, url: string): ParsedHead {
 // ── Parse pipeline ──────────────────────────────────────────────────────────
 
 function parseHead(head: string, url: string): ParsedHead {
-  console.log('[parseHead] head length:', head.length);
+  log('[parseHead] head length:', head.length);
 
   const regexResult = extractWithRegex(head, url);
   const jsonLd = extractFromJsonLd(head, url);
@@ -410,11 +411,11 @@ function parseHead(head: string, url: string): ParsedHead {
   };
 
   if (merged.title && merged.favicons.length > 0) {
-    console.log('[parseHead] using regex+jsonld path, title:', merged.title);
+    log('[parseHead] using regex+jsonld path, title:', merged.title);
     return merged;
   }
 
-  console.log('[parseHead] regex missing title or favicon, falling back to htmlparser2');
+  log('[parseHead] regex missing title or favicon, falling back to htmlparser2');
   const cheerioResult = extractWithHtmlParser(head, url);
   return {
     title: merged.title || cheerioResult.title,
@@ -450,27 +451,27 @@ async function _fetchLinkMetadata(url: string, cacheKey: string): Promise<LinkPr
     httpStatus: fetchResult.status,
   };
 
-  console.log('[fetchLinkMetadata] ◀ title:', full.title, '| resolvedUrl:', full.resolvedUrl, '| httpStatus:', full.httpStatus);
+  log('[fetchLinkMetadata] ◀ title:', full.title, '| resolvedUrl:', full.resolvedUrl, '| httpStatus:', full.httpStatus);
   cache.set(cacheKey, full);
   return full;
 }
 
 export async function fetchLinkMetadata(url: string): Promise<LinkPreviewResult> {
-  console.log('[fetchLinkMetadata] ▶ URL:', url);
+  log('[fetchLinkMetadata] ▶ URL:', url);
 
   let cacheKey = url;
   try { cacheKey = normalizeUrl(url, { stripWWW: false, removeTrailingSlash: false }); } catch {}
 
   const cached = cache.get(cacheKey);
   if (cached) {
-    console.log('[fetchLinkMetadata] cache hit');
+    log('[fetchLinkMetadata] cache hit');
     return cached;
   }
 
   // Dedup: return existing in-flight promise for the same URL
   const existing = inFlight.get(cacheKey);
   if (existing) {
-    console.log('[fetchLinkMetadata] dedup: joining in-flight request');
+    log('[fetchLinkMetadata] dedup: joining in-flight request');
     return existing;
   }
 

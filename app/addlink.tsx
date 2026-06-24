@@ -29,6 +29,8 @@ import { prepareResurfaceOnSave } from '../utils/resurfaceEngine';
 import { extractUrl } from '../utils/urlExtractor';
 import { preConnect } from '../utils/browserFetch';
 import { cleanUrl } from '../utils/urlCleaner';
+import { assertSafeUrl } from '../utils/urlSafety';
+import { log } from '../utils/logger';
 import { useResponsiveSize } from '../utils/responsive';
 import i18n from '../locales';
 import NavBar from '../components/NavBar';
@@ -82,7 +84,7 @@ export default function AddLink() {
       formatted = 'https://' + formatted;
     }
     const isValid = validator.isURL(formatted, {
-      protocols: ['http', 'https'],
+      protocols: ['https'],
       require_protocol: true,
       require_host: true,
       require_valid_protocol: true,
@@ -95,7 +97,7 @@ export default function AddLink() {
       if (!extFormatted.startsWith('http://') && !extFormatted.startsWith('https://')) {
         extFormatted = 'https://' + extFormatted;
       }
-      if (validator.isURL(extFormatted, { protocols: ['http', 'https'], require_protocol: true, require_host: true, require_valid_protocol: true })) {
+      if (validator.isURL(extFormatted, { protocols: ['https'], require_protocol: true, require_host: true, require_valid_protocol: true })) {
         return { isValid: true, url: extFormatted };
       }
     }
@@ -135,11 +137,17 @@ export default function AddLink() {
       return;
     }
 
+    const safety = assertSafeUrl(validation.url!);
+    if (!safety.ok) {
+      setUrlError(t('addLink.privateNetwork'));
+      return;
+    }
+
     setUrlError('');
     setIsAnalyzing(true);
 
     try {
-      console.log('[analyzeUrl] ▶ input:', validation.url);
+      log('[analyzeUrl] ▶ input:', validation.url);
 
       const result = await analyzeLink(validation.url!);
       if (!isMountedRef.current) return;
@@ -190,7 +198,7 @@ export default function AddLink() {
         createdAt: new Date().toISOString(),
         ignored,
       };
-      console.log('[analyzeUrl] ◀ final data:', JSON.stringify(newLinkData, null, 2));
+      log('[analyzeUrl] ◀ final data:', JSON.stringify(newLinkData, null, 2));
 
       if (!isMountedRef.current) return;
       setLinkData(newLinkData);
@@ -290,7 +298,7 @@ export default function AddLink() {
       if (urlToUse) {
         const formattedForValidation = urlToUse.startsWith('http') ? urlToUse : 'https://' + urlToUse;
         if (validator.isURL(formattedForValidation, {
-          protocols: ['http', 'https'],
+          protocols: ['https'],
           require_protocol: true,
           require_valid_protocol: true,
           allow_underscores: true,
@@ -315,7 +323,7 @@ export default function AddLink() {
     if (!trimmed) return;
 
     const directCheck = validator.isURL(trimmed.startsWith('http') ? trimmed : 'https://' + trimmed, {
-      protocols: ['http', 'https'],
+      protocols: ['https'],
       require_protocol: true,
       require_valid_protocol: true,
       allow_underscores: true,
@@ -333,7 +341,7 @@ export default function AddLink() {
     const extracted = extractUrl(trimmed);
     if (extracted) {
       const formattedExtracted = extracted.startsWith('http') ? extracted : 'https://' + extracted;
-      if (validator.isURL(formattedExtracted, { protocols: ['http', 'https'], require_protocol: true, require_valid_protocol: true, allow_underscores: true })) {
+      if (validator.isURL(formattedExtracted, { protocols: ['https'], require_protocol: true, require_valid_protocol: true, allow_underscores: true })) {
         setUrl(formattedExtracted);
         preConnect(cleanUrl(formattedExtracted));
         timeoutRef.current = setTimeout(() => {

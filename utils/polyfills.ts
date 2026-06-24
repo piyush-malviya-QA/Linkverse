@@ -5,11 +5,11 @@ import * as ExpoCrypto from 'expo-crypto';
 
 // Hermes has no global.crypto in release builds. Provide a minimal shim
 // exposing getRandomValues (used by utils/idGenerator.ts for secure IDs).
-if (typeof global.crypto === 'undefined') {
-  (global as any).crypto = {};
+if (typeof globalThis.crypto === 'undefined') {
+  (globalThis as any).crypto = {};
 }
-if (typeof global.crypto.getRandomValues === 'undefined') {
-  (global.crypto as any).getRandomValues = (array: ArrayBufferView) =>
+if (typeof globalThis.crypto.getRandomValues === 'undefined') {
+  (globalThis.crypto as any).getRandomValues = (array: ArrayBufferView) =>
     ExpoCrypto.getRandomValues(array as any);
 }
 
@@ -21,8 +21,8 @@ LogBox.ignoreLogs([
 ]);
 
 // Polyfill for structuredClone
-if (typeof global.structuredClone === 'undefined') {
-  global.structuredClone = (obj: any) => {
+if (typeof globalThis.structuredClone === 'undefined') {
+  globalThis.structuredClone = (obj: any) => {
     return JSON.parse(JSON.stringify(obj));
   };
 }
@@ -30,17 +30,17 @@ if (typeof global.structuredClone === 'undefined') {
 // Patch Response constructor to handle status 0 (from Response.error() or network failures)
 // Hermes throws RangeError when status is 0, which is outside [200, 599]
 // This protects linkPreview.ts and oEmbed.ts which still use fetch
-if (typeof global.Response !== 'undefined') {
-  const OriginalResponse = global.Response;
-  global.Response = function (body?: BodyInit | null, init?: ResponseInit) {
+if (typeof globalThis.Response !== 'undefined') {
+  const OriginalResponse = globalThis.Response;
+  globalThis.Response = function (body?: BodyInit | null, init?: ResponseInit) {
     const safeInit = init ?? {};
     if (safeInit.status === 0 || safeInit.status === undefined) {
       safeInit.status = 200;
     }
     return new OriginalResponse(body, safeInit);
   } as unknown as typeof Response;
-  global.Response.prototype = OriginalResponse.prototype;
-  global.Response.error = OriginalResponse.error;
-  global.Response.redirect = OriginalResponse.redirect;
-  global.Response.json = OriginalResponse.json;
+  globalThis.Response.prototype = OriginalResponse.prototype;
+  globalThis.Response.error = OriginalResponse.error;
+  globalThis.Response.redirect = OriginalResponse.redirect;
+  globalThis.Response.json = OriginalResponse.json;
 }

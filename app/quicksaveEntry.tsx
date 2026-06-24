@@ -5,6 +5,7 @@ import ShareModule from '../modules/share-module';
 import { QuickSaveCore } from './quicksave';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { extractUrl } from '../utils/urlExtractor';
+import { log } from '../utils/logger';
 
 // ShareDialogActivity uses Theme.App.SplashScreen so there's no white flash
 // during JS load. The splash overlay stays until JS asks it to hide; in the
@@ -19,22 +20,22 @@ function QuicksaveEntry() {
     let cancelled = false;
 
     const dismiss = () => {
-      console.log('[quicksaveEntry] dismissing');
+      log('[quicksaveEntry] dismissing');
       if (!cancelled) ShareModule.finishShare();
     };
 
     const timeoutTimer = setTimeout(() => {
-      console.log('[quicksaveEntry] timeout');
+      log('[quicksaveEntry] timeout');
       dismiss();
     }, 8000);
 
-    console.log('[quicksaveEntry] calling getSharedUrl()');
+    log('[quicksaveEntry] calling getSharedUrl()');
     ShareModule.getSharedUrl()
       .then((raw) => {
         if (cancelled) return;
         clearTimeout(timeoutTimer);
         const url = raw ? extractUrl(raw) : null;
-        console.log('[quicksaveEntry] getSharedUrl resolved:', raw, '→ extracted:', url);
+        log('[quicksaveEntry] getSharedUrl resolved:', raw, '→ extracted:', url);
         if (url) {
           setSharedUrl(url);
         } else {

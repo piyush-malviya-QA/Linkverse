@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
+import * as SecureStore from 'expo-secure-store';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from './supabase';
 
@@ -55,7 +56,7 @@ export async function registerPushToken(): Promise<void> {
     if (!token) return;
 
     // 5. Skip the upsert if the token is unchanged for this user.
-    const cached = await AsyncStorage.getItem(CACHE_KEY);
+    const cached = await SecureStore.getItemAsync(CACHE_KEY);
     if (cached === `${user.id}:${token}`) return;
 
     // 6. Upsert into push_tokens (unique on user_id + token).
@@ -71,7 +72,7 @@ export async function registerPushToken(): Promise<void> {
     if (error) return;
 
     // 7. Cache on success.
-    await AsyncStorage.setItem(CACHE_KEY, `${user.id}:${token}`);
+    await SecureStore.setItemAsync(CACHE_KEY, `${user.id}:${token}`);
   } catch {
     // Push registration is best-effort — never surface failures to the user.
   }
@@ -83,12 +84,16 @@ export async function registerPushToken(): Promise<void> {
  */
 export async function unregisterPushToken(): Promise<void> {
   try {
-    const cached = await AsyncStorage.getItem(CACHE_KEY);
+    const cached = await SecureStore.getItemAsync(CACHE_KEY);
     if (cached) {
-      const token = cached.includes(':') ? cached.slice(cached.indexOf(':') + 1) : cached;
-      await supabase.from('push_tokens').delete().eq('token', token);
+      const colonIdx = cached.indexOf(':');
+      const userId = colonIdx > 0 ? cached.slice(0, colonIdx) : null;
+      const token = colonIdx > 0 ? cached.slice(colonIdx + 1) : cached;
+      let query = supabase.from('push_tokens').delete().eq('token', token);
+      if (userId) query = query.eq('user_id', userId);
+      await query;
     }
-    await AsyncStorage.removeItem(CACHE_KEY);
+    await SecureStore.deleteItemAsync(CACHE_KEY);
   } catch {
     // best-effort cleanup
   }
