@@ -57,7 +57,7 @@ const SIGNING_CONFIG_SNIPPET = `    signingConfigs {
     }
 `;
 
-function patchManifest(modResults, isDebugVariant) {
+function patchManifest(modResults) {
   const application = modResults.manifest.application?.[0];
   if (!application) return;
 
@@ -65,22 +65,17 @@ function patchManifest(modResults, isDebugVariant) {
   if (!application.$) application.$ = {};
   application.$["android:allowBackup"] = "false";
 
-  // Remove exp+linkverse scheme from intent filters (only in production manifest)
-  if (!isDebugVariant) {
-    for (const activity of application.activity ?? []) {
-      for (const filter of activity["intent-filter"] ?? []) {
-        for (const data of filter.data ?? []) {
-          if (data.$ && data.$["android:scheme"] === "exp+linkverse") {
-            filter.data = filter.data.filter((d) => d !== data);
-          }
-        }
-      }
-    }
-  }
+  // Add networkSecurityConfig reference (will use variant-specific files)
+  application.$["android:networkSecurityConfig"] = "@xml/network_security_config";
 
-  // Add networkSecurityConfig for debug variants
-  if (isDebugVariant) {
-    application.$["android:networkSecurityConfig"] = "@xml/network_security_config";
+  // Remove exp+linkverse scheme from intent filters (only in production)
+  for (const activity of application.activity ?? []) {
+    for (const filter of activity["intent-filter"] ?? []) {
+      if (!filter.data) continue;
+      filter.data = filter.data.filter((data) =>
+        !(data.$ && data.$["android:scheme"] === "exp+linkverse")
+      );
+    }
   }
 }
 
@@ -88,17 +83,32 @@ function patchBuildGradle(filePath) {
   if (!fs.existsSync(filePath)) return;
   let content = fs.readFileSync(filePath, "utf8");
 
-  // Only add if not already present
-  if (content.includes("signingConfigs {")) return;
+  // Check if release config already exists
+  if (content.includes("signingConfigs.release")) return;
 
-  // Find the android block and insert signingConfigs before buildTypes
-  const androidBlockMatch = content.match(
-    /(android\s*\{[\s\S]*?)(buildTypes\s*\{)/
-  );
-  if (androidBlockMatch) {
+  // If signingConfigs block doesn't exist, create it before buildTypes
+  if (!content.includes("signingConfigs {")) {
+    const androidBlockMatch = content.match(
+      /(android\s*\{[\s\S]*?)(buildTypes\s*\{)/
+    );
+    if (androidBlockMatch) {
+      content = content.replace(
+        androidBlockMatch[0],
+        androidBlockMatch[1] + SIGNING_CONFIG_SNIPPET + "\n    " + androidBlockMatch[2]
+      );
+    }
+  } else {
+    // signingConfigs block exists, add release config after debug config
+    const releaseConfigSnippet = `        release {
+            storeFile file(System.getenv("KEYSTORE_FILE_PATH") ?: "keystore.jks")
+            storePassword System.getenv("KEYSTORE_PASSWORD") ?: ""
+            keyAlias System.getenv("KEY_ALIAS") ?: "key"
+            keyPassword System.getenv("KEY_PASSWORD") ?: ""
+        }`;
+
     content = content.replace(
-      androidBlockMatch[0],
-      androidBlockMatch[1] + SIGNING_CONFIG_SNIPPET + "\n    " + androidBlockMatch[2]
+      /(signingConfigs\s*\{[\s\S]*?debug\s*\{[\s\S]*?\}\s*)/,
+      "$1\n" + releaseConfigSnippet
     );
   }
 
@@ -141,15 +151,9 @@ function writeXmlConfig(projectRoot, relativePath, content) {
 }
 
 const withSecurityHardening = (config) => {
-  // Patch main manifest
+  // Patch main manifest (allowBackup, networkSecurityConfig, remove deeplinks)
   config = (0, config_plugins_1.withAndroidManifest)(config, (mod) => {
-    patchManifest(mod.modResults, false);
-    return mod;
-  });
-
-  // Patch debug manifest
-  config = (0, config_plugins_1.withAndroidManifest)(config, (mod) => {
-    patchManifest(mod.modResults, true);
+    patchManifest(mod.modResults);
     return mod;
   });
 
@@ -159,7 +163,7 @@ const withSecurityHardening = (config) => {
     (mod) => {
       const projectRoot = mod.modRequest.projectRoot;
 
-      // Write XML security configs for main
+      // Write XML security configs for main (strict: no cleartext)
       writeXmlConfig(
         projectRoot,
         "android/app/src/main/res/xml/network_security_config.xml",
@@ -176,7 +180,7 @@ const withSecurityHardening = (config) => {
         SECURE_STORE_DATA_EXTRACTION_RULES
       );
 
-      // Write XML security configs for debug (relaxed cleartext policy)
+      // Write XML security configs for debug variants (relaxed: allow localhost cleartext)
       writeXmlConfig(
         projectRoot,
         "android/app/src/debug/res/xml/network_security_config.xml",
@@ -188,10 +192,10 @@ const withSecurityHardening = (config) => {
         NETWORK_SECURITY_CONFIG_RELAXED
       );
 
-      // Patch build.gradle
+      // Patch build.gradle to add release signing config
       patchBuildGradle(path.join(projectRoot, "android/app/build.gradle"));
 
-      // Patch gradle.properties
+      // Manage gradle.properties: disable network inspector in production
       patchGradleProperties(projectRoot, false); // Global
       patchGradleProperties(projectRoot, true);  // Debug variant
 
