@@ -19,7 +19,6 @@ import { log, capture, captureDbInit, captureMigration } from './sentry';
 const DB_NAME = 'linkverse.db'; // anonymous / signed-out database
 const DB_ENCRYPTION_KEY = 'db_encryption_key';
 const ACTIVE_USER_KEY = 'active_db_user';
-const ANON_CLAIMED_KEY = 'anon_claimed';
 const SQLITE_DIR = FileSystem.documentDirectory + 'SQLite/';
 
 const userDbFile = (userId: string | null) => (userId ? `linkverse-u-${userId}.db` : DB_NAME);
@@ -131,7 +130,7 @@ async function resolveActiveUser(): Promise<string | null> {
  * - `useNewConnection: true` — each handle gets its own private `sqlite3*` rather
  *   than expo-sqlite's per-name shared/cached connection, so closing one handle
  *   can never free a connection another handle still references (the anonymous
- *   DB is opened both at boot and in claimAnonymousIfNeeded).
+ *   DB is opened both at boot and in mergeAnonymousIntoUser).
  */
 async function openEncrypted(fileName: string): Promise<SQLite.SQLiteDatabase> {
   const db = await SQLite.openDatabaseAsync(fileName, {
@@ -189,33 +188,78 @@ async function deleteDbFiles(fileName: string): Promise<void> {
 }
 
 /**
- * One-time: the first account to sign in inherits the anonymous (signed-out)
- * links. The anonymous DB is WAL-checkpointed, copied to the user's DB file,
- * then wiped so no other account can inherit it. Guarded by `anon_claimed`.
- * Runs before the user DB is migrated, so the copy carries schema + migrations.
+ * Merge anonymous (signed-out) links + collections into the active user's DB.
+ *
+ * Runs on EVERY sign-in (not just the first): any links saved while signed out
+ * are folded into the account, then the anonymous bucket is emptied so they
+ * can't reappear on logout or leak to a different account. Idempotent — an
+ * empty/absent anonymous DB is a no-op.
+ *
+ * Must run AFTER the user DB is migrated (so its schema exists). Uses ATTACH +
+ * INSERT…SELECT for a true row-level merge, so it works even when the account
+ * already has its own data (the old file-copy approach only worked once, when
+ * the user DB didn't yet exist — that's the bug this replaces).
  */
-async function claimAnonymousIfNeeded(userId: string): Promise<void> {
+async function mergeAnonymousIntoUser(): Promise<void> {
   try {
-    if ((await AsyncStorage.getItem(ANON_CLAIMED_KEY)) === 'true') return;
-
     const anonInfo = await FileSystem.getInfoAsync(`${SQLITE_DIR}${DB_NAME}`);
-    const userFile = userDbFile(userId);
-    const userInfo = await FileSystem.getInfoAsync(`${SQLITE_DIR}${userFile}`);
+    if (!anonInfo.exists) return;
 
-    if (anonInfo.exists && !userInfo.exists) {
-      // Flush the WAL into the main file so a raw file copy is complete.
+    // Fold the anon WAL into its main file so an ATTACH sees every row.
+    try {
       const anon = await openEncrypted(DB_NAME);
       try { await anon.execAsync('PRAGMA wal_checkpoint(TRUNCATE)'); } catch { /* ignore */ }
-      try { await anon.closeAsync(); } catch { /* ignore */ }
+      await anon.closeAsync();
+    } catch { /* ignore */ }
 
-      await FileSystem.copyAsync({ from: `${SQLITE_DIR}${DB_NAME}`, to: `${SQLITE_DIR}${userFile}` });
-      await deleteDbFiles(DB_NAME); // empty the anonymous bucket
+    const db = await getDb(); // active, migrated user DB
+    const anonPath = `${SQLITE_DIR}${DB_NAME}`.replace(/^file:\/\//, '');
+
+    let mergedLinks = false;
+    try {
+      await db.execAsync(`ATTACH DATABASE '${anonPath}' AS anon`);
+      // Explicit column lists (never SELECT *) so the merge matches columns by
+      // NAME, not position. Both DBs are migrated by the same build before this
+      // runs, so a positional copy is correct today — but `author` lives in both
+      // the base CREATE and a v3 ALTER, so an old DB and a fresh one can hold the
+      // same columns in different physical order. Naming them keeps a future
+      // base-schema reorder from silently writing values into the wrong columns.
+      // If anon lacks a listed column (interrupted migration) the statement
+      // throws and the outer catch leaves anon intact to retry.
+      const COLLECTION_COLS = 'id, name, color, sort_order, created_at';
+      const LINK_COLS = [
+        'id', 'url', 'original_url', 'status', 'title', 'description', 'domain',
+        'platform', 'platform_icon', 'image', 'favicon', 'created_at', 'pinned',
+        'state', 'tags', 'author', 'last_checked_at', 'ignored', 'collection_id',
+        'resurface_enabled', 'resurface_interval_idx', 'last_surfaced_at',
+        'next_resurface_at', 'reminder_choice', 'read_at', 'skip_resurface',
+        'notification_id', 'error_detail', 'was_http',
+      ].join(', ');
+      // Collections first (links reference collection_id), best-effort.
+      try {
+        await db.execAsync(
+          `INSERT OR IGNORE INTO collections (${COLLECTION_COLS}) SELECT ${COLLECTION_COLS} FROM anon.collections`
+        );
+      } catch { /* anon may predate collections table */ }
+      // Links: skip any URL the account already has, so a re-saved URL doesn't
+      // become a duplicate (id collisions are handled by INSERT OR IGNORE).
+      await db.execAsync(
+        `INSERT OR IGNORE INTO links (${LINK_COLS}) SELECT ${LINK_COLS} FROM anon.links WHERE url NOT IN (SELECT url FROM main.links)`
+      );
+      mergedLinks = true;
+    } catch (err) {
+      console.warn('[Linkverse] anon merge failed:', err);
+    } finally {
+      try { await db.execAsync('DETACH DATABASE anon'); } catch { /* ignore */ }
     }
 
-    await AsyncStorage.setItem(ANON_CLAIMED_KEY, 'true');
+    // Only empty the anonymous bucket once its links are safely in the account.
+    if (mergedLinks) {
+      await deleteDbFiles(DB_NAME);
+    }
   } catch (err) {
-    // Best-effort — never block sign-in on a claim failure.
-    console.warn('[Linkverse] claimAnonymousIfNeeded failed:', err);
+    // Best-effort — never block sign-in on a merge failure.
+    console.warn('[Linkverse] mergeAnonymousIntoUser failed:', err);
   }
 }
 
@@ -258,8 +302,10 @@ export function setActiveDbUser(userId: string | null): Promise<void> {
           else await AsyncStorage.removeItem(ACTIVE_USER_KEY);
         } catch { /* ignore */ }
 
-        if (userId) await claimAnonymousIfNeeded(userId);
+        // Migrate the user DB first, then fold in any anonymous links. Merge
+        // needs the user schema to exist, and runs on every sign-in.
         await initDb();
+        if (userId) await mergeAnonymousIntoUser();
 
         DeviceEventEmitter.emit('db:switched');
       } finally {
