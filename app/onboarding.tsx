@@ -6,7 +6,6 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Alert,
-  Animated,
   PanResponder,
   KeyboardAvoidingView,
   Platform,
@@ -54,19 +53,11 @@ export default function OnboardingScreen() {
   const [signUpMode, setSignUpMode] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  // Cross-fade between pages so a button/swipe change feels intentional.
-  const fade = useRef(new Animated.Value(1)).current;
-
   const goTo = (i: number) => {
     const clamped = Math.max(0, Math.min(AUTH_INDEX, i));
     if (clamped === indexRef.current) return;
-    fade.setValue(0);
     setIndex(clamped);
   };
-
-  useEffect(() => {
-    Animated.timing(fade, { toValue: 1, duration: 220, useNativeDriver: true }).start();
-  }, [index, fade]);
 
   const onAuthStep = index >= AUTH_INDEX;
   const pwCheck = validatePassword(password);
@@ -104,7 +95,7 @@ export default function OnboardingScreen() {
         const { data, error } = await supabase.auth.signUp({
           email: trimmed,
           password,
-          options: { emailRedirectTo: 'https://geassforge.com/functions/v1/auth-callback' },
+          options: { emailRedirectTo: 'https://wiydzctrxqkwasmbouzt.supabase.co/functions/v1/auth-callback' },
         });
         if (error) throw error;
         // Supabase returns a user with an empty identities array when the email
@@ -307,9 +298,9 @@ export default function OnboardingScreen() {
       </View>
 
       {/* Page area — content is a pure function of `index`, so buttons/swipe can't desync */}
-      <Animated.View style={{ flex: 1, opacity: fade }} {...panResponder.panHandlers}>
+      <View style={{ flex: 1 }} {...panResponder.panHandlers}>
         {onAuthStep ? renderAuth() : renderSlide(SLIDES[index])}
-      </Animated.View>
+      </View>
 
       {/* Dot indicator (slides only — auth step has no dot) */}
       <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, height: 24 }}>

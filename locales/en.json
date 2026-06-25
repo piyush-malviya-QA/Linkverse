@@ -109,7 +109,17 @@
     "sections": {
       "preferences": "Preferences",
       "monitoring": "Monitoring",
+      "sessions": "Active sessions",
       "data": "Data"
+    },
+    "sessions": {
+      "thisDevice": "This device",
+      "current": "Current",
+      "signOutSession": "Sign out",
+      "active": "active {{time}}",
+      "empty": "No active sessions found.",
+      "error": "Couldn’t load sessions. Pull to refresh or try again later.",
+      "loading": "Loading sessions…"
     },
     "appearance": "Appearance",
     "themeOptions": {

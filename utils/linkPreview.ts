@@ -6,7 +6,7 @@ import { TTLCache } from './cache';
 import { browserFetch, getCoherentNavigationHeaders } from './browserFetch';
 import { getDomain } from './urlUtils';
 import i18n from '../locales';
-import { log } from './logger';
+import { log, captureLinkFetch } from './sentry';
 
 const BUFFER_LIMIT = 524288; // 512KB — sites with massive inline CSS (Flipkart 260KB+ head) need headroom
 const FETCH_TIMEOUT = 10000; // 10s
@@ -386,7 +386,7 @@ function extractWithHtmlParser(head: string, url: string): ParsedHead {
 
     return { title, description, images, favicons, author: author || undefined };
   } catch (e) {
-    console.warn('[extractWithHtmlParser] parse error:', e);
+    captureLinkFetch(e, url);
     return { title: '', description: '', images: [], favicons: [] };
   }
 }
@@ -432,8 +432,8 @@ async function _fetchLinkMetadata(url: string, cacheKey: string): Promise<LinkPr
   let fetchResult: { body: string; status: number; finalUrl: string };
   try {
     fetchResult = await fetchHeadOnly(url);
-  } catch {
-    console.warn('[fetchLinkMetadata] fetchHeadOnly failed, returning defaults');
+  } catch (e) {
+    captureLinkFetch(e, url);
     return {
       title: i18n.t('notifications.fallbackTitle'),
       description: '',

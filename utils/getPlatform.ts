@@ -1,6 +1,6 @@
 import { PLATFORMS } from './platformRegistry';
 import { matchesDomain, getDomain } from './urlUtils';
-import { log } from './logger';
+import { log } from './sentry';
 
 export function getPlatform(url: string): { name: string } | null {
     try {

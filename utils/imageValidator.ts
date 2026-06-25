@@ -1,4 +1,4 @@
-import { log } from './logger';
+import { log } from './sentry';
 import { assertSafeUrl } from './urlSafety';
 
 // Only signed-URL params that actually carry expiry semantics. Generic params

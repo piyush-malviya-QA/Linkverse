@@ -1,5 +1,5 @@
 import normalizeUrl from 'normalize-url';
-import { log } from './logger';
+import { log } from './sentry';
 
 const TRACKING_PARAMS = new Set([
     // UTM parameters

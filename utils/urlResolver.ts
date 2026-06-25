@@ -1,6 +1,6 @@
 import { browserFetch, getCoherentNavigationHeaders } from './browserFetch';
 import { TTLCache } from './cache';
-import { log } from './logger';
+import { log } from './sentry';
 
 const SHORTENER_DOMAINS = new Set([
     // Generic shorteners

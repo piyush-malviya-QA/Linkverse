@@ -80,9 +80,9 @@
 - ✅ `keystores/linkverse-release.keystore` (2.6 KB)
 
 **Credentials** (for testing/development):
-- Keystore Password: `linkverse123`
+- Keystore Password: `<YOUR_STRONG_PASSWORD>`
 - Key Alias: `linkverse_key`
-- Key Password: `linkverse123`
+- Key Password: `<YOUR_STRONG_PASSWORD>`
 
 **Note**: For production, replace with strong, unique passwords
 
@@ -130,9 +130,9 @@ This script automatically:
 ```bash
 # Set environment variables
 export KEYSTORE_FILE_PATH="$(pwd)/keystores/linkverse-release.keystore"
-export KEYSTORE_PASSWORD="linkverse123"
+export KEYSTORE_PASSWORD="<YOUR_STRONG_PASSWORD>"
 export KEY_ALIAS="linkverse_key"
-export KEY_PASSWORD="linkverse123"
+export KEY_PASSWORD="<YOUR_STRONG_PASSWORD>"
 
 # Build APK
 cd android

@@ -19,7 +19,7 @@ import '../utils/polyfills';
 import './quicksaveEntry';
 import { useThemeSetup } from '../hooks/useTheme';
 import { setupDeepLinking, setupShareIntents } from '../utils/shareHandler';
-import { initDb, getLinksWithPendingResurface } from '../utils/db';
+import { initDb, getLinksWithPendingResurface, setActiveDbUser } from '../utils/db';
 import { assertSafeUrl } from '../utils/urlSafety';
 import { supabase } from '../utils/supabase';
 import { registerPushToken } from '../utils/pushTokens';
@@ -27,6 +27,7 @@ import { registerBackgroundTask } from '../utils/backgroundLinkChecker';
 import { scheduleCatchupForExistingLinks } from '../utils/notificationScheduler';
 import * as Sentry from '@sentry/react-native';
 import { scrubSentryEvent } from '../utils/sentryScrubber';
+import { captureLoadScreen } from '../utils/sentry';
 import { Button } from '../components/Button';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -41,6 +42,10 @@ Sentry.init({
   sendDefaultPii: false,
 
   enableLogs: __DEV__,
+
+  // Capture native-level fatal crashes (e.g. mqt_v_native FATAL EXCEPTION)
+  // that bypass the JS error boundary.
+  enableNative: true,
 
   beforeSend(event) {
     if (sentryOptOut) return null;
@@ -76,7 +81,7 @@ async function requestBackgroundTaskPermission(): Promise<boolean> {
       await registerBackgroundTask();
       return true;
     } catch (error) {
-      console.error('Failed to register background task:', error);
+      captureLoadScreen(error, 'background-task');
       return false;
     }
   }
@@ -120,16 +125,20 @@ export default Sentry.wrap(function RootLayout() {
     requestNotificationPermission().catch(() => {});
     requestBackgroundTaskPermission().catch(() => {});
 
-    // Restore Supabase session and register the push token if already signed in.
+    // Restore Supabase session: scope the local DB to the signed-in user (or the
+    // anonymous DB when signed out) and register the push token if signed in.
     supabase.auth
       .getSession()
       .then(({ data: { session } }) => {
+        setActiveDbUser(session?.user?.id ?? null).catch(console.error);
         if (session) registerPushToken().catch(console.error);
       })
       .catch(console.error);
 
-    // Re-register on each sign-in (covers sign-in from the auth/onboarding screens).
+    // React to auth changes: swap the active per-user database, and re-register
+    // the push token on sign-in (covers sign-in from the auth/onboarding screens).
     const { data: authSub } = supabase.auth.onAuthStateChange((event, session) => {
+      setActiveDbUser(session?.user?.id ?? null).catch(console.error);
       if (event === 'SIGNED_IN' && session) registerPushToken().catch(console.error);
     });
 

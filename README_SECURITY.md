@@ -33,9 +33,9 @@ Generates: `android/app/build/outputs/apk/release/app-release.apk`
 ### 3. Manual Build (If Needed)
 ```bash
 export KEYSTORE_FILE_PATH="$(pwd)/keystores/linkverse-release.keystore"
-export KEYSTORE_PASSWORD="linkverse123"
+export KEYSTORE_PASSWORD="<YOUR_STRONG_PASSWORD>"
 export KEY_ALIAS="linkverse_key"
-export KEY_PASSWORD="linkverse123"
+export KEY_PASSWORD="<YOUR_STRONG_PASSWORD>"
 
 cd android && ./gradlew assembleRelease
 ```
@@ -99,9 +99,9 @@ README_SECURITY.md                     This file
 
 ```
 Location: keystores/linkverse-release.keystore
-Password: linkverse123
+Password: <YOUR_STRONG_PASSWORD>
 Alias: linkverse_key
-Key Password: linkverse123
+Key Password: <YOUR_STRONG_PASSWORD>
 Validity: 10,000 days
 Algorithm: RSA 2048-bit
 ```

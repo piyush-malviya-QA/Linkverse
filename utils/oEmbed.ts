@@ -2,7 +2,7 @@ import { TTLCache } from './cache';
 import { fetchWithTimeout } from './fetchUtils';
 import { matchesDomain } from './urlUtils';
 import { PLATFORMS } from './platformRegistry';
-import { log } from './logger';
+import { log } from './sentry';
 
 export interface OEmbedResult {
     title: string;

@@ -1,8 +1,8 @@
-import { useIsFocused } from '@react-navigation/native';
+import { useIsFocused } from 'expo-router';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { getLinks, updateLink, deleteLink } from '../../utils/db';
-import { Alert, AppState, FlatList, Text, View, Linking, Share } from 'react-native';
+import { Alert, AppState, DeviceEventEmitter, FlatList, Text, View, Linking, Share } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Link as LinkType } from '../../interfaces/interfaces';
@@ -254,6 +254,13 @@ export default function Index() {
     const sub = AppState.addEventListener('change', state => {
       if (state === 'active') fetchLinks();
     });
+    return () => sub.remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Reload when the active per-user database switches (sign in / out / account change).
+  useEffect(() => {
+    const sub = DeviceEventEmitter.addListener('db:switched', fetchLinks);
     return () => sub.remove();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

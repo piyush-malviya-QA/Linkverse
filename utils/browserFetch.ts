@@ -9,7 +9,7 @@ import {
   getNavigationHeaders,
 } from './userAgentManager';
 import { assertSafeUrl, UnsafeUrlError } from './urlSafety';
-import { log } from './logger';
+import { log } from './sentry';
 
 export interface BrowserFetchOptions {
   method?: 'GET' | 'HEAD';

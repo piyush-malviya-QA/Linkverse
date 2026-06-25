@@ -30,7 +30,7 @@ import { extractUrl } from '../utils/urlExtractor';
 import { preConnect } from '../utils/browserFetch';
 import { cleanUrl } from '../utils/urlCleaner';
 import { assertSafeUrl } from '../utils/urlSafety';
-import { log } from '../utils/logger';
+import { log } from '../utils/sentry';
 import { useResponsiveSize } from '../utils/responsive';
 import i18n from '../locales';
 import NavBar from '../components/NavBar';

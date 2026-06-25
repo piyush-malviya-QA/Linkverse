@@ -2,7 +2,7 @@ import * as Notifications from 'expo-notifications';
 import { Link } from '../interfaces/interfaces';
 import { updateLink } from './db';
 import i18n from '../locales';
-import { log } from './logger';
+import { log } from './sentry';
 
 const MAX_PENDING = 60;
 

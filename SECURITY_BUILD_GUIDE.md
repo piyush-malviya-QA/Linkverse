@@ -21,9 +21,9 @@
 ```bash
 # Set environment variables
 export KEYSTORE_FILE_PATH="$(pwd)/keystores/linkverse-release.keystore"
-export KEYSTORE_PASSWORD="linkverse123"
+export KEYSTORE_PASSWORD="<YOUR_STRONG_PASSWORD>"
 export KEY_ALIAS="linkverse_key"
-export KEY_PASSWORD="linkverse123"
+export KEY_PASSWORD="<YOUR_STRONG_PASSWORD>"
 ```
 
 ### Build Release APK (Gradle)
@@ -82,9 +82,9 @@ buildTypes {
 | Variable | Current Value | Purpose |
 |----------|---------------|---------|
 | `KEYSTORE_FILE_PATH` | `keystores/linkverse-release.keystore` | Path to signing keystore |
-| `KEYSTORE_PASSWORD` | `linkverse123` | Keystore access password |
+| `KEYSTORE_PASSWORD` | `<YOUR_STRONG_PASSWORD>` | Keystore access password |
 | `KEY_ALIAS` | `linkverse_key` | Key alias within keystore |
-| `KEY_PASSWORD` | `linkverse123` | Key password |
+| `KEY_PASSWORD` | `<YOUR_STRONG_PASSWORD>` | Key password |
 
 ---
 
@@ -258,9 +258,9 @@ Country: US
 
 ### Current Credentials (Development/Testing)
 ```
-Keystore Password: linkverse123
+Keystore Password: <YOUR_STRONG_PASSWORD>
 Key Alias: linkverse_key
-Key Password: linkverse123
+Key Password: <YOUR_STRONG_PASSWORD>
 ```
 
 ⚠️ **IMPORTANT FOR PRODUCTION**:
@@ -290,9 +290,9 @@ keytool -genkey -v -keystore linkverse-release.keystore \
 1. **Set environment variables**:
 ```bash
 export KEYSTORE_FILE_PATH="$(pwd)/keystores/linkverse-release.keystore"
-export KEYSTORE_PASSWORD="linkverse123"
+export KEYSTORE_PASSWORD="<YOUR_STRONG_PASSWORD>"
 export KEY_ALIAS="linkverse_key"
-export KEY_PASSWORD="linkverse123"
+export KEY_PASSWORD="<YOUR_STRONG_PASSWORD>"
 ```
 
 2. **Build APK**:
@@ -346,9 +346,9 @@ COPY . .
 
 # Set keystore environment variables
 ENV KEYSTORE_FILE_PATH=/app/keystores/linkverse-release.keystore
-ENV KEYSTORE_PASSWORD=linkverse123
+ENV KEYSTORE_PASSWORD=<YOUR_STRONG_PASSWORD>
 ENV KEY_ALIAS=linkverse_key
-ENV KEY_PASSWORD=linkverse123
+ENV KEY_PASSWORD=<YOUR_STRONG_PASSWORD>
 
 # Install dependencies
 RUN npm install

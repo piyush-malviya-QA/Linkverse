@@ -43,7 +43,7 @@ export default function AuthScreen() {
         const { data, error } = await supabase.auth.signUp({
           email: trimmed,
           password,
-          options: { emailRedirectTo: 'https://geassforge.com/functions/v1/auth-callback' },
+          options: { emailRedirectTo: 'https://wiydzctrxqkwasmbouzt.supabase.co/functions/v1/auth-callback' },
         });
         if (error) throw error;
         // Empty identities array => the email is already registered (anti-enumeration).

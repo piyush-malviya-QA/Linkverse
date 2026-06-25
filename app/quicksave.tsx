@@ -15,7 +15,7 @@ import { Ionicons } from '@expo/vector-icons';
 import validator from 'validator';
 import { analyzeLink } from '../utils/analyzeLink';
 import { assertSafeUrl } from '../utils/urlSafety';
-import { log } from '../utils/logger';
+import { log, captureLinkFetch, captureQuickSave } from '../utils/sentry';
 import { Link } from '../interfaces/interfaces';
 import { generateLinkId } from '../utils/idGenerator';
 import { saveLinkWithDuplicateCheck, getDistinctTags, waitForDb, getCollectionById, findByUrl } from '../utils/db';
@@ -242,7 +242,7 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
       setPreview(previewData);
       setPhase('ready');
     } catch (e) {
-      console.error('[quicksave analyze] ✗ error:', e);
+      captureLinkFetch(e, sharedUrl);
       if (isMountedRef.current) {
         setError(t('quickSave.failedToAnalyze'));
         setPhase('idle');
@@ -350,7 +350,8 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
           router.replace('/(tabs)');
         }
       }, 400);
-    } catch {
+    } catch (e) {
+      captureQuickSave(e);
       setPhase('ready');
       showSnack(t('quickSave.failedToSave'));
     }

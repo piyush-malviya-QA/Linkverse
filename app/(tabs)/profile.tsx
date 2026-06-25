@@ -16,6 +16,7 @@ import SettingsCard from '../../components/SettingsCard';
 import SettingsRow from '../../components/SettingsRow';
 import SettingsDropdown from '../../components/SettingsDropdown';
 import { LanguagePicker } from '../../components/LanguagePicker';
+import ActiveSessions from '../../components/ActiveSessions';
 import { registerBackgroundTask, unregisterBackgroundTask } from '../../utils/backgroundLinkChecker';
 import { cancelAllReminders, scheduleCatchupForExistingLinks } from '../../utils/notificationScheduler';
 import { getLinksWithPendingResurface } from '../../utils/db';
@@ -276,6 +277,8 @@ export default function ProfileScreen() {
           <SettingsRow icon="download-outline" iconBg={T.ink3} iconColor="#fff" title={t('profile.exportData')} right="chevron" />
           <SettingsRow icon={"upload-outline" as any} iconBg={'#F97316'} iconColor="#fff" title={t('profile.importData')} right="chevron" />
         </SettingsCard>
+
+        {user && <ActiveSessions />}
 
         {user && (
           <View style={{ alignItems: 'center', paddingVertical: 16 }}>
