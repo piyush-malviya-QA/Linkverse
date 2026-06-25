@@ -83,6 +83,33 @@ def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
 apply from: new File(["node", "--print", "require('path').dirname(require.resolve('@sentry/react-native/package.json'))"].execute().text.trim(), "sentry.gradle")
 
+// --- Versioning ------------------------------------------------------------
+// versionCode / versionName live in android/version.properties (single source
+// of truth, checked in). Every release build auto-bumps them: versionCode +1
+// (required for each Play Store upload) and the versionName patch +1. The APK
+// is renamed to linkverse-<versionName>.apk. Debug builds never bump.
+def versionPropsFile = file("$rootDir/version.properties")
+def versionProps = new Properties()
+if (versionPropsFile.exists()) {
+    versionPropsFile.withInputStream { versionProps.load(it) }
+}
+def computedVersionCode = (versionProps['VERSION_CODE'] ?: '1').toString().toInteger()
+def computedVersionName = (versionProps['VERSION_NAME'] ?: '1.0.0').toString()
+
+def isReleaseBuild = gradle.startParameter.taskNames.any { it.toLowerCase().contains('release') }
+if (isReleaseBuild) {
+    computedVersionCode += 1
+    def parts = computedVersionName.tokenize('.')
+    while (parts.size() < 3) { parts << '0' }
+    parts[2] = (parts[2].toInteger() + 1).toString()
+    computedVersionName = parts.join('.')
+
+    versionProps['VERSION_CODE'] = computedVersionCode.toString()
+    versionProps['VERSION_NAME'] = computedVersionName
+    versionPropsFile.withWriter { versionProps.store(it, "Auto-bumped on release build") }
+    println "Release build: bumped to versionName=${computedVersionName} versionCode=${computedVersionCode}"
+}
+
 android {
     ndkVersion rootProject.ext.ndkVersion
 
@@ -94,8 +121,8 @@ android {
         applicationId 'com.save.linkverse'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.2.0"
+        versionCode computedVersionCode
+        versionName computedVersionName
 
         buildConfigField "String", "REACT_NATIVE_RELEASE_LEVEL", "\"${findProperty('reactNativeReleaseLevel') ?: 'stable'}\""
     }
@@ -111,6 +138,13 @@ android {
             storePassword System.getenv("KEYSTORE_PASSWORD") ?: ""
             keyAlias System.getenv("KEY_ALIAS") ?: "key"
             keyPassword System.getenv("KEY_PASSWORD") ?: ""
+        }
+    }
+    applicationVariants.all { variant ->
+        variant.outputs.all { output ->
+            if (variant.buildType.name == 'release' && output.outputFileName.endsWith('.apk')) {
+                output.outputFileName = "linkverse-${variant.versionName}.apk"
+            }
         }
     }
     buildTypes {
