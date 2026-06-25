@@ -42,9 +42,18 @@
       "earlier": "Earlier"
     },
     "empty": {
-      "all": { "title": "Nothing here", "subtitle": "Tap + to save your first link." },
-      "pinned": { "title": "Nothing here", "subtitle": "Pin a link to keep it close." },
-      "archive": { "title": "Nothing here", "subtitle": "Archived links will appear here." }
+      "all": {
+        "title": "Nothing here",
+        "subtitle": "Tap + to save your first link."
+      },
+      "pinned": {
+        "title": "Nothing here",
+        "subtitle": "Pin a link to keep it close."
+      },
+      "archive": {
+        "title": "Nothing here",
+        "subtitle": "Archived links will appear here."
+      }
     },
     "deleteAlert": {
       "title": "Delete Link",
@@ -100,14 +109,32 @@
     "sections": {
       "preferences": "Preferences",
       "monitoring": "Monitoring",
+      "sessions": "Active sessions",
       "data": "Data"
     },
+    "sessions": {
+      "thisDevice": "This device",
+      "current": "Current",
+      "signOutSession": "Sign out",
+      "active": "active {{time}}",
+      "empty": "No active sessions found.",
+      "error": "Couldn’t load sessions. Pull to refresh or try again later.",
+      "loading": "Loading sessions…"
+    },
     "appearance": "Appearance",
+    "themeOptions": {
+      "description": "Choose your preferred color scheme",
+      "light": "Light",
+      "dark": "Dark",
+      "system": "System"
+    },
     "defaultCollection": "Default collection",
     "defaultSort": "Default sort",
     "healthChecks": "Health checks",
     "deadLinkAlerts": "Dead link alerts",
     "resurfaceReminders": "Resurface reminders",
+    "crashReporting": "Anonymous crash reports",
+    "crashReportingDescription": "Help us fix bugs by sending anonymous crash data. No link content or personal info is included.",
     "exportData": "Export data",
     "importData": "Import data"
   },
@@ -152,6 +179,7 @@
     "placeholder": "https://",
     "emptyUrl": "Please enter a URL",
     "invalidUrl": "Please enter a valid URL (e.g., example.com)",
+    "privateNetwork": "This URL points to a private network and can't be previewed.",
     "duplicate": "This link already exists in your collection",
     "deadUrl": "This link appears to be dead. Please check the URL.",
     "deadSaving": "Link is dead — saving with ignore flag. Dead link checks will be skipped.",
@@ -378,6 +406,7 @@
     "title": "Quick Save",
     "saveLink": "Save Link",
     "invalidUrl": "Invalid URL",
+    "privateNetwork": "This URL points to a private network and can't be previewed.",
     "alreadySaved": "Already saved",
     "failedToAnalyze": "Failed to analyze",
     "thisLinkAlreadySaved": "This link is already saved",

@@ -1,6 +1,7 @@
 import { View, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { N, MONO } from '../constants/theme';
+import { MONO } from '../constants/theme';
+import { useTheme } from '../hooks/useTheme';
 
 interface Props {
   icon?: keyof typeof Ionicons.glyphMap;
@@ -8,6 +9,7 @@ interface Props {
 }
 
 export default function FieldLabel({ icon, label }: Props) {
+  const T = useTheme();
   return (
     <View
       style={{
@@ -17,12 +19,12 @@ export default function FieldLabel({ icon, label }: Props) {
         marginBottom: 8,
       }}
     >
-      {icon && <Ionicons name={icon} size={13} color={N.muted} />}
+      {icon && <Ionicons name={icon} size={13} color={T.ink3} />}
       <Text
         style={{
           fontSize: 11,
           fontWeight: '700',
-          color: N.muted,
+          color: T.ink3,
           textTransform: 'uppercase',
           letterSpacing: 0.07 * 11,
           fontFamily: MONO,

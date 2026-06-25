@@ -2,12 +2,14 @@ import { Tabs } from 'expo-router';
 import { useColorScheme } from 'react-native';
 import { Provider as PaperProvider } from 'react-native-paper';
 import { lightTheme, darkTheme } from '../../constants/theme';
+import { useTheme } from '../../hooks/useTheme';
 import CustomTabBar from '../../components/CustomTabBar';
 import i18n from '../../locales';
 
 export default function TabLayout() {
   const colorScheme = useColorScheme();
   const theme = colorScheme === 'dark' ? darkTheme : lightTheme;
+  const T = useTheme();
 
   return (
     <PaperProvider theme={theme}>

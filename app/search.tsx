@@ -8,7 +8,7 @@ import { SearchBar } from '../components/SearchBar';
 import { FilterBar } from '../components/FilterBar';
 import { Link as LinkType, Collection } from '../interfaces/interfaces';
 import LargeTitle from '../components/LargeTitle';
-import { N } from '../constants/theme';
+import { DARK } from '../constants/theme';
 import { useTranslation } from 'react-i18next';
 import { getLinks, getDistinctTags, getCollections, getDistinctDomains } from '../utils/db';
 
@@ -100,13 +100,13 @@ export default function SearchScreen() {
               />
         <View style={styles.header}>
           <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-            <Ionicons name="arrow-back" size={22} color={N.ink} />
+            <Ionicons name="arrow-back" size={22} color={DARK.ink} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>{t('search.title')}</Text>
           <View style={{ width: 22 }} />
         </View>
         <View style={styles.loadingCenter}>
-          <ActivityIndicator size="large" color={N.accent} />
+          <ActivityIndicator size="large" color={DARK.violet} />
         </View>
       </View>
     );
@@ -119,7 +119,7 @@ export default function SearchScreen() {
               />
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-          <Ionicons name="arrow-back" size={22} color={N.ink} />
+          <Ionicons name="arrow-back" size={22} color={DARK.ink} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{t('search.title')}</Text>
         <View style={{ width: 22 }} />
@@ -166,18 +166,18 @@ export default function SearchScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: N.surface },
+  container: { flex: 1, backgroundColor: DARK.canvas },
   header: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     paddingHorizontal: 16, paddingVertical: 12,
-    borderBottomWidth: 1, borderBottomColor: N.rule,
+    borderBottomWidth: 1, borderBottomColor: DARK.hairline,
   },
   backBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
-  headerTitle: { fontSize: 18, fontWeight: '600', color: N.ink },
+  headerTitle: { fontSize: 18, fontWeight: '600', color: DARK.ink },
   listContent: { paddingHorizontal: 12, paddingTop: 8 },
   loadingCenter: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   emptyState: { alignItems: 'center', paddingHorizontal: 32, paddingVertical: 60 },
   emptyEmoji: { fontSize: 48, marginBottom: 12 },
-  emptyTitle: { fontSize: 18, fontWeight: '600', color: N.ink, marginBottom: 6 },
-  emptySubtitle: { fontSize: 15, color: N.inkMuted, textAlign: 'center' },
+  emptyTitle: { fontSize: 18, fontWeight: '600', color: DARK.ink, marginBottom: 6 },
+  emptySubtitle: { fontSize: 15, color: DARK.ink2, textAlign: 'center' },
 });

@@ -1,54 +1,304 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ScrollView, Text, View, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
-import { N } from '../../constants/theme';
+import { router } from 'expo-router';
+import type { User } from '@supabase/supabase-js';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { supabase } from '../../utils/supabase';
+import { unregisterPushToken } from '../../utils/pushTokens';
+import { useTheme } from '../../hooks/useTheme';
+import { setAppTheme, ThemeMode } from '../../hooks/useTheme';
 import LargeTitle from '../../components/LargeTitle';
 import ProfileCard from '../../components/ProfileCard';
 import SettingsCard from '../../components/SettingsCard';
 import SettingsRow from '../../components/SettingsRow';
+import SettingsDropdown from '../../components/SettingsDropdown';
+import { LanguagePicker } from '../../components/LanguagePicker';
+import ActiveSessions from '../../components/ActiveSessions';
+import { registerBackgroundTask, unregisterBackgroundTask } from '../../utils/backgroundLinkChecker';
+import { cancelAllReminders, scheduleCatchupForExistingLinks } from '../../utils/notificationScheduler';
+import { getLinksWithPendingResurface } from '../../utils/db';
+
+const REMINDER_OPTIONS = [
+  { key: 'tomorrow', emoji: '☀️', labelKey: 'tomorrow' as const },
+  { key: '1week',   emoji: '📅', labelKey: '1week' as const },
+  { key: '1month',  emoji: '🚩', labelKey: '1month' as const },
+  { key: 'none',    emoji: '⊘',  labelKey: 'none' as const },
+] as const;
 
 export default function ProfileScreen() {
+  const T = useTheme();
   const { t } = useTranslation();
+  const [languagePickerVisible, setLanguagePickerVisible] = useState(false);
+  const [user, setUser] = useState<User | null>(null);
+
   const [healthChecks, setHealthChecks] = useState(true);
   const [deadLinkAlerts, setDeadLinkAlerts] = useState(true);
   const [resurfaceReminders, setResurfaceReminders] = useState(true);
+  const [crashReporting, setCrashReporting] = useState(true);
+  const [defaultReminder, setDefaultReminder] = useState('tomorrow');
+  const [defaultIgnore, setDefaultIgnore] = useState(false);
+  const [themeMode, setThemeMode] = useState<ThemeMode>('system');
+
+  useEffect(() => {
+    (async () => {
+      setHealthChecks((await AsyncStorage.getItem('settings_bg_checks_enabled')) !== 'false');
+      setResurfaceReminders((await AsyncStorage.getItem('settings_resurface_reminders_enabled')) !== 'false');
+      setDeadLinkAlerts((await AsyncStorage.getItem('settings_deadlink_notifications_enabled')) !== 'false');
+      setCrashReporting((await AsyncStorage.getItem('sentry_opt_out')) !== 'true');
+      const reminder = await AsyncStorage.getItem('settings_default_reminder');
+      if (reminder) setDefaultReminder(reminder);
+      setDefaultIgnore((await AsyncStorage.getItem('settings_default_ignore_private')) === 'true');
+      const theme = await AsyncStorage.getItem('lv-theme');
+      if (theme === 'light' || theme === 'dark') setThemeMode(theme);
+    })();
+  }, []);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setUser(session?.user ?? null);
+    });
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null);
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  const handleSignOut = async () => {
+    await unregisterPushToken();
+    await supabase.auth.signOut();
+  };
+
+  const handleHealthChecksToggle = async (val: boolean) => {
+    setHealthChecks(val);
+    await AsyncStorage.setItem('settings_bg_checks_enabled', val ? 'true' : 'false');
+    if (val) {
+      await registerBackgroundTask();
+    } else {
+      await unregisterBackgroundTask();
+      await cancelAllReminders();
+      await AsyncStorage.setItem('settings_resurface_reminders_enabled', 'false');
+      setResurfaceReminders(false);
+    }
+  };
+
+  const handleResurfaceToggle = async (val: boolean) => {
+    setResurfaceReminders(val);
+    await AsyncStorage.setItem('settings_resurface_reminders_enabled', val ? 'true' : 'false');
+    if (!val) {
+      await cancelAllReminders();
+    } else {
+      const pending = await getLinksWithPendingResurface(new Date().toISOString());
+      if (pending.length > 0) {
+        await scheduleCatchupForExistingLinks(pending);
+      }
+    }
+  };
+
+  const handleDeadLinkAlertsToggle = async (val: boolean) => {
+    setDeadLinkAlerts(val);
+    await AsyncStorage.setItem('settings_deadlink_notifications_enabled', val ? 'true' : 'false');
+  };
+
+  const handleCrashReportingToggle = async (val: boolean) => {
+    setCrashReporting(val);
+    await AsyncStorage.setItem('sentry_opt_out', val ? 'false' : 'true');
+  };
+
+  const handleDefaultIgnoreToggle = async (val: boolean) => {
+    setDefaultIgnore(val);
+    await AsyncStorage.setItem('settings_default_ignore_private', val ? 'true' : 'false');
+  };
+
+  const THEME_OPTIONS: { key: ThemeMode; emoji: string; labelKey: string }[] = [
+    { key: 'light', emoji: '☀️', labelKey: 'light' },
+    { key: 'dark', emoji: '🌙', labelKey: 'dark' },
+    { key: 'system', emoji: '⚙️', labelKey: 'system' },
+  ];
+
+  const handleThemeChange = async (v: string) => {
+    const mode = v as ThemeMode;
+    setThemeMode(mode);
+    await setAppTheme(mode);
+  };
+
+  const handleReminderChange = async (v: string) => {
+    setDefaultReminder(v);
+    await AsyncStorage.setItem('settings_default_reminder', v);
+  };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: N.surface }} edges={['top']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: T.canvas }} edges={['top']}>
       <ScrollView contentContainerStyle={{ paddingBottom: 0 }}>
         <LargeTitle title={t('profile.title')} />
-        <ProfileCard name="Piyush" email="piyush@example.com" badge={t('profile.pro')} />
+        {user?.email ? (
+          <ProfileCard name={user.email.split('@')[0]} email={user.email} badge={t('profile.pro')} />
+        ) : (
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={() => router.push('/auth' as any)}
+            style={{
+              marginHorizontal: 16,
+              marginVertical: 12,
+              padding: 16,
+              borderRadius: 16,
+              backgroundColor: T.surface,
+              borderWidth: 1,
+              borderColor: T.hairline,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 14,
+            }}
+          >
+            <View
+              style={{
+                width: 48,
+                height: 48,
+                borderRadius: 24,
+                backgroundColor: 'rgba(139,92,246,0.18)',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Ionicons name="cloud-outline" size={24} color={T.violetBright} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 16, fontWeight: '700', color: T.ink, letterSpacing: -0.2 }}>
+                Sign in for cloud sync & notifications
+              </Text>
+              <Text style={{ fontSize: 13, color: T.ink2, marginTop: 3 }}>
+                Get cross-device push notifications.
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={T.ink3} />
+          </TouchableOpacity>
+        )}
 
         <SettingsCard title={t('profile.sections.preferences')}>
-          <SettingsRow icon="sunny-outline" iconBg={N.accent} iconColor="#fff" title={t('profile.appearance')} right="chevron" />
-          <SettingsRow icon="folder-outline" iconBg={N.purple} iconColor="#fff" title={t('profile.defaultCollection')} right="chevron" />
-          <SettingsRow icon="funnel-outline" iconBg={N.amber} iconColor="#fff" title={t('profile.defaultSort')} right="chevron" />
+          <SettingsRow
+            icon="language-outline"
+            iconBg={'#0EA5E9'}
+            iconColor="#fff"
+            title={t('settings.language')}
+            right="chevron"
+            onPress={() => setLanguagePickerVisible(true)}
+          />
+          <SettingsDropdown
+            icon="sunny-outline"
+            iconBg={T.violet}
+            iconColor="#fff"
+            title={t('profile.appearance')}
+            description={t('profile.themeOptions.description')}
+            data={THEME_OPTIONS.map((o) => ({
+              value: o.key,
+              label: t(`profile.themeOptions.${o.labelKey}` as any),
+              emoji: o.emoji,
+            }))}
+            value={themeMode}
+            onChange={handleThemeChange}
+          />
+          <SettingsRow icon="folder-outline" iconBg={T.violetDeep} iconColor="#fff" title={t('profile.defaultCollection')} right="chevron" />
+          <SettingsRow icon="funnel-outline" iconBg={T.warn} iconColor="#fff" title={t('profile.defaultSort')} right="chevron" />
         </SettingsCard>
 
         <SettingsCard title={t('profile.sections.monitoring')}>
-          <SettingsRow icon="pulse-outline" iconBg={N.green} iconColor="#fff" title={t('profile.healthChecks')} right="toggle" toggleValue={healthChecks} onToggleChange={setHealthChecks} />
-          <SettingsRow icon="skull-outline" iconBg={N.red} iconColor="#fff" title={t('profile.deadLinkAlerts')} right="toggle" toggleValue={deadLinkAlerts} onToggleChange={setDeadLinkAlerts} />
-          <SettingsRow icon="time-outline" iconBg={N.blue} iconColor="#fff" title={t('profile.resurfaceReminders')} right="toggle" toggleValue={resurfaceReminders} onToggleChange={setResurfaceReminders} />
+          <SettingsRow
+            icon="pulse-outline"
+            iconBg={T.alive}
+            iconColor="#fff"
+            title={t('profile.healthChecks')}
+            description={t('settings.backgroundLinkChecks.description')}
+            right="toggle"
+            toggleValue={healthChecks}
+            onToggleChange={handleHealthChecksToggle}
+          />
+          <SettingsRow
+            icon="skull-outline"
+            iconBg={T.dead}
+            iconColor="#fff"
+            title={t('profile.deadLinkAlerts')}
+            description={t('settings.deadLinkNotifications.description')}
+            right="toggle"
+            toggleValue={deadLinkAlerts}
+            onToggleChange={handleDeadLinkAlertsToggle}
+          />
+          <SettingsRow
+            icon="time-outline"
+            iconBg={'#0EA5E9'}
+            iconColor="#fff"
+            title={t('profile.resurfaceReminders')}
+            description={t('settings.resurfaceReminders.description')}
+            right="toggle"
+            toggleValue={resurfaceReminders}
+            onToggleChange={handleResurfaceToggle}
+          />
+          <SettingsRow
+            icon="shield-outline"
+            iconBg={'#6366F1'}
+            iconColor="#fff"
+            title={t('profile.crashReporting')}
+            description={t('profile.crashReportingDescription')}
+            right="toggle"
+            toggleValue={crashReporting}
+            onToggleChange={handleCrashReportingToggle}
+          />
+        </SettingsCard>
+
+        <SettingsCard title={t('settings.sections.saveDefaults')}>
+          <SettingsDropdown
+            icon="alarm-outline"
+            iconBg={T.warn}
+            iconColor="#fff"
+            title={t('settings.defaultReminder.label')}
+            description={t('settings.defaultReminder.description')}
+            data={REMINDER_OPTIONS.map((o) => ({
+              value: o.key,
+              label: t(`settings.defaultReminder.options.${o.labelKey}` as any),
+              emoji: o.emoji,
+            }))}
+            value={defaultReminder}
+            onChange={handleReminderChange}
+          />
+          <SettingsRow
+            icon="eye-off-outline"
+            iconBg={T.ink3}
+            iconColor="#fff"
+            title={t('settings.ignorePrivate.label')}
+            description={t('settings.ignorePrivate.description')}
+            right="toggle"
+            toggleValue={defaultIgnore}
+            onToggleChange={handleDefaultIgnoreToggle}
+          />
         </SettingsCard>
 
         <SettingsCard title={t('profile.sections.data')}>
-          <SettingsRow icon="download-outline" iconBg={N.muted} iconColor="#fff" title={t('profile.exportData')} right="chevron" />
-          <SettingsRow icon={"upload-outline" as any} iconBg={N.orange} iconColor="#fff" title={t('profile.importData')} right="chevron" />
+          <SettingsRow icon="download-outline" iconBg={T.ink3} iconColor="#fff" title={t('profile.exportData')} right="chevron" />
+          <SettingsRow icon={"upload-outline" as any} iconBg={'#F97316'} iconColor="#fff" title={t('profile.importData')} right="chevron" />
         </SettingsCard>
 
-        <View style={{ alignItems: 'center', paddingVertical: 16 }}>
-          <TouchableOpacity activeOpacity={0.7}>
-            <Text style={{ fontSize: 15, fontWeight: '500', color: N.red }}>
-              {t('profile.signOut')}
-            </Text>
-          </TouchableOpacity>
-        </View>
+        {user && <ActiveSessions />}
+
+        {user && (
+          <View style={{ alignItems: 'center', paddingVertical: 16 }}>
+            <TouchableOpacity activeOpacity={0.7} onPress={handleSignOut}>
+              <Text style={{ fontSize: 15, fontWeight: '500', color: T.dead }}>
+                {t('profile.signOut')}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
 
         <View style={{ alignItems: 'center', paddingBottom: 24 }}>
-          <Text style={{ fontSize: 12, color: N.faint }}>LinkVerse {t('profile.version')}</Text>
+          <Text style={{ fontSize: 12, color: T.ink3 }}>LinkVerse {t('profile.version')}</Text>
         </View>
       </ScrollView>
+
+      <LanguagePicker
+        visible={languagePickerVisible}
+        onClose={() => setLanguagePickerVisible(false)}
+      />
     </SafeAreaView>
   );
 }

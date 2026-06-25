@@ -1,0 +1,21 @@
+name: Security & Quality
+
+on:
+  pull_request:
+    branches: ['*']
+  push:
+    branches: [main, security-fix]
+
+jobs:
+  security-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci --legacy-peer-deps
+      - run: npm run security:check
+      - run: npx tsc --noEmit
+      - run: npm audit --omit=dev --audit-level=high || true

@@ -1,299 +1,375 @@
 {
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/tailwind.config.js": {
-    "mtime": 1778487571.9661696,
-    "hash": "b6a699b43dba007362a2a0962e7743b1"
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/utils/urlUtils.ts": {
+    "mtime": 1779803797.779936,
+    "hash": "2c7342a57b93694d5c07651475892466"
   },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/expo-env.d.ts": {
-    "mtime": 1778502921.2404616,
-    "hash": "0dd9dccdb4b08595bc83df70d6a154d3"
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/components/IOSToggle.tsx": {
+    "mtime": 1779780200.6606815,
+    "hash": "70cce6911ee3111bf1c9fc06afa0cbab"
   },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/nativewind-env.d.ts": {
-    "mtime": 1778487571.9645576,
-    "hash": "3314844d0689145a0a8cf34dd5ada0d8"
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/app/collection/[id].tsx": {
+    "mtime": 1779780200.6546965,
+    "hash": "acfaad99935667eefb935697a48332af"
   },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/metro.config.js": {
-    "mtime": 1778487571.964426,
-    "hash": "d1e8d5b7ae5628283facfadd6d096bb1"
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/utils/resurfaceEngine.ts": {
+    "mtime": 1779780200.673432,
+    "hash": "a6b9fc938e89489d5b4c8900ae5f388c"
   },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/babel.config.js": {
-    "mtime": 1778487571.961819,
-    "hash": "1be25d5157fe8b9dbd6a6a389cf723bf"
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/components/SettingsCard.tsx": {
+    "mtime": 1779780200.6640954,
+    "hash": "0744039412ff446a0a2016b368948a2c"
   },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/eslint.config.js": {
-    "mtime": 1778487571.9639769,
-    "hash": "47a54e6e2f1706f383c887311b9f2ebe"
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/utils/responsive.ts": {
+    "mtime": 1779265370.2586005,
+    "hash": "f6b5a543b6bdbff6ad371252cbaf5776"
   },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/postcss.config.js": {
-    "mtime": 1778487571.9660428,
-    "hash": "854b38759e7a8b4b82306ae2d9a3a833"
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/utils/urlCleaner.ts": {
+    "mtime": 1779948071.5896835,
+    "hash": "8408250099f73ca630b59b152ec147ad"
   },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/types/images.d.ts": {
-    "mtime": 1778487571.9664807,
-    "hash": "87422823f2061e790e2f25691a61be41"
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/components/FilterDropdown.tsx": {
+    "mtime": 1779780200.6603186,
+    "hash": "30517d13937f055a3b530c00c1efe220"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/components/SearchBar.tsx": {
+    "mtime": 1779780200.663214,
+    "hash": "14b614e9d9fc0d36c4fd54701a606195"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/utils/browserFetch.ts": {
+    "mtime": 1779780200.6709318,
+    "hash": "f771daaa1ce5a1588b333b4b5bd8755e"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/components/FilterBar.tsx": {
+    "mtime": 1779780200.6600683,
+    "hash": "367bd9ebf5f59291336a03c6cfd538ac"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/app/_layout.tsx": {
+    "mtime": 1779780200.6543164,
+    "hash": "39106319fe363e9a8e25bf8c3e1ba026"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/components/SettingsRow.tsx": {
+    "mtime": 1779784444.669672,
+    "hash": "e1ea23bdfc00374fc1b4321a5fe09f3d"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/components/LargeTitle.tsx": {
+    "mtime": 1779780200.6610281,
+    "hash": "2ecff8de5122b57e8462ec3eb230edeb"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/utils/platformRegistry.ts": {
+    "mtime": 1779949354.640713,
+    "hash": "dd6a763fee2be5e13588238d9757a35c"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/components/EmptyState.tsx": {
+    "mtime": 1779780200.6594813,
+    "hash": "1e51d649e61fc1fabeeb94fc2a581fee"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/app/(tabs)/_layout.tsx": {
+    "mtime": 1779780200.6531491,
+    "hash": "decb13f4b4f6d6d462b43b6accfe8011"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/app/addlink.tsx": {
+    "mtime": 1779949525.4377408,
+    "hash": "31c5e5c53c49c15947f4f1f57d20e5c5"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/app/search.tsx": {
+    "mtime": 1779780200.6558793,
+    "hash": "0d064c623a1ea6817890466fe5d1a29f"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/app/quicksaveEntry.tsx": {
+    "mtime": 1779780200.6555126,
+    "hash": "383f14b140fe72e1ac9b6e11a2b005db"
   },
   "/Volumes/piyush/QA/personal/Link-verse/Linkverse/app/index.tsx": {
     "mtime": 1778489493.9723403,
     "hash": "ff94f56317b608e4189c4f865e181f6c"
   },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/app/quicksave.tsx": {
-    "mtime": 1778505437.0836205,
-    "hash": "4f4564f075c2c8e933b56cbd85f53a69"
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/components/Button.tsx": {
+    "mtime": 1779265370.2429848,
+    "hash": "8446a8a6d0181b7083414c34ac438780"
   },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/app/_layout.tsx": {
-    "mtime": 1778494499.4044743,
-    "hash": "f9779e723806437e67c8584019a0e3c7"
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/app/resurface.tsx": {
+    "mtime": 1779780200.6556728,
+    "hash": "6c06609f5dd102d90bd699ea51caa66d"
   },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/app/deadlinks.tsx": {
-    "mtime": 1778487571.9524388,
-    "hash": "28444ec3c5c8e869318ef30177b1f9cd"
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/components/CheckboxRow.tsx": {
+    "mtime": 1779265370.2431388,
+    "hash": "cb3a063f100937fe52cf269781ea347b"
   },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/app/(tabs)/index.tsx": {
-    "mtime": 1778487571.9521582,
-    "hash": "a4224ed511b29e2544eecf6bac8cbfd5"
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/components/RadioOption.tsx": {
+    "mtime": 1779780200.6630237,
+    "hash": "7f49c253dab217566ab86d9cbebda08b"
   },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/app/(tabs)/addlink.tsx": {
-    "mtime": 1778505422.3681488,
-    "hash": "d28f24858ee55781cc5c191ffddfdf07"
-  },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/app/(tabs)/_layout.tsx": {
-    "mtime": 1778487571.9518628,
-    "hash": "2b65b14ed74734dcb91fcfaf314d7dbb"
-  },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/app/links/[id].tsx": {
-    "mtime": 1778487571.9528873,
-    "hash": "921b3890a55e533783dd307629211af7"
-  },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/constants/images.ts": {
-    "mtime": 1778487571.9637182,
-    "hash": "3e0009af019f9d0e0f35bd44be097989"
-  },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/constants/icons.ts": {
-    "mtime": 1778487571.9636555,
-    "hash": "afc046325836a9e119f09c2e59706ee6"
-  },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/constants/theme.ts": {
-    "mtime": 1778487571.963851,
-    "hash": "8ed990ca6753b55c9c1fe4e92b2d926e"
-  },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/utils/idGenerator.ts": {
-    "mtime": 1778487571.9674218,
-    "hash": "9bca8eb4444ed4af96feeea0aeb7d075"
-  },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/utils/backgroundLinkChecker.ts": {
-    "mtime": 1778494452.485684,
-    "hash": "3a57f11a8774c4031036b21f8145e18c"
-  },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/utils/dnsResolver.ts": {
-    "mtime": 1778487571.9672198,
-    "hash": "b0ae470c5cd9e22becea5ae57db6f662"
-  },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/utils/oEmbed.ts": {
-    "mtime": 1778505412.0420668,
-    "hash": "3529dc1b13596840c94c0829f0053698"
-  },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/utils/shareHandler.ts": {
-    "mtime": 1778496947.3715901,
-    "hash": "57958aa0429fc31ed19508755c90f637"
-  },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/utils/autoSave.ts": {
-    "mtime": 1778487571.9666836,
-    "hash": "23302a52ed0dda39e8e780dfb03ae67f"
-  },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/utils/userAgentManager.ts": {
-    "mtime": 1778487571.9680612,
-    "hash": "179c7890da5258f7378f904265c6dd62"
-  },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/utils/getPlatform.ts": {
-    "mtime": 1778503894.1587493,
-    "hash": "44e504b843157eda21ae6522afcf1ce0"
-  },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/utils/linkChecker.ts": {
-    "mtime": 1778505400.1966789,
-    "hash": "58524bffea221d6d189ab090297f9e81"
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/utils/urlExtractor.ts": {
+    "mtime": 1779780200.6742005,
+    "hash": "bc82b90a20437a01c426724c46f9fbbf"
   },
   "/Volumes/piyush/QA/personal/Link-verse/Linkverse/utils/minimizeApp.ts": {
     "mtime": 1778497439.7191334,
     "hash": "bf6a9acfc75fcad4b54427e8d4724807"
   },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/utils/db.ts": {
-    "mtime": 1778487571.966988,
-    "hash": "01856f78784a671f8eefad9c903f59f2"
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/components/ActionGrid.tsx": {
+    "mtime": 1779780200.6577332,
+    "hash": "fb5f430aac6747df982155666a7dc3f0"
   },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/utils/polyfills.ts": {
-    "mtime": 1778487571.9677212,
-    "hash": "e9a74d20f8c2af96368eba02b4d3d0af"
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/utils/sanitizeText.ts": {
+    "mtime": 1779780200.6738307,
+    "hash": "b0b2a8bbbe9b49f01269692a0c30113a"
   },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/utils/urlResolver.ts": {
-    "mtime": 1778505365.9724784,
-    "hash": "a62d187e1473eaa77214628ab8e16ed3"
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/app/+not-found.tsx": {
+    "mtime": 1779265370.2406852,
+    "hash": "dd39d0d361693eab8b13873a81b4bf45"
   },
   "/Volumes/piyush/QA/personal/Link-verse/Linkverse/components/TagInput.tsx": {
-    "mtime": 1778487571.963334,
-    "hash": "fe0159d5a1421d13c8fbdfaced0faf0f"
+    "mtime": 1779780200.665111,
+    "hash": "3e5a121fb602f0f77dff5987dc0b98e6"
   },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/components/CustomSnackbar.tsx": {
-    "mtime": 1778487571.962603,
-    "hash": "996ab78ca79b35bd54dd0a482d76a6a1"
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/components/Tooltip.tsx": {
+    "mtime": 1779265370.245087,
+    "hash": "652de29f73925ae74b28488e48d47ce2"
   },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/components/PureMaterialBottomNavigation.tsx": {
-    "mtime": 1778487571.9632027,
-    "hash": "6118df73b2723c6c99f87f957e843df0"
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/components/SearchPill.tsx": {
+    "mtime": 1779780200.663411,
+    "hash": "3d8850d613170416f5145d1dfb689ce2"
   },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/components/CollectionPicker.tsx": {
-    "mtime": 1778487571.9620593,
-    "hash": "e97f192b442dd5a05ce553cbcfde617a"
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/components/Badge.tsx": {
+    "mtime": 1779780200.65809,
+    "hash": "3005b6171a9c2dde2a5b3cf8a1e9ea09"
   },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/components/CustomDialog.tsx": {
-    "mtime": 1778487571.9623625,
-    "hash": "0c9841ed045548c41906c708d953b0fd"
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/components/SegmentControl.tsx": {
+    "mtime": 1779780200.6636536,
+    "hash": "02e489b1d9aab1f90d80024fdbc20fc6"
   },
   "/Volumes/piyush/QA/personal/Link-verse/Linkverse/components/LinkCard.tsx": {
-    "mtime": 1778487571.9629025,
-    "hash": "e07057e5b033c65851caa5803da4a5c6"
+    "mtime": 1779895114.811785,
+    "hash": "08d4deb666de7fabcfc687c8a64652dd"
   },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/components/index.ts": {
-    "mtime": 1778487571.9634008,
-    "hash": "c48b89526cbf718b6357529541685914"
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/components/TagChip.tsx": {
+    "mtime": 1779780200.6648467,
+    "hash": "5ea2968327e274d79ee2e092b144154d"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/utils/imageValidator.ts": {
+    "mtime": 1779804568.5746493,
+    "hash": "cebda757fc2df5ec2f0eba16f12d257e"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/app/quicksave.tsx": {
+    "mtime": 1779949514.7830787,
+    "hash": "417bad551b7b56049713de85981a565a"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/components/PlainInput.tsx": {
+    "mtime": 1779780200.6621983,
+    "hash": "f8e1d31db0c282015f0db61e9ecc4446"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/utils/idGenerator.ts": {
+    "mtime": 1778487571.9674218,
+    "hash": "9bca8eb4444ed4af96feeea0aeb7d075"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/utils/userAgentManager.ts": {
+    "mtime": 1779780200.674739,
+    "hash": "a71be76d6b64f34bb5076eb5ee643865"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/app/settings.tsx": {
+    "mtime": 1779780200.6561203,
+    "hash": "afe74a397ad469c059da6b2fcc4505c6"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/components/NavBar.tsx": {
+    "mtime": 1779780200.6616876,
+    "hash": "1f77ebbd275c4589f6e98c7344ea00b2"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/utils/notifications.ts": {
+    "mtime": 1779780200.6725948,
+    "hash": "5aec0603b3ea43886b46f10424718f2c"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/components/ProfileCard.tsx": {
+    "mtime": 1779780200.6625009,
+    "hash": "57c90b5a10264cdca2eafa540023e523"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/utils/urlResolver.ts": {
+    "mtime": 1779892476.0095377,
+    "hash": "e489ff43950b59fb77cf617fc6bcbc84"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/utils/notificationScheduler.ts": {
+    "mtime": 1779780200.672428,
+    "hash": "9f8cbfede20e7f3c29903f43300d91af"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/components/FAB.tsx": {
+    "mtime": 1779780200.6596563,
+    "hash": "8f3afc1226ee2ce6735977fb23d5ce51"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/utils/fetchUtils.ts": {
+    "mtime": 1779780200.6715505,
+    "hash": "0f6357efda9a79377b951292e4deb118"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/utils/polyfills.ts": {
+    "mtime": 1779265370.2584226,
+    "hash": "7b22ec95a90c246df80d15f017fdcdea"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/app/(tabs)/profile.tsx": {
+    "mtime": 1779780200.6538312,
+    "hash": "ddbe27d02d43a7dbb7e835f84157c0b7"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/utils/getPlatform.ts": {
+    "mtime": 1779949365.2982762,
+    "hash": "411b9fb22dfc7b8efb8e37daf9c9450c"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/app/(tabs)/index.tsx": {
+    "mtime": 1779780200.6536436,
+    "hash": "dc0c67691089a61460f3c8589ec661d6"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/utils/dnsResolver.ts": {
+    "mtime": 1779780200.671395,
+    "hash": "03777e6f7d18125c6e5e1983c746b3a2"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/app/(tabs)/collections.tsx": {
+    "mtime": 1779780200.6533096,
+    "hash": "87eacfa26d4af701d83a1bbaacd854f7"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/app/links/[id].tsx": {
+    "mtime": 1779895127.0087879,
+    "hash": "8cbf49592d8db5b3ae0297c24779a20e"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/components/CustomDialog.tsx": {
+    "mtime": 1779780200.6589448,
+    "hash": "350dd571ce75f205a474965f099d7322"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/components/CollectionPicker.tsx": {
+    "mtime": 1779780200.6587455,
+    "hash": "1842fd3bd09d9206cb656d219fa9ae6a"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/utils/shareHandler.ts": {
+    "mtime": 1779265370.2591438,
+    "hash": "86e45010b8c7d8960e6a360b884298df"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/components/OptionCard.tsx": {
+    "mtime": 1779780200.6620502,
+    "hash": "689bc8c57541528e2be287eb8e25bb24"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/components/DotPopover.tsx": {
+    "mtime": 1779780200.6593075,
+    "hash": "25a5a5b835bf28a56ce78a59d6c42117"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/utils/linkPreview.ts": {
+    "mtime": 1779948070.001826,
+    "hash": "d4ac6fdce71c54ec0cf1cf718501e2f4"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/app/(tabs)/search.tsx": {
+    "mtime": 1779780200.654059,
+    "hash": "b85523d41f1a9ea8e8a3e3eedf102d73"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/components/StatusDot.tsx": {
+    "mtime": 1779780200.6646788,
+    "hash": "e5bbaf8977db69f3888ae6b0d5b98ada"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/components/LanguagePicker.tsx": {
+    "mtime": 1779780200.6608763,
+    "hash": "628143956fc35d2bd76aa72aaaf23b02"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/components/PropertyRow.tsx": {
+    "mtime": 1779780200.662667,
+    "hash": "88891e25e2b7deee9247df264bbc5e21"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/components/NavIconButton.tsx": {
+    "mtime": 1779780200.6618767,
+    "hash": "270d80d0c53d427450ba6497c1f9e458"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/components/AlertBanner.tsx": {
+    "mtime": 1779780200.6579173,
+    "hash": "3ca57605d7b3eda3dfa2d217976268c0"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/components/StatsBar.tsx": {
+    "mtime": 1779780200.6645489,
+    "hash": "d77d6bde6cbb615c607fecdb292c5419"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/components/LetterFavicon.tsx": {
+    "mtime": 1779780200.6611304,
+    "hash": "18337da865522d21aac0b9e4db80695d"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/utils/retryAnalysis.ts": {
+    "mtime": 1779949429.8651896,
+    "hash": "37450cb4409f872a1b8a67c4f0ab0be4"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/components/CollectionCard.tsx": {
+    "mtime": 1779780200.6584249,
+    "hash": "44e33ed785cb8680546b6dc30023bf4a"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/utils/cache.ts": {
+    "mtime": 1779800356.0236406,
+    "hash": "20ee66e8b8124b5d9d9409b9de13b382"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/utils/db.ts": {
+    "mtime": 1779949418.8520072,
+    "hash": "c03044cdf22291766915640cfb1e2923"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/utils/linkCheckerScheduler.ts": {
+    "mtime": 1779780200.672039,
+    "hash": "c4fbedf447bca39416c091911dd15a21"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/components/PreviewCardSkeleton.tsx": {
+    "mtime": 1779780200.6623511,
+    "hash": "6a2a70574bd708210d42682d3e42cc3f"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/components/FieldLabel.tsx": {
+    "mtime": 1779780200.6598275,
+    "hash": "18e6c068be22aae4648e495f7c2f9d65"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/utils/analyzeLink.ts": {
+    "mtime": 1779949376.3405762,
+    "hash": "6aa4045bb4e81834f28060726b4a5304"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/components/BottomSheet.tsx": {
+    "mtime": 1779780200.6582468,
+    "hash": "06b9fb666e29dfadda273cf9d7e1a875"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/utils/oEmbed.ts": {
+    "mtime": 1779895074.2266495,
+    "hash": "d88fadab3da04cf00a3cd3bb90679b40"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/utils/imageHeaders.ts": {
+    "mtime": 1779895106.9938076,
+    "hash": "3767223a1350816ce0e9f59a6f4377af"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/utils/backgroundLinkChecker.ts": {
+    "mtime": 1779780200.6707995,
+    "hash": "066807689eb368eb51c3fa547607d79f"
   },
   "/Volumes/piyush/QA/personal/Link-verse/Linkverse/components/CustomTabBar.tsx": {
-    "mtime": 1778487571.9627676,
-    "hash": "92838e03b46cecabca1eaefeb22c30bc"
+    "mtime": 1779780200.659133,
+    "hash": "29d376d4835e4b48f13a1bc176782ac0"
   },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/android/gradlew": {
-    "mtime": 1778487571.951169,
-    "hash": "0f2f3ef1a19bcef677e682d5457fc215"
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/components/CustomSnackbar.tsx": {
+    "mtime": 1779265370.2435172,
+    "hash": "a1c8e418486d3ff7f2b0c1dd708d7436"
   },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/android/build.gradle": {
-    "mtime": 1778487571.9504995,
-    "hash": "55cec08c744fbe7b1f1294009fe3f65d"
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/app/deadlinks.tsx": {
+    "mtime": 1779780200.6549613,
+    "hash": "26f8d148429338c6951bf5455fd1731b"
   },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/android/settings.gradle": {
-    "mtime": 1778487571.9514716,
-    "hash": "346f983ef28788a0e40e393ac02d6864"
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/components/LinkRow.tsx": {
+    "mtime": 1779949338.729504,
+    "hash": "e7f29d1163852d9c589c939f1a3176cb"
   },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/android/app/build.gradle": {
-    "mtime": 1778487571.9410715,
-    "hash": "35e9b25e92580391ed0bc4eec42e3d4a"
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/assets/icons/logo.png": {
+    "mtime": 1778487571.9572883,
+    "hash": "e2d425d1063b59ec815205ce4e19ea6b"
   },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/android/app/src/main/java/com/save/linkverse/MainActivity.kt": {
-    "mtime": 1778496878.9929063,
-    "hash": "6706e992b27c1a2e67c4f488481de3df"
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/assets/icons/search.png": {
+    "mtime": 1778487571.9582648,
+    "hash": "babed274d0693f17fd5c54bf96bcf3c8"
   },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/android/app/src/main/java/com/save/linkverse/MinimizeAppModule.kt": {
-    "mtime": 1778497409.076064,
-    "hash": "c934faaffc772b0179ac7a05dbbf355e"
-  },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/android/app/src/main/java/com/save/linkverse/MinimizeAppPackage.kt": {
-    "mtime": 1778497417.656571,
-    "hash": "c8b419eac277004eb2c453b9b4e7b31f"
-  },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/android/app/src/main/java/com/save/linkverse/MainApplication.kt": {
-    "mtime": 1778497429.5826979,
-    "hash": "1cf850fe2b596577a800f2bc641e2683"
-  },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/interfaces/interfaces.d.ts": {
-    "mtime": 1778487571.9641364,
-    "hash": "dd6d6eeb560f143b2d17418bfc2f3049"
-  },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/AGENTS.md": {
-    "mtime": 1778494545.849977,
-    "hash": "a071594e89dc252992312e60642a65a8"
-  },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/android/app/src/main/res/mipmap-mdpi/ic_launcher.webp": {
-    "mtime": 1778487571.9476533,
-    "hash": "c477879031a96e84b7738260b2e7ae9b"
-  },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/android/app/src/main/res/mipmap-mdpi/ic_launcher_round.webp": {
-    "mtime": 1778487571.9478762,
-    "hash": "87d0f1bbf2af113df0704e907dd2a45b"
-  },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/android/app/src/main/res/mipmap-mdpi/ic_launcher_foreground.webp": {
-    "mtime": 1778487571.9478097,
-    "hash": "d32f017ab3087b2a1c70da84565bea9c"
-  },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/android/app/src/main/res/mipmap-hdpi/ic_launcher.webp": {
-    "mtime": 1778487571.9472427,
-    "hash": "0b07f2a64986f66bee86c9dee6b114e1"
-  },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/android/app/src/main/res/mipmap-hdpi/ic_launcher_round.webp": {
-    "mtime": 1778487571.947525,
-    "hash": "c9cc4a958204f57e2d1155b8c689a292"
-  },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/android/app/src/main/res/mipmap-hdpi/ic_launcher_foreground.webp": {
-    "mtime": 1778487571.9473662,
-    "hash": "31e805152c622602e7df688d212d86b9"
-  },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.webp": {
-    "mtime": 1778487571.9491599,
-    "hash": "e0e9eb83f1f12c406aa0628ed6ba45ac"
-  },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.webp": {
-    "mtime": 1778487571.9497623,
-    "hash": "86fd8ad5ed685ad746858ed8b9e2663d"
-  },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.webp": {
-    "mtime": 1778487571.9496043,
-    "hash": "4228b0bbe4a3a4425aaa89dbc7d6eaac"
-  },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/android/app/src/main/res/mipmap-xxhdpi/ic_launcher.webp": {
-    "mtime": 1778487571.9485652,
-    "hash": "f7bb53824adf2f1adfbaafbe751e8aaa"
-  },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/android/app/src/main/res/mipmap-xxhdpi/ic_launcher_round.webp": {
-    "mtime": 1778487571.9489748,
-    "hash": "d832399f3b5995bffe1f4c2f0f6588e4"
-  },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/android/app/src/main/res/mipmap-xxhdpi/ic_launcher_foreground.webp": {
-    "mtime": 1778487571.9488392,
-    "hash": "974aceb9c66dc6bcbf15440e0df574c7"
-  },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/android/app/src/main/res/drawable-xhdpi/splashscreen_logo.png": {
-    "mtime": 1778487571.9433637,
-    "hash": "0da5a063325876c79fc20bd8fdae81d1"
-  },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/android/app/src/main/res/drawable-xxhdpi/splashscreen_logo.png": {
-    "mtime": 1778487571.9443338,
-    "hash": "48b8bd0c9b90f7519279d60ba91c782e"
-  },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/android/app/src/main/res/drawable-hdpi/splashscreen_logo.png": {
-    "mtime": 1778487571.9426723,
-    "hash": "67b72b0c013049ce9dc576b2e19820ce"
-  },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/android/app/src/main/res/drawable-mdpi/splashscreen_logo.png": {
-    "mtime": 1778487571.9428828,
-    "hash": "260498c21a57b51e93d0119b6aca428c"
-  },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/android/app/src/main/res/mipmap-xhdpi/ic_launcher.webp": {
-    "mtime": 1778487571.9480584,
-    "hash": "491a4886855d3d4c4f9f86e2cd8b4cc6"
-  },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/android/app/src/main/res/mipmap-xhdpi/ic_launcher_round.webp": {
-    "mtime": 1778487571.9483533,
-    "hash": "62833b97d9c2da0ce3c87140524a74f0"
-  },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/android/app/src/main/res/mipmap-xhdpi/ic_launcher_foreground.webp": {
-    "mtime": 1778487571.9482088,
-    "hash": "a8442df220feab9c37adc8aafc36c6e8"
-  },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/android/app/src/main/res/drawable-xxxhdpi/splashscreen_logo.png": {
-    "mtime": 1778487571.9462342,
-    "hash": "ebb9c2e4f9e811f201fe0ea0493a76d8"
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/assets/icons/play.png": {
+    "mtime": 1778487571.9579682,
+    "hash": "4eaac5e03225f22c7e7732c51f33e6f3"
   },
   "/Volumes/piyush/QA/personal/Link-verse/Linkverse/assets/images/rankingGradient.png": {
     "mtime": 1778487571.9615393,
     "hash": "4fe4938ff3f2218a31c8f29b287a6bb6"
   },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/assets/images/highlight.png": {
-    "mtime": 1778487571.9586854,
-    "hash": "dc4f3a05bb6475a977ed39f0d9f77814"
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/assets/icons/save.png": {
+    "mtime": 1778487571.9581146,
+    "hash": "43779ce88ef1cbb8466d5e08cec5d426"
   },
   "/Volumes/piyush/QA/personal/Link-verse/Linkverse/assets/images/logo.png": {
     "mtime": 1778487571.9613953,
     "hash": "e2d425d1063b59ec815205ce4e19ea6b"
-  },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/assets/images/bg.png": {
-    "mtime": 1778487571.9585402,
-    "hash": "0039a53c146304b5c4f544889dfee511"
   },
   "/Volumes/piyush/QA/personal/Link-verse/Linkverse/assets/icons/link.png": {
     "mtime": 1778487571.9542568,
@@ -303,32 +379,24 @@
     "mtime": 1778487571.954086,
     "hash": "2d93d645873cee978e6be45f32f6d563"
   },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/assets/icons/person.png": {
-    "mtime": 1778487571.9577258,
-    "hash": "12b12fe899f0291174d5d12baa9fc85a"
-  },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/assets/icons/arrow.png": {
-    "mtime": 1778487571.9539244,
-    "hash": "231fc89e83423e0727e7e16abf45eb28"
-  },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/assets/icons/search.png": {
-    "mtime": 1778487571.9582648,
-    "hash": "babed274d0693f17fd5c54bf96bcf3c8"
-  },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/assets/icons/logo.png": {
-    "mtime": 1778487571.9572883,
-    "hash": "e2d425d1063b59ec815205ce4e19ea6b"
-  },
   "/Volumes/piyush/QA/personal/Link-verse/Linkverse/assets/icons/star.png": {
     "mtime": 1778487571.9583523,
     "hash": "041fc392e488e7853eeca0d4f152d294"
   },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/assets/icons/play.png": {
-    "mtime": 1778487571.9579682,
-    "hash": "4eaac5e03225f22c7e7732c51f33e6f3"
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/assets/images/bg.png": {
+    "mtime": 1778487571.9585402,
+    "hash": "0039a53c146304b5c4f544889dfee511"
   },
-  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/assets/icons/save.png": {
-    "mtime": 1778487571.9581146,
-    "hash": "43779ce88ef1cbb8466d5e08cec5d426"
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/assets/icons/person.png": {
+    "mtime": 1778487571.9577258,
+    "hash": "12b12fe899f0291174d5d12baa9fc85a"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/assets/images/highlight.png": {
+    "mtime": 1778487571.9586854,
+    "hash": "dc4f3a05bb6475a977ed39f0d9f77814"
+  },
+  "/Volumes/piyush/QA/personal/Link-verse/Linkverse/assets/icons/arrow.png": {
+    "mtime": 1778487571.9539244,
+    "hash": "231fc89e83423e0727e7e16abf45eb28"
   }
 }

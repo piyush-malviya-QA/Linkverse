@@ -1,5 +1,6 @@
 import { browserFetch, getCoherentNavigationHeaders } from './browserFetch';
 import { TTLCache } from './cache';
+import { log } from './sentry';
 
 const SHORTENER_DOMAINS = new Set([
     // Generic shorteners
@@ -19,7 +20,7 @@ const SHORTENER_DOMAINS = new Set([
     'wp.me',
 ]);
 
-const FIRST_ATTEMPT_TIMEOUT_MS = 5000;
+const FIRST_ATTEMPT_TIMEOUT_MS = 8000;
 const RETRY_TIMEOUT_MS = 10000;
 const BODY_CHECK_MAX_BYTES = 8192;
 const BODY_CHECK_MIN_LEN = 200;
@@ -53,8 +54,11 @@ function evaluateStatus(code: number): {
     if (code === 429) {
         return { status: 'unknown', httpStatus: code, isAuthGated: true, errorDetail: 'rate_limited' };
     }
-    if (code === 404 || code === 410 || code >= 500) {
+    if (code === 404 || code === 410) {
         return { status: 'dead', httpStatus: code, isAuthGated: false };
+    }
+    if (code >= 500) {
+        return { status: 'unknown', httpStatus: code, isAuthGated: false, errorDetail: 'connection_failed' };
     }
     if (code >= 200 && code < 400) {
         return { status: 'ok', httpStatus: code, isAuthGated: false };
@@ -102,7 +106,7 @@ async function doFetch(url: string, timeoutMs: number): Promise<{ status: number
             && getResponse.status !== 410
             && getResponse.status < 500) {
             if (bodyLooksLikeHtml(getResponse.body)) {
-                console.log('[doFetch] body-content override: got', getResponse.status, 'but body is HTML → treating as 200');
+                log('[doFetch] body-content override: got', getResponse.status, 'but body is HTML → treating as 200');
                 return { status: 200, responseURL: getResponse.finalUrl || url };
             }
         }
@@ -142,24 +146,24 @@ export async function resolveUrl(url: string): Promise<{
     isAuthGated: boolean;
     errorDetail?: LinkErrorDetail;
 }> {
-    console.log('[resolveUrl] ▶ input:', url);
+    log('[resolveUrl] ▶ input:', url);
     const isShortened = isShortenerUrl(url);
-    console.log('[resolveUrl] isShortened:', isShortened);
+    log('[resolveUrl] isShortened:', isShortened);
 
     const cached = resolveCache.get(url);
     if (cached) {
         const evalResult = evaluateStatus(cached.status);
-        console.log('[resolveUrl] cache hit → status:', evalResult.status, 'httpStatus:', evalResult.httpStatus);
+        log('[resolveUrl] cache hit → status:', evalResult.status, 'httpStatus:', evalResult.httpStatus);
         return { resolvedUrl: cached.responseURL, originalUrl: url, isShortened, ...evalResult };
     }
 
     try {
-        console.log('[resolveUrl] attempting fetch...');
+        log('[resolveUrl] attempting fetch...');
         const result = await fetchWithRetry(url);
-        console.log('[resolveUrl] status:', result.status, 'resolvedUrl:', result.responseURL);
+        log('[resolveUrl] status:', result.status, 'resolvedUrl:', result.responseURL);
         resolveCache.set(url, result);
         const evalResult = evaluateStatus(result.status);
-        console.log('[resolveUrl]', evalResult.status === 'ok' ? '✓' : '✗', 'status:', evalResult.status);
+        log('[resolveUrl]', evalResult.status === 'ok' ? '✓' : '✗', 'status:', evalResult.status);
         return {
             resolvedUrl: result.responseURL,
             originalUrl: url,

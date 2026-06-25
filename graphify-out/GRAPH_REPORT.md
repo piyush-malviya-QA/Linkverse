@@ -1,196 +1,265 @@
-# Graph Report - .  (2026-05-12)
+# Graph Report - .  (2026-06-01)
 
 ## Corpus Check
-- 83 files · ~137,429 words
+- 100 files · ~118,066 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 402 nodes · 676 edges · 68 communities (48 shown, 20 thin omitted)
-- Extraction: 92% EXTRACTED · 8% INFERRED · 0% AMBIGUOUS · INFERRED: 57 edges (avg confidence: 0.83)
-- Token cost: 9,500 input · 2,100 output
+- 782 nodes · 1232 edges · 63 communities (32 shown, 31 thin omitted)
+- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 49 edges (avg confidence: 0.77)
+- Token cost: 21,000 input · 5,000 output
 
 ## Community Hubs (Navigation)
-- [[_COMMUNITY_QuickSave Flow|QuickSave Flow]]
-- [[_COMMUNITY_Home & Dead Links UI|Home & Dead Links UI]]
-- [[_COMMUNITY_App Bootstrap & Permissions|App Bootstrap & Permissions]]
-- [[_COMMUNITY_Link Details & Collections|Link Details & Collections]]
-- [[_COMMUNITY_Android Share Fix Plan|Android Share Fix Plan]]
-- [[_COMMUNITY_Core Data & AutoSave|Core Data & AutoSave]]
-- [[_COMMUNITY_App Config & Assets|App Config & Assets]]
-- [[_COMMUNITY_Agent Notes & Tech Stack|Agent Notes & Tech Stack]]
-- [[_COMMUNITY_UserAgent Manager|UserAgent Manager]]
-- [[_COMMUNITY_Dead Link Recovery|Dead Link Recovery]]
+- [[_COMMUNITY_Link Detail & Resurface|Link Detail & Resurface]]
+- [[_COMMUNITY_Collections & UI Controls|Collections & UI Controls]]
+- [[_COMMUNITY_Link Card Display|Link Card Display]]
+- [[_COMMUNITY_Collection Management|Collection Management]]
+- [[_COMMUNITY_Add Link Flow|Add Link Flow]]
+- [[_COMMUNITY_Link Analysis Pipeline|Link Analysis Pipeline]]
+- [[_COMMUNITY_Quick Save Flow|Quick Save Flow]]
+- [[_COMMUNITY_App Initialization|App Initialization]]
+- [[_COMMUNITY_Tab Navigation|Tab Navigation]]
+- [[_COMMUNITY_HTTP Fetching|HTTP Fetching]]
+- [[_COMMUNITY_URL Analysis Utils|URL Analysis Utils]]
+- [[_COMMUNITY_Home Feed|Home Feed]]
+- [[_COMMUNITY_Database Layer|Database Layer]]
+- [[_COMMUNITY_Search UI|Search UI]]
+- [[_COMMUNITY_Shared UI Primitives|Shared UI Primitives]]
+- [[_COMMUNITY_Search Screen State|Search Screen State]]
+- [[_COMMUNITY_Dead Links Manager|Dead Links Manager]]
 - [[_COMMUNITY_Tag Input|Tag Input]]
-- [[_COMMUNITY_Minimize App Bridge|Minimize App Bridge]]
-- [[_COMMUNITY_ID Generator|ID Generator]]
-- [[_COMMUNITY_Android MainActivity|Android MainActivity]]
-- [[_COMMUNITY_DB Migrations|DB Migrations]]
+- [[_COMMUNITY_Profile & Toggles|Profile & Toggles]]
+- [[_COMMUNITY_TTL Cache|TTL Cache]]
+- [[_COMMUNITY_Filter Dropdown|Filter Dropdown]]
+- [[_COMMUNITY_Notifications|Notifications]]
 - [[_COMMUNITY_Custom Dialog|Custom Dialog]]
-- [[_COMMUNITY_Add Link & Share Intent|Add Link & Share Intent]]
-- [[_COMMUNITY_Share Handler|Share Handler]]
-- [[_COMMUNITY_Component Barrel|Component Barrel]]
-- [[_COMMUNITY_Android Build System|Android Build System]]
-- [[_COMMUNITY_Android MainApplication|Android MainApplication]]
-- [[_COMMUNITY_Collection Picker|Collection Picker]]
-- [[_COMMUNITY_App Icons & Splash|App Icons & Splash]]
-- [[_COMMUNITY_NativeWind Toolchain|NativeWind Toolchain]]
-- [[_COMMUNITY_Community 24|Community 24]]
-- [[_COMMUNITY_Community 25|Community 25]]
-- [[_COMMUNITY_Community 26|Community 26]]
-- [[_COMMUNITY_Community 39|Community 39]]
-- [[_COMMUNITY_Community 40|Community 40]]
-- [[_COMMUNITY_Community 41|Community 41]]
-- [[_COMMUNITY_Community 42|Community 42]]
-- [[_COMMUNITY_Community 43|Community 43]]
-- [[_COMMUNITY_Community 44|Community 44]]
-- [[_COMMUNITY_Community 45|Community 45]]
-- [[_COMMUNITY_Community 46|Community 46]]
-- [[_COMMUNITY_Community 47|Community 47]]
-- [[_COMMUNITY_Community 64|Community 64]]
-- [[_COMMUNITY_Community 65|Community 65]]
-- [[_COMMUNITY_Community 66|Community 66]]
-- [[_COMMUNITY_Community 67|Community 67]]
+- [[_COMMUNITY_Display Components|Display Components]]
+- [[_COMMUNITY_Custom Tab Bar|Custom Tab Bar]]
+- [[_COMMUNITY_Collection Data Fetch|Collection Data Fetch]]
+- [[_COMMUNITY_Action Components|Action Components]]
+- [[_COMMUNITY_User Agent Manager|User Agent Manager]]
+- [[_COMMUNITY_Link Fetch Helpers|Link Fetch Helpers]]
+- [[_COMMUNITY_Selection Controls|Selection Controls]]
+- [[_COMMUNITY_Module Group 30|Module Group 30]]
+- [[_COMMUNITY_Module Group 31|Module Group 31]]
+- [[_COMMUNITY_Module Group 32|Module Group 32]]
+- [[_COMMUNITY_Module Group 33|Module Group 33]]
+- [[_COMMUNITY_Module Group 35|Module Group 35]]
+- [[_COMMUNITY_Module Group 36|Module Group 36]]
+- [[_COMMUNITY_Module Group 37|Module Group 37]]
+- [[_COMMUNITY_Module Group 38|Module Group 38]]
+- [[_COMMUNITY_Module Group 39|Module Group 39]]
+- [[_COMMUNITY_Module Group 40|Module Group 40]]
+- [[_COMMUNITY_Module Group 41|Module Group 41]]
+- [[_COMMUNITY_Module Group 42|Module Group 42]]
+- [[_COMMUNITY_Module Group 43|Module Group 43]]
+- [[_COMMUNITY_Module Group 44|Module Group 44]]
+- [[_COMMUNITY_Module Group 45|Module Group 45]]
+- [[_COMMUNITY_Module Group 46|Module Group 46]]
+- [[_COMMUNITY_Module Group 47|Module Group 47]]
+- [[_COMMUNITY_Module Group 48|Module Group 48]]
+- [[_COMMUNITY_Module Group 49|Module Group 49]]
+- [[_COMMUNITY_Module Group 50|Module Group 50]]
+- [[_COMMUNITY_Module Group 51|Module Group 51]]
+- [[_COMMUNITY_Module Group 52|Module Group 52]]
+- [[_COMMUNITY_Module Group 53|Module Group 53]]
+- [[_COMMUNITY_Module Group 54|Module Group 54]]
+- [[_COMMUNITY_Module Group 55|Module Group 55]]
+- [[_COMMUNITY_Module Group 56|Module Group 56]]
+- [[_COMMUNITY_Module Group 57|Module Group 57]]
+- [[_COMMUNITY_Module Group 58|Module Group 58]]
+- [[_COMMUNITY_Module Group 59|Module Group 59]]
+- [[_COMMUNITY_Module Group 60|Module Group 60]]
+- [[_COMMUNITY_Module Group 61|Module Group 61]]
+- [[_COMMUNITY_Module Group 62|Module Group 62]]
 
 ## God Nodes (most connected - your core abstractions)
-1. `N Notion design tokens` - 17 edges
-2. `getDb()` - 16 edges
-3. `checkLinkStatus()` - 13 edges
-4. `analyzeUrl()` - 12 edges
-5. `generateLinkId()` - 12 edges
-6. `fetchOEmbed()` - 12 edges
-7. `findByUrl()` - 11 edges
-8. `resolveUrl()` - 11 edges
-9. `analyze` - 11 edges
-10. `LinkVerse` - 11 edges
+1. `Link interface` - 29 edges
+2. `getDb()` - 21 edges
+3. `updateLink()` - 21 edges
+4. `analyzeLink()` - 18 edges
+5. `getLinks()` - 16 edges
+6. `useResponsiveSize()` - 14 edges
+7. `Collection interface` - 14 edges
+8. `AddLink` - 12 edges
+9. `TTLCache` - 11 edges
+10. `db utilities` - 11 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `handleSave()` --conceptually_related_to--> `Save Icon`  [INFERRED]
-  app/(tabs)/addlink.tsx → assets/icons/save.png
-- `SearchRoute()` --conceptually_related_to--> `Search Icon`  [INFERRED]
-  /Volumes/piyush/QA/personal/Linkverse/Linkverse/components/PureMaterialBottomNavigation.tsx → assets/icons/search.png
-- `ProfileRoute()` --conceptually_related_to--> `Person Icon`  [INFERRED]
-  /Volumes/piyush/QA/personal/Linkverse/Linkverse/components/PureMaterialBottomNavigation.tsx → assets/icons/person.png
-- `react-native-receive-sharing-intent` --semantically_similar_to--> `AndroidManifest Intent Filters`  [INFERRED] [semantically similar]
-  AGENTS.md → docs/superpowers/plans/2026-05-11-android-startup-share-fixes.md
-- `react-native-receive-sharing-intent` --semantically_similar_to--> `react-native-share-menu`  [INFERRED] [semantically similar]
-  AGENTS.md → docs/superpowers/plans/2026-05-11-android-startup-share-fixes.md
+- `LanguagePicker` --conceptually_related_to--> `Link interface`  [AMBIGUOUS]
+  components/LanguagePicker.tsx → interfaces/interfaces.d.ts
+- `AlertBanner` --conceptually_related_to--> `Link interface`  [INFERRED]
+  components/AlertBanner.tsx → interfaces/interfaces.d.ts
+- `StatsBar` --conceptually_related_to--> `Link interface`  [INFERRED]
+  components/StatsBar.tsx → interfaces/interfaces.d.ts
+- `CollectionCard` --conceptually_related_to--> `Link interface`  [INFERRED]
+  components/CollectionCard.tsx → interfaces/interfaces.d.ts
+- `handleSave()` --calls--> `prepareResurfaceOnSave()`  [EXTRACTED]
+  app/addlink.tsx → utils/resurfaceEngine.ts
 
 ## Hyperedges (group relationships)
-- **NativeWind build toolchain** — tailwind_config_tailwindconfig, metro_config_config, babel_config_babelconfig, postcss_config_postcssconfig [EXTRACTED 1.00]
-- **UI Icon Library** — volumes_piyush_qa_personal_linkverse_linkverse_assets_icons_arrow_png, volumes_piyush_qa_personal_linkverse_linkverse_assets_icons_home_png, volumes_piyush_qa_personal_linkverse_linkverse_assets_icons_link_png, volumes_piyush_qa_personal_linkverse_linkverse_assets_icons_logo_png, volumes_piyush_qa_personal_linkverse_linkverse_assets_icons_person_png, volumes_piyush_qa_personal_linkverse_linkverse_assets_icons_play_png, volumes_piyush_qa_personal_linkverse_linkverse_assets_icons_save_png, volumes_piyush_qa_personal_linkverse_linkverse_assets_icons_search_png, volumes_piyush_qa_personal_linkverse_linkverse_assets_icons_star_png [INFERRED 0.75]
-- **Link Auto-Save Pipeline** — autosave_autosave, autosave_fetchlinkmetadata, urlresolver_resolveurl, linkchecker_checklinkstatus, getplatform_getplatform [INFERRED 0.85]
-- **Database Migration Pipeline** — db_runmigration, db_runmigrationv2, db_runmigrationv3, db_runmigrationv4, db_runmigrationv5, db_runmigrationv6 [EXTRACTED 1.00]
-- **Link Save Pipeline: resolve URL → check status → fetch metadata → save** — utils_urlresolver_resolveurl, utils_linkchecker_checklinkstatus, utils_oembed_fetchoembed, utils_getplatform_getplatform, app_quicksave_analyze, tabs_addlink_analyzeurl [INFERRED 0.95]
-- **Background Task: register → run → check stale links → notify** — utils_backgroundlinkchecker_registerbackgroundtask, utils_backgroundlinkchecker_backgroundtask, utils_backgroundlinkchecker_repingstalelinks, utils_linkchecker_checklinkstatus [EXTRACTED 1.00]
-- **Share/Deep-link flow: intent received → extract URL → navigate to QuickSave** — utils_sharehandler_setupshareintents, utils_sharehandler_extracturl, utils_sharehandler_navigatetoquicksave, app_quicksave [EXTRACTED 1.00]
-- **Minimize App Native Bridge Pattern** — minimizeapp_module, minimizeapp_package, mainapplication [EXTRACTED 1.00]
-- **Android Gradle Build System** — android_root_build, android_settings_gradle, android_app_build [EXTRACTED 1.00]
-- **UI Component Barrel Export** — components_index, linkcard_component, customdialog_component, customsnackbar_component, customtabbar_component [EXTRACTED 1.00]
-- **All Android launcher icon variants (square, round, foreground) across all pixel densities (mdpi, hdpi, xhdpi, xxhdpi, xxxhdpi) - Linkverse purple gradient chain+bookmark+sparkle brand icon** — ic_launcher, ic_launcher_round, ic_launcher_foreground [EXTRACTED 1.00]
-- **Splash screen logo across all pixel densities (mdpi, hdpi, xhdpi, xxhdpi, xxxhdpi) - Linkverse logo displayed at app launch** — splashscreen_logo [EXTRACTED 1.00]
-- **All Linkverse brand visual assets sharing the same design language: purple gradient, chain link icon, bookmark icon, sparkle accent** — ic_launcher, ic_launcher_round, ic_launcher_foreground, splashscreen_logo [INFERRED 0.95]
+- **Link Save Flow: analyzeLink + db + resurfaceEngine + notificationScheduler** — app_addlink_addlink, app_quicksave_quicksavecore, utils_analyzelink_analyzelink, utils_db_db, utils_resurfaceengine_resurfaceengine, utils_notificationscheduler_notificationscheduler [INFERRED 0.95]
+- **Search + Filter pattern shared across search screens** — app_search_searchscreen, app__tabs_search_searchtabscreen, components_searchbar_searchbar, components_filterbar_filterbar, components_filterdropdown_filterdropdown [INFERRED 0.85]
+- **Settings toggle pattern: SettingsRow uses IOSToggle, used in Settings and Profile** — app_settings_settings, app__tabs_profile_profilescreen, components_settingsrow_settingsrow, components_iostoggle_iostoggle [EXTRACTED 0.95]
+- **Selection/Toggle Input Components** — checkboxrow_component, radiooption_component, optioncard_component [INFERRED 0.95]
+- **Link Status Display Components** — badge_component, statusdot_component, linkcard_component [INFERRED 0.85]
+- **Tag Management and Display System** — taginput_component, tagchip_component, linkcard_component [INFERRED 0.85]
+- **URL processing pipeline: extract → clean → fetch** — urlextractor_util, urlcleaner_util, browserfetch_util, urlutils_util [INFERRED 0.85]
+- **Bottom-sheet modal pattern** — bottomsheet_component, languagepicker_component, customsnackbar_component [INFERRED 0.75]
+- **Resurface engine operations on Link interface** — resurfaceengine_util, link_interface, linkrow_component [INFERRED 0.75]
+- **Link analysis pipeline: shortener resolution → metadata + oEmbed parallel fetch → platform classification** — urlresolver_resolveurl, linkpreview_fetchlinkmetadata, oembed_fetchoembed, getplatform_getplatform, analyzelink_analyzelink [EXTRACTED 1.00]
+- **TTLCache shared by urlResolver, dnsResolver, linkPreview, and oEmbed for result memoisation** — cache_ttlcache, urlresolver_resolvecache, dnsresolver_dnscache, linkpreview_previewcache, oembed_cache [EXTRACTED 1.00]
+- **Background stale-link check pipeline: OS task → checkStaleLinks → checkUrlStatus → updateLink → dead-link notification** — backgroundlinkchecker_registerbackgroundtask, linkcheckerscheduler_checkstalelinks, urlresolver_checkurlstatus, db_updatelink [EXTRACTED 1.00]
 
-## Communities (68 total, 20 thin omitted)
+## Communities (63 total, 31 thin omitted)
 
-### Community 0 - "QuickSave Flow"
+### Community 0 - "Link Detail & Resurface"
 Cohesion: 0.05
-Nodes (66): [allTags, setAllTags], analyze, [collectionId, setCollectionId], [error, setError], handleSave(), isMountedRef, Phase, [phase, setPhase] (+58 more)
+Nodes (58): findLink(), handleMarkDone(), handleReplay(), handleSnooze(), { insets }, load(), [loading, setLoading], removeFromLists() (+50 more)
 
-### Community 1 - "Home & Dead Links UI"
+### Community 1 - "Collections & UI Controls"
+Cohesion: 0.05
+Nodes (41): ButtonProps, ButtonVariant, VARIANT_STYLES, Props, { bottom }, COLLECTION_ICONS, CollectionPickerProps, [collections, setCollections] (+33 more)
+
+### Community 2 - "Link Card Display"
+Cohesion: 0.06
+Nodes (43): displayUrl, getSavedAtLabel(), getSavedDay(), LinkRowProps, savedAt, { scale }, TAG_COLORS, imageSource() (+35 more)
+
+### Community 3 - "Collection Management"
+Cohesion: 0.05
+Nodes (33): [allCollections, setAllCollections], [collection, setCollection], collectionLinks, currentCollection, handleRenameCollection(), { id }, { insets }, [isProcessing, setIsProcessing] (+25 more)
+
+### Community 4 - "Add Link Flow"
+Cohesion: 0.06
+Nodes (36): [allTags, setAllTags], analyzeUrl(), clearAll(), [collectionId, setCollectionId], handlePaste(), handleSave(), handleSubmit(), handleUrlChange() (+28 more)
+
+### Community 5 - "Link Analysis Pipeline"
+Cohesion: 0.06
+Nodes (44): analyzeLink, classifyStatus, registerBackgroundTask, TTLCache (LRU+TTL generic cache), getEligibleResurfaceLinks, getLinkById, getLinks, getLinksWithPendingResurface (+36 more)
+
+### Community 6 - "Quick Save Flow"
+Cohesion: 0.06
+Nodes (35): [allTags, setAllTags], analyze(), [collectionId, setCollectionId], [error, setError], handleSave(), [ignored, setIgnored], { insets }, isMountedRef (+27 more)
+
+### Community 7 - "App Initialization"
+Cohesion: 0.06
+Nodes (29): [dbInitError, setDbInitError], now, requestBackgroundTaskPermission(), responseSub, { t }, timer, [bgChecks, setBgChecks], currentReminder (+21 more)
+
+### Community 8 - "Tab Navigation"
 Cohesion: 0.11
-Nodes (20): CustomSnackbar(), onPress(), getSavedAtLabel(), getSavedDay(), tagColor(), AddLinkRoute(), HomeRoute(), ProfileRoute() (+12 more)
+Nodes (35): TabLayout, CollectionsScreen, Index (Library Tab), ProfileScreen, SearchTabScreen, AddLink, CollectionDetailScreen, DeadLinks (+27 more)
 
-### Community 2 - "App Bootstrap & Permissions"
+### Community 9 - "HTTP Fetching"
 Cohesion: 0.09
-Nodes (27): IndexScreen (app/index.tsx), RootLayout (_layout.tsx), [isEmulator, setIsEmulator], requestBackgroundFetchPermission(), requestBackgroundTaskPermission(), requestNotificationPermission(), responseSub, RootLayout app bootstrap (+19 more)
+Nodes (29): browserFetch(), BrowserFetchOptions, BrowserFetchResult, getCoherentNavigationHeaders(), nodeFetchAdapter(), pickCoherentUA(), bodyLooksLikeHtml(), checkUrlStatus() (+21 more)
 
-### Community 3 - "Link Details & Collections"
-Cohesion: 0.18
-Nodes (25): close(), fetchCollections(), getIcon(), handleCreate(), InlineText(), PropertyRow(), createCollection(), deleteCollection() (+17 more)
-
-### Community 4 - "Android Share Fix Plan"
-Cohesion: 0.11
-Nodes (24): AndroidManifest Intent Filters, BackHandler.exitApp(), deadlinks Screen, MoveToBack Native Module, Disable New Architecture, quicksave Screen, react-native-share-menu, AsyncStorage Migration Tracking (+16 more)
-
-### Community 5 - "Core Data & AutoSave"
+### Community 10 - "URL Analysis Utils"
 Cohesion: 0.13
-Nodes (21): autoSave, fetchLinkMetadata, LinkMetadata, notify, deleteCollection, findByUrl, getLinkById, getLinks (+13 more)
+Nodes (24): AnalysisResult, analyzeLink(), classifyStatus(), extractTitleFromUrlSlug(), getLinkById(), runMigrationV14(), fetchWithTimeout(), getPlatform() (+16 more)
 
-### Community 6 - "App Config & Assets"
-Cohesion: 0.19
-Nodes (14): App Configuration, Arrow Icon, Home Icon, Link Icon, App Logo Icon, Person Icon, Play Icon, Save Icon (+6 more)
+### Community 11 - "Home Feed"
+Cohesion: 0.07
+Nodes (21): Props, Props, Props, allItems, DAY_GROUPS, EMPTY_MESSAGES, handlersRef, { insets } (+13 more)
 
-### Community 7 - "Agent Notes & Tech Stack"
+### Community 12 - "Database Layer"
+Cohesion: 0.12
+Nodes (8): deleteCollection(), deleteLink(), findByUrl(), getDb(), getEligibleResurfaceLinks(), getLinksSavedOnDay(), rowToLink(), saveLink()
+
+### Community 13 - "Search UI"
+Cohesion: 0.1
+Nodes (14): Props, { t }, [allLinks, setAllLinks], [collections, setCollections], [domains, setDomains], [filtered, setFiltered], q, [query, setQuery] (+6 more)
+
+### Community 14 - "Shared UI Primitives"
+Cohesion: 0.11
+Nodes (20): AlertBanner, BottomSheet, browserFetch, CollectionCard, CustomSnackbar, CustomTabBar, imageValidator, LanguagePicker (+12 more)
+
+### Community 15 - "Search Screen State"
+Cohesion: 0.11
+Nodes (15): [allCollections, setAllCollections], [allDomains, setAllDomains], [allTags, setAllTags], filteredLinks, insets, [links, setLinks], [loading, setLoading], [searchQuery, setSearchQuery] (+7 more)
+
+### Community 16 - "Dead Links Manager"
+Cohesion: 0.12
+Nodes (9): colors, { insets }, isFocused, [links, setLinks], { t }, Props, Props, Props (+1 more)
+
+### Community 17 - "Tag Input"
 Cohesion: 0.16
-Nodes (14): AGENTS.md — Agent Notes for LinkVerse, expo-background-task (WorkManager/BGTaskScheduler), DB Migrations (AsyncStorage tracked, utils/db.ts), EAS Build Config (eas.json), expo-splash-screen integration, expo-sqlite (local DB), MainActivity (Android), MainApplication (Android Application) (+6 more)
+Nodes (12): addTag(), CHIP_COLORS, colors, [focused, setFocused], handleKeyPress(), handleSubmit(), [input, setInput], inputRef (+4 more)
 
-### Community 9 - "Dead Link Recovery"
+### Community 18 - "Profile & Toggles"
+Cohesion: 0.14
+Nodes (9): Props, initials, Props, Props, Props, [deadLinkAlerts, setDeadLinkAlerts], [healthChecks, setHealthChecks], [resurfaceReminders, setResurfaceReminders] (+1 more)
+
+### Community 19 - "TTL Cache"
+Cohesion: 0.23
+Nodes (4): TTLCache, dnsCache, isPrivateIP(), resolveDNSHost()
+
+### Community 20 - "Filter Dropdown"
 Cohesion: 0.2
-Nodes (10): DeadLinks(), fetchLinks function, fetchLink function, FormattedDescription component, InlineText component, LinkDetails detail view, persistUpdate function, PropertyRow component (+2 more)
+Nodes (8): FilterDropdownProps, filtered, FilterOption, insets, [searchText, setSearchText], selected, { t }, [visible, setVisible]
 
-### Community 10 - "Tag Input"
-Cohesion: 0.54
-Nodes (6): addTag(), handleBlur(), handleKeyPress(), handleSubmit(), removeTag(), tagColor()
+### Community 22 - "Custom Dialog"
+Cohesion: 0.25
+Nodes (3): CustomDialogProps, { t }, theme
 
-### Community 12 - "ID Generator"
-Cohesion: 0.62
-Nodes (5): createSecureRandomPart(), generateAppId(), getAppId(), getAppInfo(), resetUserCounter()
-
-### Community 14 - "DB Migrations"
+### Community 23 - "Display Components"
 Cohesion: 0.29
-Nodes (7): initDb, runMigration, runMigrationV2, runMigrationV3, runMigrationV4, runMigrationV5, runMigrationV6
+Nodes (8): Badge, LinkCard, PlainInput, SearchPill, SegmentControl, StatusDot, TagChip, TagInput
 
-### Community 15 - "Custom Dialog"
-Cohesion: 0.53
-Nodes (4): getIconColor(), getIconName(), handleCancel(), handleConfirm()
-
-### Community 16 - "Add Link & Share Intent"
+### Community 25 - "Collection Data Fetch"
 Cohesion: 0.4
-Nodes (6): QuickSave share receiver, AddLink manual entry, handleSave function, validateUrl function, Ignore flag for private URLs, Share intent handling flow
+Nodes (5): fetchData(), fetchCollections(), getCollections(), getDistinctDomains(), getDistinctTags()
 
-### Community 17 - "Share Handler"
+### Community 26 - "Action Components"
 Cohesion: 0.4
-Nodes (5): MainActivity, extractUrl, navigateToQuickSave, setupDeepLinking, setupShareIntents
+Nodes (5): Button, CollectionPicker, CustomDialog, EmptyState, FAB
 
-### Community 18 - "Component Barrel"
+### Community 27 - "User Agent Manager"
 Cohesion: 0.4
-Nodes (5): Components Index (barrel export), CustomDialog Component, CustomSnackbar Component, CustomTabBar Component, LinkCard Component
+Nodes (5): getHeadersWithUserAgent, getNextChromeAndroid, getNextSafariIOS, UserAgentManager, userAgentManager singleton
 
-### Community 19 - "Android Build System"
+### Community 28 - "Link Fetch Helpers"
 Cohesion: 0.5
-Nodes (4): Android App Build Gradle, Android Root Build Gradle, Android Settings Gradle, Hermes JavaScript Engine
+Nodes (4): fetchLinks(), fetchLinks(), getLinks(), searchLinks()
 
-### Community 21 - "Collection Picker"
-Cohesion: 0.83
-Nodes (4): CollectionPicker, createCollection, getCollections, Collection
+### Community 29 - "Selection Controls"
+Cohesion: 0.67
+Nodes (4): CheckboxRow, OptionCard, RadioOption, Tooltip
 
-### Community 22 - "App Icons & Splash"
-Cohesion: 0.83
-Nodes (4): Android Launcher Icon (ic_launcher) - Square, Android Adaptive Icon Foreground Layer (ic_launcher_foreground) - Chain+Bookmark+Sparkle on Purple Gradient, Android Launcher Icon Round (ic_launcher_round) - Circular Mask, Splash Screen Logo - Linkverse brand logo on white/transparent background, purple gradient rounded square with chain+bookmark+sparkle icon
+### Community 31 - "Module Group 31"
+Cohesion: 0.67
+Nodes (3): LargeTitle, NavBar, ProfileCard
 
-### Community 23 - "NativeWind Toolchain"
-Cohesion: 1.0
-Nodes (3): Babel NativeWind preset, Metro NativeWind config, Tailwind NativeWind config
+### Community 32 - "Module Group 32"
+Cohesion: 0.67
+Nodes (3): navigateToQuickSave, setupDeepLinking, setupShareIntents
+
+### Community 33 - "Module Group 33"
+Cohesion: 0.67
+Nodes (3): initDb, DB migrations V1-V14, saveLink
+
+## Ambiguous Edges - Review These
+- `LanguagePicker` → `Link interface`  [AMBIGUOUS]
+  components/LanguagePicker.tsx · relation: conceptually_related_to
 
 ## Knowledge Gaps
-- **112 isolated node(s):** `Android Settings Gradle`, `fetchLinks function`, `validateUrl function`, `handleSave function`, `Layout tab wrapper` (+107 more)
+- **365 isolated node(s):** `Props`, `{ t }`, `{ id }`, `[collection, setCollection]`, `[links, setLinks]` (+360 more)
   These have ≤1 connection - possible missing edges or undocumented components.
-- **20 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **31 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Expo Router (file-based routing)` connect `Home & Dead Links UI` to `QuickSave Flow`, `App Bootstrap & Permissions`, `Link Details & Collections`, `Agent Notes & Tech Stack`?**
-  _High betweenness centrality (0.087) - this node is a cross-community bridge._
-- **Why does `AGENTS.md — Agent Notes for LinkVerse` connect `Agent Notes & Tech Stack` to `Home & Dead Links UI`, `App Bootstrap & Permissions`?**
-  _High betweenness centrality (0.050) - this node is a cross-community bridge._
-- **Why does `react-native-paper (UI components)` connect `Home & Dead Links UI` to `Agent Notes & Tech Stack`, `Custom Dialog`?**
-  _High betweenness centrality (0.032) - this node is a cross-community bridge._
-- **Are the 2 inferred relationships involving `analyzeUrl()` (e.g. with `analyze` and `Link Analysis Pipeline`) actually correct?**
-  _`analyzeUrl()` has 2 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `Android Settings Gradle`, `fetchLinks function`, `validateUrl function` to the rest of the system?**
-  _112 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `QuickSave Flow` be split into smaller, more focused modules?**
+- **What is the exact relationship between `LanguagePicker` and `Link interface`?**
+  _Edge tagged AMBIGUOUS (relation: conceptually_related_to) - confidence is low._
+- **Why does `Link interface` connect `Tab Navigation` to `Link Detail & Resurface`, `Collections & UI Controls`, `Link Card Display`, `Collection Management`, `Add Link Flow`, `Quick Save Flow`, `App Initialization`, `URL Analysis Utils`, `Home Feed`, `Database Layer`, `Search UI`, `Search Screen State`, `Dead Links Manager`?**
+  _High betweenness centrality (0.103) - this node is a cross-community bridge._
+- **Why does `useResponsiveSize()` connect `Collections & UI Controls` to `Link Detail & Resurface`, `Link Card Display`, `Collection Management`, `Add Link Flow`, `Quick Save Flow`, `App Initialization`, `Home Feed`, `Dead Links Manager`?**
+  _High betweenness centrality (0.036) - this node is a cross-community bridge._
+- **Why does `Collection interface` connect `Tab Navigation` to `Link Detail & Resurface`, `Collections & UI Controls`, `Collection Management`, `Database Layer`, `Search UI`, `Search Screen State`?**
+  _High betweenness centrality (0.021) - this node is a cross-community bridge._
+- **What connects `Props`, `{ t }`, `{ id }` to the rest of the system?**
+  _365 weakly-connected nodes found - possible documentation gaps or missing edges._
+- **Should `Link Detail & Resurface` be split into smaller, more focused modules?**
   _Cohesion score 0.05 - nodes in this community are weakly interconnected._
-- **Should `Home & Dead Links UI` be split into smaller, more focused modules?**
-  _Cohesion score 0.11 - nodes in this community are weakly interconnected._
+- **Should `Collections & UI Controls` be split into smaller, more focused modules?**
+  _Cohesion score 0.05 - nodes in this community are weakly interconnected._

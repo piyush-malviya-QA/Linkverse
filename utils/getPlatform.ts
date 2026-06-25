@@ -1,5 +1,6 @@
 import { PLATFORMS } from './platformRegistry';
 import { matchesDomain, getDomain } from './urlUtils';
+import { log } from './sentry';
 
 export function getPlatform(url: string): { name: string } | null {
     try {
@@ -7,10 +8,10 @@ export function getPlatform(url: string): { name: string } | null {
         if (!hostname) return null;
         const match = PLATFORMS.find(p => matchesDomain(url, p.domains));
         const result = match ? { name: match.name } : null;
-        console.log('[getPlatform] returned:', JSON.stringify(result), 'for hostname:', hostname);
+        log('[getPlatform] returned:', JSON.stringify(result), 'for hostname:', hostname);
         return result;
     } catch {
-        console.log('[getPlatform] returned: null (invalid URL)');
+        log('[getPlatform] returned: null (invalid URL)');
         return null;
     }
 }

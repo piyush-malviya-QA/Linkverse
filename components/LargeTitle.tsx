@@ -1,5 +1,6 @@
 import { View, Text } from 'react-native';
-import { N } from '../constants/theme';
+import { MONO } from '../constants/theme';
+import { useTheme } from '../hooks/useTheme';
 
 interface Props {
   title: string;
@@ -7,13 +8,23 @@ interface Props {
 }
 
 export default function LargeTitle({ title, subtitle }: Props) {
+  const T = useTheme();
   return (
-    <View style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 12, backgroundColor: N.canvas }}>
-      <Text style={{ fontSize: 28, fontWeight: '800', letterSpacing: -0.03 * 28, color: N.text }}>
+    <View style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 12, backgroundColor: T.canvas }}>
+      <Text style={{ fontSize: 33, fontWeight: '800', letterSpacing: -0.02 * 33, color: T.ink }}>
         {title}
       </Text>
       {subtitle && (
-        <Text style={{ fontSize: 13, color: N.muted, marginTop: 2 }}>{subtitle}</Text>
+        <Text style={{
+          fontFamily: MONO,
+          fontSize: 10.5,
+          color: T.ink3,
+          letterSpacing: 1.2,
+          textTransform: 'uppercase',
+          marginTop: 2,
+        }}>
+          {subtitle}
+        </Text>
       )}
     </View>
   );

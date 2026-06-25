@@ -1,6 +1,7 @@
 import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
 import { Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 let shareIntentsInitialized = false;
 
@@ -14,7 +15,7 @@ const extractUrl = (data: unknown): string | null => {
       if (typeof candidate === 'string') text += ' ' + candidate;
     }
   }
-  const match = text.match(/https?:\/\/[^\s]*/);
+  const match = text.match(/https:\/\/[^\s]*/);
   if (!match) return null;
   return match[0].replace(/[.,)>\]'"!?]+$/, '');
 };
@@ -74,10 +75,21 @@ export const setupDeepLinking = () => {
         const sharedUrl = parsedUrl.queryParams.url as string;
         setTimeout(() => {
           try {
-            router.replace('/(tabs)');
-            setTimeout(() => {
-              router.push({ pathname: '/addlink', params: { sharedUrl } });
-            }, 100);
+            AsyncStorage.getItem('onboarding_complete').then((onboarded) => {
+              if (onboarded === 'true') {
+                router.replace('/(tabs)');
+                setTimeout(() => {
+                  router.push({ pathname: '/addlink', params: { sharedUrl } });
+                }, 100);
+              } else {
+                router.replace('/onboarding');
+              }
+            }).catch(() => {
+              router.replace('/(tabs)');
+              setTimeout(() => {
+                router.push({ pathname: '/addlink', params: { sharedUrl } });
+              }, 100);
+            });
           } catch {
             // navigation not yet ready
           }

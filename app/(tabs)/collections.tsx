@@ -6,74 +6,16 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { getLinks, getCollections, createCollection } from '../../utils/db';
 import { Link, Collection } from '../../interfaces/interfaces';
-import { N, MONO } from '../../constants/theme';
+import { MONO } from '../../constants/theme';
+import { useTheme } from '../../hooks/useTheme';
 import { useResponsiveSize } from '../../utils/responsive';
 import { isEligibleForResurfacing } from '../../utils/resurfaceEngine';
 import LargeTitle from '../../components/LargeTitle';
 import StatsBar from '../../components/StatsBar';
 import CollectionCard from '../../components/CollectionCard';
 
-interface SmartFilterRowProps {
-  icon: string;
-  iconBg: string;
-  iconColor: string;
-  title: string;
-  subtitle: string;
-  onPress: () => void;
-}
-
-function SmartFilterRow({ icon, iconBg, iconColor, title, subtitle, onPress }: SmartFilterRowProps) {
-  return (
-    <TouchableOpacity
-      onPress={onPress}
-      activeOpacity={0.7}
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 10,
-        paddingLeft: 16,
-        paddingRight: 10,
-        paddingVertical: 12,
-        minHeight: 60,
-        borderBottomWidth: 1,
-        borderBottomColor: N.line,
-        backgroundColor: N.canvas,
-      }}
-    >
-      <View
-        style={{
-          width: 36,
-          height: 36,
-          borderRadius: 8,
-          backgroundColor: iconBg,
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <Text style={{ fontSize: 16 }}>{icon}</Text>
-      </View>
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Text
-          numberOfLines={1}
-          style={{
-            fontSize: 14,
-            fontWeight: '500',
-            color: N.text,
-            letterSpacing: -0.01 * 14,
-            lineHeight: 14 * 1.3,
-            marginBottom: 3,
-          }}
-        >
-          {title}
-        </Text>
-        <Text style={{ fontSize: 12, color: N.muted, fontFamily: MONO }}>{subtitle}</Text>
-      </View>
-      <Ionicons name="chevron-forward" size={18} color={N.faint} />
-    </TouchableOpacity>
-  );
-}
-
 export default function CollectionsScreen() {
+  const T = useTheme();
   const [links, setLinks] = useState<Link[]>([]);
   const [collections, setCollections] = useState<Collection[]>([]);
   const [showNewCollectionModal, setShowNewCollectionModal] = useState(false);
@@ -132,13 +74,12 @@ export default function CollectionsScreen() {
   const pinnedCount = links.filter(l => l.pinned).length;
   const collectionsCount = collections.length;
   const deadCount = links.filter(l => l.status === 'dead').length;
-  const resurfaceCount = links.filter(l => isEligibleForResurfacing(l)).length;
 
   const stats = [
     { label: t('collections.stats.total'), value: totalLinks.toLocaleString() },
     { label: t('collections.stats.pinned'), value: pinnedCount.toLocaleString() },
     { label: t('collections.stats.lists'), value: collectionsCount.toLocaleString() },
-    { label: t('collections.stats.dead'), value: deadCount.toLocaleString() },
+    { label: t('collections.stats.dead'), value: deadCount.toLocaleString(), danger: true },
   ];
 
   const collectionLinkCounts = new Map<string, number>();
@@ -149,7 +90,7 @@ export default function CollectionsScreen() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: N.surface }} edges={['top']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: T.canvas }} edges={['top']}>
       <ScrollView
         contentContainerStyle={{ paddingBottom: 24 + insets.bottom }}
         showsVerticalScrollIndicator={false}
@@ -162,7 +103,7 @@ export default function CollectionsScreen() {
           style={{
             fontSize: 12,
             fontWeight: '600',
-            color: N.muted,
+            color: T.ink3,
             textTransform: 'uppercase',
             fontFamily: MONO,
             paddingHorizontal: 16,
@@ -205,39 +146,63 @@ export default function CollectionsScreen() {
           </View>
         </View>
 
-        {/* Smart Filters */}
-        <Text
-          style={{
-            fontSize: 12,
-            fontWeight: '600',
-            color: N.muted,
-            textTransform: 'uppercase',
-            fontFamily: MONO,
-            paddingHorizontal: 16,
-            marginBottom: 10,
-            marginTop: 4,
-          }}
-        >
-          {t('collections.smartFilters')}
+        {/* Smart Filters section */}
+        <Text style={{
+          fontFamily: MONO, fontSize: 10, letterSpacing: 1.8,
+          textTransform: 'uppercase', color: T.ink3,
+          marginTop: 20, marginBottom: 8, marginHorizontal: 2,
+          paddingHorizontal: 16,
+        }}>
+          Smart Filters
         </Text>
 
-        <View style={{ marginHorizontal: 16, borderRadius: 12, overflow: 'hidden', borderWidth: 1, borderColor: N.line, marginBottom: 16 }}>
-          <SmartFilterRow
-            icon="⚠️"
-            iconBg={N.redSoft}
-            iconColor={N.red}
-            title={t('collections.deadLinks')}
-            subtitle={t('collections.deadLinksSubtitle', { count: deadCount })}
+        <View style={{ paddingHorizontal: 16 }}>
+          <TouchableOpacity
             onPress={() => router.push('/deadlinks')}
-          />
-          <SmartFilterRow
-            icon="⏱"
-            iconBg={N.amberSoft}
-            iconColor={N.amber}
-            title={t('collections.resurface')}
-            subtitle={t('collections.resurfaceSubtitle', { count: resurfaceCount })}
-            onPress={() => router.push('/resurface')}
-          />
+            style={{
+              flexDirection: 'row', alignItems: 'center', gap: 12,
+              backgroundColor: T.surface, borderWidth: 1, borderColor: T.hairline,
+              borderRadius: 16, padding: 13, paddingHorizontal: 14, marginBottom: 8,
+            }}>
+            <View style={{
+              width: 38, height: 38, borderRadius: 12,
+              backgroundColor: 'rgba(248,113,122,0.1)',
+              alignItems: 'center', justifyContent: 'center',
+            }}>
+              <Ionicons name="unlink-outline" size={17} color={T.dead} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 14, fontWeight: '600', color: T.ink }}>Dead Links</Text>
+              <Text style={{ fontFamily: MONO, fontSize: 9.5, color: T.ink3, letterSpacing: 0.6 }}>
+                BROKEN · NEEDS ATTENTION
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={15} color={T.ink3} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => router.push('/resurface' as any)}
+            style={{
+              flexDirection: 'row', alignItems: 'center', gap: 12,
+              backgroundColor: T.surface, borderWidth: 1, borderColor: T.hairline,
+              borderRadius: 16, padding: 13, paddingHorizontal: 14, marginBottom: 8,
+            }}>
+            <View style={{
+              width: 38, height: 38, borderRadius: 12,
+              backgroundColor: 'rgba(124,58,237,0.12)',
+              borderWidth: 1, borderColor: 'rgba(167,139,250,0.22)',
+              alignItems: 'center', justifyContent: 'center',
+            }}>
+              <Ionicons name="refresh-circle-outline" size={17} color={T.violetBright} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 14, fontWeight: '600', color: T.ink }}>Resurface</Text>
+              <Text style={{ fontFamily: MONO, fontSize: 9.5, color: T.ink3, letterSpacing: 0.6 }}>
+                READY TO REVISIT TODAY
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={15} color={T.ink3} />
+          </TouchableOpacity>
         </View>
       </ScrollView>
 
@@ -259,7 +224,7 @@ export default function CollectionsScreen() {
         >
           <View
             style={{
-              backgroundColor: N.surface,
+              backgroundColor: T.surface,
               borderRadius: 16,
               padding: 20,
               width: '100%',
@@ -270,7 +235,7 @@ export default function CollectionsScreen() {
               style={{
                 fontSize: 18,
                 fontWeight: '600',
-                color: N.text,
+                color: T.ink,
                 marginBottom: 12,
               }}
             >
@@ -279,17 +244,17 @@ export default function CollectionsScreen() {
             <TextInput
               style={{
                 borderWidth: 1,
-                borderColor: N.line,
+                borderColor: T.hairline,
                 borderRadius: 8,
                 paddingHorizontal: 12,
                 paddingVertical: 10,
                 fontSize: 16,
-                color: N.text,
+                color: T.ink,
                 marginBottom: 16,
-                backgroundColor: N.canvas,
+                backgroundColor: T.canvas,
               }}
               placeholder={t('common.collectionName')}
-              placeholderTextColor={N.muted}
+              placeholderTextColor={T.ink3}
               value={newCollectionName}
               onChangeText={setNewCollectionName}
               editable={!isCreating}
@@ -301,13 +266,13 @@ export default function CollectionsScreen() {
                   paddingVertical: 10,
                   paddingHorizontal: 12,
                   borderRadius: 8,
-                  backgroundColor: N.canvas,
+                  backgroundColor: T.canvas,
                   alignItems: 'center',
                 }}
                 onPress={() => setShowNewCollectionModal(false)}
                 disabled={isCreating}
               >
-                <Text style={{ color: N.text, fontWeight: '500' }}>{t('common.cancel')}</Text>
+                <Text style={{ color: T.ink, fontWeight: '500' }}>{t('common.cancel')}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={{
@@ -315,7 +280,7 @@ export default function CollectionsScreen() {
                   paddingVertical: 10,
                   paddingHorizontal: 12,
                   borderRadius: 8,
-                  backgroundColor: N.blue,
+                  backgroundColor: T.violetBright,
                   alignItems: 'center',
                 }}
                 onPress={handleCreateNewCollection}

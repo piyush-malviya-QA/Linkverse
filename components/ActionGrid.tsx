@@ -1,6 +1,6 @@
 import { View, Text, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { N } from '../constants/theme';
+import { useTheme } from '../hooks/useTheme';
 
 interface Action {
   icon: keyof typeof Ionicons.glyphMap;
@@ -16,6 +16,7 @@ interface Props {
 }
 
 export default function ActionGrid({ actions }: Props) {
+  const T = useTheme();
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
       {actions.map((action) => {
@@ -35,21 +36,21 @@ export default function ActionGrid({ actions }: Props) {
               paddingHorizontal: 6,
               paddingVertical: 12,
               borderWidth: 1,
-              borderColor: isDisabled ? N.line : N.line2,
+              borderColor: isDisabled ? T.hairline : T.hairline,
               borderRadius: 12,
-              backgroundColor: isDisabled ? N.panel2 : isActive ? N.accentSoft : N.canvas,
+              backgroundColor: isDisabled ? T.surface2 : isActive ? 'rgba(124,58,237,0.15)' : T.surface,
               opacity: isDisabled ? 0.5 : 1,
             }}
           >
             <Ionicons
               name={action.icon}
               size={16}
-              color={isDisabled ? N.muted : action.danger ? N.red : isActive ? N.accentText : N.text2}
+              color={isDisabled ? T.ink3 : action.danger ? T.dead : isActive ? T.violetBright : T.ink2}
             />
             <Text
               style={{
                 fontSize: 11.5,
-                color: isDisabled ? N.muted : action.danger ? N.red : isActive ? N.accentText : N.text2,
+                color: isDisabled ? T.ink3 : action.danger ? T.dead : isActive ? T.violetBright : T.ink2,
               }}
             >
               {action.label}

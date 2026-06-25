@@ -1,6 +1,6 @@
 import { TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { N } from '../constants/theme';
+import { useTheme } from '../hooks/useTheme';
 
 interface Props {
   onPress: () => void;
@@ -8,6 +8,7 @@ interface Props {
 }
 
 export default function FAB({ onPress, icon = 'add' }: Props) {
+  const T = useTheme();
   return (
     <TouchableOpacity
       onPress={onPress}
@@ -16,10 +17,10 @@ export default function FAB({ onPress, icon = 'add' }: Props) {
         width: 52,
         height: 52,
         borderRadius: 26,
-        backgroundColor: N.accent,
+        backgroundColor: T.violet,
         alignItems: 'center',
         justifyContent: 'center',
-        shadowColor: 'rgba(94,106,210,0.4)',
+        shadowColor: 'rgba(139,92,246,0.4)',
         shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 1,
         shadowRadius: 16,

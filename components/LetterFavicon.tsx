@@ -1,28 +1,46 @@
-import { View, Text } from 'react-native';
-import { letterColor } from '../constants/theme';
+import { Text } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { letterGradient } from '../constants/theme';
 
 interface Props {
   domain: string;
   size?: number;
 }
 
-export default function LetterFavicon({ domain, size = 36 }: Props) {
+export default function LetterFavicon({ domain, size = 42 }: Props) {
   const letter = domain?.charAt(0).toUpperCase() || '?';
-  const colors = letterColor(domain || '');
-  const borderRadius = Math.round(size * 0.278);
-  const fontSize = Math.round(size * 0.417);
+  const [start, end] = letterGradient(domain || '');
+  const borderRadius = Math.round(size * 0.31);
+  const fontSize = Math.round(size * 0.405);
+
   return (
-    <View
+    <LinearGradient
+      colors={[start, end]}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
       style={{
         width: size,
         height: size,
         borderRadius,
-        backgroundColor: colors.bg,
         alignItems: 'center',
         justifyContent: 'center',
+        shadowColor: start,
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.4,
+        shadowRadius: 4,
+        elevation: 4,
       }}
     >
-      <Text style={{ fontSize, fontWeight: '700', color: colors.fg }}>{letter}</Text>
-    </View>
+      <Text
+        style={{
+          fontSize,
+          fontWeight: '700',
+          color: '#fff',
+          includeFontPadding: false,
+        }}
+      >
+        {letter}
+      </Text>
+    </LinearGradient>
   );
 }

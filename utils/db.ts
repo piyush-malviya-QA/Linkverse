@@ -1,12 +1,28 @@
 import * as SQLite from 'expo-sqlite';
 import type { SQLiteBindValue } from 'expo-sqlite';
 import * as FileSystem from 'expo-file-system/legacy';
+import * as SecureStore from 'expo-secure-store';
+import * as Crypto from 'expo-crypto';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { DeviceEventEmitter } from 'react-native';
 import { Link, Collection } from '../interfaces/interfaces';
 import { getDomain } from './urlUtils';
 import { getFallbackThumbnail } from './imageValidator';
+import { log, capture, captureDbInit, captureMigration } from './sentry';
 
-const DB_NAME = 'linkverse.db';
+// Data is scoped per signed-in Supabase user: each user gets their own SQLite
+// database file (`linkverse-u-<userId>.db`), while signed-out usage stays on the
+// anonymous `linkverse.db`. The first account to sign in claims the anonymous
+// links (they're moved into that account's DB), then the anonymous bucket is
+// emptied. The active user id is persisted so headless paths (background checks,
+// share-intent quicksave) and cold starts open the correct DB.
+const DB_NAME = 'linkverse.db'; // anonymous / signed-out database
+const DB_ENCRYPTION_KEY = 'db_encryption_key';
+const ACTIVE_USER_KEY = 'active_db_user';
+const ANON_CLAIMED_KEY = 'anon_claimed';
+const SQLITE_DIR = FileSystem.documentDirectory + 'SQLite/';
+
+const userDbFile = (userId: string | null) => (userId ? `linkverse-u-${userId}.db` : DB_NAME);
 const MIGRATION_KEY = 'db_migrated_v1';
 const MIGRATION_KEY_V2 = 'db_migrated_v2';
 const MIGRATION_KEY_V3 = 'db_migrated_v3';
@@ -23,17 +39,241 @@ const MIGRATION_KEY_V13 = 'db_migrated_v13';
 const MIGRATION_KEY_V14 = 'db_migrated_v14';
 const LEGACY_FILE_URI = FileSystem.documentDirectory + 'links.json';
 
+const MIGRATION_VERSIONS = ['v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'v7', 'v8', 'v9', 'v10', 'v11', 'v12', 'v13', 'v14'] as const;
+const LEGACY_MIGRATION_KEYS: Record<string, string> = {
+  v1: MIGRATION_KEY, v2: MIGRATION_KEY_V2, v3: MIGRATION_KEY_V3, v4: MIGRATION_KEY_V4,
+  v5: MIGRATION_KEY_V5, v6: MIGRATION_KEY_V6, v7: MIGRATION_KEY_V7, v8: MIGRATION_KEY_V8,
+  v9: MIGRATION_KEY_V9, v10: MIGRATION_KEY_V10, v11: MIGRATION_KEY_V11, v12: MIGRATION_KEY_V12,
+  v13: MIGRATION_KEY_V13, v14: MIGRATION_KEY_V14,
+};
+
+async function isMigrationDone(db: SQLite.SQLiteDatabase, version: string): Promise<boolean> {
+  const row = await db.getFirstAsync<{ version: string }>(
+    'SELECT version FROM schema_migrations WHERE version = ?', [version]
+  );
+  return !!row;
+}
+
+async function markMigrationDone(db: SQLite.SQLiteDatabase, version: string): Promise<void> {
+  await db.runAsync(
+    'INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (?, ?)',
+    [version, new Date().toISOString()]
+  );
+}
+
+async function seedMigrationsFromLegacy(db: SQLite.SQLiteDatabase): Promise<void> {
+  const count = await db.getFirstAsync<{ c: number }>('SELECT COUNT(*) as c FROM schema_migrations');
+  if ((count?.c ?? 0) > 0) return;
+
+  const done: string[] = [];
+  for (const version of MIGRATION_VERSIONS) {
+    const key = LEGACY_MIGRATION_KEYS[version];
+    if (await AsyncStorage.getItem(key) === 'true') {
+      done.push(version);
+    }
+  }
+  if (done.length === 0) return;
+
+  await db.withTransactionAsync(async () => {
+    for (const version of done) {
+      await markMigrationDone(db, version);
+    }
+  });
+
+  for (const key of Object.values(LEGACY_MIGRATION_KEYS)) {
+    await AsyncStorage.removeItem(key);
+  }
+}
+
 let _dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 let _initPromise: Promise<boolean> | null = null;
+
+async function getOrCreateEncryptionKey(): Promise<string> {
+  let key = await SecureStore.getItemAsync(DB_ENCRYPTION_KEY);
+  if (!key) {
+    const bytes = Crypto.getRandomValues(new Uint8Array(32));
+    key = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+    await SecureStore.setItemAsync(DB_ENCRYPTION_KEY, key);
+  }
+  return key;
+}
+
+// The active user id (null = anonymous), cached after the first read from
+// AsyncStorage so getDb() — and every consumer behind it — stays in sync.
+let _activeUserId: string | null = null;
+let _activeResolved = false;
+let _switching: Promise<void> | null = null;
+
+async function resolveActiveUser(): Promise<string | null> {
+  if (_activeResolved) return _activeUserId;
+  try {
+    _activeUserId = (await AsyncStorage.getItem(ACTIVE_USER_KEY)) || null;
+  } catch {
+    _activeUserId = null;
+  }
+  _activeResolved = true;
+  return _activeUserId;
+}
+
+/**
+ * Open a database file with the shared encryption key applied.
+ *
+ * Two options guard against the native double-free ("Scudo ERROR: invalid chunk
+ * state when deallocating") that crashes the app inside closeAsync() on sign-in:
+ *
+ * - `finalizeUnusedStatementsBeforeClosing: false` — the actual fix. By default
+ *   (true) expo-sqlite runs a finalize pass over cached statements when the
+ *   connection closes, and a bug there double-frees an already-finalized
+ *   statement (the crashing `sqlite3_close → exsqlite3_finalize` frame). We only
+ *   use execAsync/runAsync/getAllAsync, which each finalize their own statement
+ *   immediately, so this cleanup pass has nothing legitimate to do — skipping it
+ *   avoids the buggy path with no statement leak.
+ * - `useNewConnection: true` — each handle gets its own private `sqlite3*` rather
+ *   than expo-sqlite's per-name shared/cached connection, so closing one handle
+ *   can never free a connection another handle still references (the anonymous
+ *   DB is opened both at boot and in claimAnonymousIfNeeded).
+ */
+async function openEncrypted(fileName: string): Promise<SQLite.SQLiteDatabase> {
+  const db = await SQLite.openDatabaseAsync(fileName, {
+    useNewConnection: true,
+    finalizeUnusedStatementsBeforeClosing: false,
+  });
+  const key = await getOrCreateEncryptionKey();
+  await db.execAsync(`PRAGMA key = '${key}'`);
+  return db;
+}
 
 function getDb(): Promise<SQLite.SQLiteDatabase> {
   if (!_dbPromise) {
     _dbPromise = (async () => {
-      const db = await SQLite.openDatabaseAsync(DB_NAME);
-      return db;
+      const userId = await resolveActiveUser();
+      return openEncrypted(userDbFile(userId));
     })();
   }
   return _dbPromise;
+}
+
+// --- Query gate ------------------------------------------------------------
+// Guards against expo-sqlite's native crash (Scudo "invalid chunk state when
+// deallocating") that fires when setActiveDbUser() calls closeAsync() on a
+// handle while a query is still running on it — the classic trigger being a
+// screen querying the anonymous DB at the exact moment sign-in switches buckets.
+//
+// Every public query runs inside withDb(): it waits out any in-progress user
+// switch, then marks itself in-flight. setActiveDbUser() raises the gate (so
+// new queries park) and waits for in-flight queries to drain to zero before it
+// closes the old handle. No close ever overlaps a live query.
+let _opsInFlight = 0;
+let _switchGate: Promise<void> | null = null; // non-null ⇒ queries are paused
+
+async function withDb<T>(fn: (db: SQLite.SQLiteDatabase) => Promise<T>): Promise<T> {
+  // Park while a bucket switch is mid-flight. The increment below is in the
+  // same synchronous tick as exiting this loop, so a switch can't slip in
+  // between "gate is clear" and "I'm counted as in-flight".
+  while (_switchGate) {
+    try { await _switchGate; } catch { /* ignore */ }
+  }
+  _opsInFlight++;
+  try {
+    const db = await getDb();
+    return await fn(db);
+  } finally {
+    _opsInFlight--;
+  }
+}
+
+async function deleteDbFiles(fileName: string): Promise<void> {
+  for (const suffix of ['', '-wal', '-shm']) {
+    await FileSystem.deleteAsync(`${SQLITE_DIR}${fileName}${suffix}`, { idempotent: true }).catch(() => {});
+  }
+}
+
+/**
+ * One-time: the first account to sign in inherits the anonymous (signed-out)
+ * links. The anonymous DB is WAL-checkpointed, copied to the user's DB file,
+ * then wiped so no other account can inherit it. Guarded by `anon_claimed`.
+ * Runs before the user DB is migrated, so the copy carries schema + migrations.
+ */
+async function claimAnonymousIfNeeded(userId: string): Promise<void> {
+  try {
+    if ((await AsyncStorage.getItem(ANON_CLAIMED_KEY)) === 'true') return;
+
+    const anonInfo = await FileSystem.getInfoAsync(`${SQLITE_DIR}${DB_NAME}`);
+    const userFile = userDbFile(userId);
+    const userInfo = await FileSystem.getInfoAsync(`${SQLITE_DIR}${userFile}`);
+
+    if (anonInfo.exists && !userInfo.exists) {
+      // Flush the WAL into the main file so a raw file copy is complete.
+      const anon = await openEncrypted(DB_NAME);
+      try { await anon.execAsync('PRAGMA wal_checkpoint(TRUNCATE)'); } catch { /* ignore */ }
+      try { await anon.closeAsync(); } catch { /* ignore */ }
+
+      await FileSystem.copyAsync({ from: `${SQLITE_DIR}${DB_NAME}`, to: `${SQLITE_DIR}${userFile}` });
+      await deleteDbFiles(DB_NAME); // empty the anonymous bucket
+    }
+
+    await AsyncStorage.setItem(ANON_CLAIMED_KEY, 'true');
+  } catch (err) {
+    // Best-effort — never block sign-in on a claim failure.
+    console.warn('[Linkverse] claimAnonymousIfNeeded failed:', err);
+  }
+}
+
+/**
+ * Make the given user's database active (null = anonymous). Closes the current
+ * handle, resets the init/connection singletons, runs the one-time anonymous
+ * claim, migrates the new DB, and signals screens to reload. Serialized so a
+ * switch racing a headless task can't tear down a DB mid-open.
+ */
+export function setActiveDbUser(userId: string | null): Promise<void> {
+  const run = async () => {
+    try {
+      await resolveActiveUser();
+      if (_activeUserId === userId) return;
+
+      // Let any in-flight init (e.g. the boot initDb on the anonymous DB) finish
+      // before closing the handle, so we never close a DB mid-migration.
+      if (_initPromise) { try { await _initPromise; } catch { /* ignore */ } }
+
+      // Raise the gate: new withDb() queries park here, and we wait for any
+      // already-running queries to finish so closeAsync() can't free a handle
+      // out from under a live statement (the native double-free crash).
+      let releaseGate!: () => void;
+      _switchGate = new Promise<void>(resolve => { releaseGate = resolve; });
+      try {
+        while (_opsInFlight > 0) {
+          await new Promise<void>(resolve => setTimeout(resolve, 5));
+        }
+
+        if (_dbPromise) {
+          try { const db = await _dbPromise; await db.closeAsync(); } catch { /* ignore */ }
+        }
+        _dbPromise = null;
+        _initPromise = null;
+
+        _activeUserId = userId;
+        _activeResolved = true;
+        try {
+          if (userId) await AsyncStorage.setItem(ACTIVE_USER_KEY, userId);
+          else await AsyncStorage.removeItem(ACTIVE_USER_KEY);
+        } catch { /* ignore */ }
+
+        if (userId) await claimAnonymousIfNeeded(userId);
+        await initDb();
+
+        DeviceEventEmitter.emit('db:switched');
+      } finally {
+        // Drop the gate and let parked queries through to the new handle.
+        _switchGate = null;
+        releaseGate();
+      }
+    } catch (err) {
+      console.warn('[Linkverse] setActiveDbUser failed:', err);
+    }
+  };
+
+  _switching = (_switching ?? Promise.resolve()).then(run, run);
+  return _switching;
 }
 
 export async function waitForDb(): Promise<void> {
@@ -49,6 +289,7 @@ export async function initDb(): Promise<boolean> {
     return _initPromise;
   }
   _initPromise = (async () => {
+  try {
   const db = await getDb();
 
   await db.execAsync(`
@@ -72,6 +313,15 @@ export async function initDb(): Promise<boolean> {
     );
   `);
 
+  await db.execAsync(`
+    CREATE TABLE IF NOT EXISTS schema_migrations (
+      version TEXT PRIMARY KEY NOT NULL,
+      applied_at TEXT NOT NULL
+    );
+  `);
+
+  await seedMigrationsFromLegacy(db);
+
   await runMigration(db);
   await runMigrationV2(db);
   await runMigrationV3(db);
@@ -86,153 +336,175 @@ export async function initDb(): Promise<boolean> {
   await runMigrationV12(db);
   await runMigrationV13(db);
   await runMigrationV14(db);
+  await runMigrationV15(db);
+
+  await verifySchemaHealth(db);
+
   return justRanV8;
+  } catch (err) {
+    captureDbInit(err);
+    throw err;
+  }
   })();
   return _initPromise;
 }
 
 async function runMigration(db: SQLite.SQLiteDatabase): Promise<void> {
-  const already = await AsyncStorage.getItem(MIGRATION_KEY);
-  if (already === 'true') return;
+  if (await isMigrationDone(db, 'v1')) return;
 
   try {
     const info = await FileSystem.getInfoAsync(LEGACY_FILE_URI);
-    if (info.exists) {
-      const raw = await FileSystem.readAsStringAsync(LEGACY_FILE_URI);
-      const links: Link[] = JSON.parse(raw);
-      await db.withTransactionAsync(async () => {
-        for (const link of links) {
-          await db.runAsync(
-            `INSERT OR IGNORE INTO links
-              (id, url, original_url, status, title, description, domain,
-               platform, platform_icon, image, favicon, created_at, pinned, state, tags)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-            [
-              link.id,
-              link.url,
-              link.originalUrl ?? null,
-              link.status ?? 'unknown',
-              link.title ?? '',
-              link.description ?? '',
-              link.domain ?? '',
-              link.platform ?? null,
-              null,
-              link.image ?? null,
-              link.favicon ?? null,
-              link.createdAt,
-              link.pinned ? 1 : 0,
-              link.state ?? 'unread',
-              JSON.stringify(link.tags ?? []),
-            ]
-          );
-        }
-      });
+    if (!info.exists) {
+      await markMigrationDone(db, 'v1');
+      return;
     }
-  } catch {
-    // Migration failure is non-fatal — app works with empty db
+    const raw = await FileSystem.readAsStringAsync(LEGACY_FILE_URI);
+    const links: Link[] = JSON.parse(raw);
+    await db.withTransactionAsync(async () => {
+      for (const link of links) {
+        await db.runAsync(
+          `INSERT OR IGNORE INTO links
+            (id, url, original_url, status, title, description, domain,
+             platform, platform_icon, image, favicon, created_at, pinned, state, tags)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            link.id,
+            link.url,
+            link.originalUrl ?? null,
+            link.status ?? 'unknown',
+            link.title ?? '',
+            link.description ?? '',
+            link.domain ?? '',
+            link.platform ?? null,
+            null,
+            link.image ?? null,
+            link.favicon ?? null,
+            link.createdAt,
+            link.pinned ? 1 : 0,
+            link.state ?? 'unread',
+            JSON.stringify(link.tags ?? []),
+          ]
+        );
+      }
+      await markMigrationDone(db, 'v1');
+    });
+  } catch (err) {
+    // Legacy import failed — not marked; will retry next launch
+    captureMigration(err, 'v1');
   }
-
-  await AsyncStorage.setItem(MIGRATION_KEY, 'true');
 }
 
 async function runMigrationV2(db: SQLite.SQLiteDatabase): Promise<void> {
-  const already = await AsyncStorage.getItem(MIGRATION_KEY_V2);
-  if (already === 'true') return;
-
+  if (await isMigrationDone(db, 'v2')) return;
   try {
-    await db.execAsync('ALTER TABLE links ADD COLUMN last_checked_at TEXT;');
-  } catch {
-    // Column already exists — safe to ignore
+    await db.withTransactionAsync(async () => {
+      try {
+        await db.execAsync('ALTER TABLE links ADD COLUMN last_checked_at TEXT;');
+      } catch {
+        // Column already exists — safe to ignore
+      }
+      await markMigrationDone(db, 'v2');
+    });
+  } catch (err) {
+    // Migration record not inserted — will retry next launch
+    captureMigration(err, 'v2');
   }
-
-  await AsyncStorage.setItem(MIGRATION_KEY_V2, 'true');
 }
 
 async function runMigrationV3(db: SQLite.SQLiteDatabase): Promise<void> {
-  const already = await AsyncStorage.getItem(MIGRATION_KEY_V3);
-  if (already === 'true') return;
-
+  if (await isMigrationDone(db, 'v3')) return;
   try {
-    await db.execAsync('ALTER TABLE links ADD COLUMN author TEXT;');
-  } catch {
-    // Column already exists — safe to ignore
+    await db.withTransactionAsync(async () => {
+      try {
+        await db.execAsync('ALTER TABLE links ADD COLUMN author TEXT;');
+      } catch {
+        // Column already exists — safe to ignore
+      }
+      await markMigrationDone(db, 'v3');
+    });
+  } catch (err) {
+    // Migration record not inserted — will retry next launch
+    captureMigration(err, 'v3');
   }
-
-  await AsyncStorage.setItem(MIGRATION_KEY_V3, 'true');
 }
 
 async function runMigrationV4(db: SQLite.SQLiteDatabase): Promise<void> {
-  const already = await AsyncStorage.getItem(MIGRATION_KEY_V4);
-  if (already === 'true') return;
-
+  if (await isMigrationDone(db, 'v4')) return;
   try {
-    await db.execAsync('ALTER TABLE links ADD COLUMN ignored INTEGER NOT NULL DEFAULT 0;');
-  } catch {
-    // Column already exists — safe to ignore
+    await db.withTransactionAsync(async () => {
+      try {
+        await db.execAsync('ALTER TABLE links ADD COLUMN ignored INTEGER NOT NULL DEFAULT 0;');
+      } catch {
+        // Column already exists — safe to ignore
+      }
+      await markMigrationDone(db, 'v4');
+    });
+  } catch (err) {
+    // Migration record not inserted — will retry next launch
+    captureMigration(err, 'v4');
   }
-
-  await AsyncStorage.setItem(MIGRATION_KEY_V4, 'true');
 }
 
 async function runMigrationV5(db: SQLite.SQLiteDatabase): Promise<void> {
-  const already = await AsyncStorage.getItem(MIGRATION_KEY_V5);
-  if (already === 'true') return;
-
+  if (await isMigrationDone(db, 'v5')) return;
   try {
-    await db.execAsync(`
-      CREATE TABLE IF NOT EXISTS collections (
-        id TEXT PRIMARY KEY NOT NULL,
-        name TEXT NOT NULL,
-        color TEXT,
-        sort_order INTEGER NOT NULL DEFAULT 0,
-        created_at TEXT NOT NULL
-      );
-    `);
-  } catch {
-    // Table already exists — safe to ignore
+    await db.withTransactionAsync(async () => {
+      try {
+        await db.execAsync(`
+          CREATE TABLE IF NOT EXISTS collections (
+            id TEXT PRIMARY KEY NOT NULL,
+            name TEXT NOT NULL,
+            color TEXT,
+            sort_order INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL
+          );
+        `);
+      } catch {
+        // Table already exists — safe to ignore
+      }
+      try {
+        await db.execAsync('ALTER TABLE links ADD COLUMN collection_id TEXT;');
+      } catch {
+        // Column already exists — safe to ignore
+      }
+      await markMigrationDone(db, 'v5');
+    });
+  } catch (err) {
+    // Migration record not inserted — will retry next launch
+    captureMigration(err, 'v5');
   }
-
-  try {
-    await db.execAsync('ALTER TABLE links ADD COLUMN collection_id TEXT;');
-  } catch {
-    // Column already exists — safe to ignore
-  }
-
-  await AsyncStorage.setItem(MIGRATION_KEY_V5, 'true');
 }
 
 async function runMigrationV6(db: SQLite.SQLiteDatabase): Promise<void> {
-  const already = await AsyncStorage.getItem(MIGRATION_KEY_V6);
-  if (already === 'true') return;
-
+  if (await isMigrationDone(db, 'v6')) return;
   try {
-    const count = await db.getFirstAsync<{ c: number }>('SELECT COUNT(*) as c FROM collections');
-    if ((count?.c ?? 0) === 0) {
-      const defaults = [
-        { id: 'col_default_reading', name: 'Reading queue', icon: '📚', color: '#2563eb', sort: 0 },
-        { id: 'col_default_research', name: 'Research vault', icon: '🧪', color: '#059669', sort: 1 },
-        { id: 'col_default_design', name: 'Design files', icon: '🎨', color: '#7c3aed', sort: 2 },
-        { id: 'col_default_inbox', name: 'Inbox', icon: '📥', color: '#ea580c', sort: 3 },
-      ];
-      const now = new Date().toISOString();
-      for (const d of defaults) {
-        await db.runAsync(
-          'INSERT OR IGNORE INTO collections (id, name, color, sort_order, created_at) VALUES (?, ?, ?, ?, ?)',
-          [d.id, d.name, d.color, d.sort, now]
-        );
+    await db.withTransactionAsync(async () => {
+      const count = await db.getFirstAsync<{ c: number }>('SELECT COUNT(*) as c FROM collections');
+      if ((count?.c ?? 0) === 0) {
+        const defaults = [
+          { id: 'col_default_reading', name: 'Reading queue', icon: '📚', color: '#2563eb', sort: 0 },
+          { id: 'col_default_research', name: 'Research vault', icon: '🧪', color: '#059669', sort: 1 },
+          { id: 'col_default_design', name: 'Design files', icon: '🎨', color: '#7c3aed', sort: 2 },
+          { id: 'col_default_inbox', name: 'Inbox', icon: '📥', color: '#ea580c', sort: 3 },
+        ];
+        const now = new Date().toISOString();
+        for (const d of defaults) {
+          await db.runAsync(
+            'INSERT OR IGNORE INTO collections (id, name, color, sort_order, created_at) VALUES (?, ?, ?, ?, ?)',
+            [d.id, d.name, d.color, d.sort, now]
+          );
+        }
       }
-    }
-  } catch {
-    // Seeding failure is non-fatal
+      await markMigrationDone(db, 'v6');
+    });
+  } catch (err) {
+    // Seeding failure is non-fatal — will retry next launch
+    captureMigration(err, 'v6');
   }
-
-  await AsyncStorage.setItem(MIGRATION_KEY_V6, 'true');
 }
 
 async function runMigrationV7(db: SQLite.SQLiteDatabase): Promise<void> {
-  const already = await AsyncStorage.getItem(MIGRATION_KEY_V7);
-  if (already === 'true') return;
-
+  if (await isMigrationDone(db, 'v7')) return;
   const columns = [
     'ALTER TABLE links ADD COLUMN resurface_enabled INTEGER NOT NULL DEFAULT 0',
     'ALTER TABLE links ADD COLUMN resurface_interval_idx INTEGER NOT NULL DEFAULT -1',
@@ -242,35 +514,44 @@ async function runMigrationV7(db: SQLite.SQLiteDatabase): Promise<void> {
     'ALTER TABLE links ADD COLUMN read_at TEXT',
     'ALTER TABLE links ADD COLUMN skip_resurface INTEGER NOT NULL DEFAULT 0',
   ];
-
-  for (const sql of columns) {
-    try {
-      await db.execAsync(sql);
-    } catch {
-      // Column already exists — safe to ignore
-    }
+  try {
+    await db.withTransactionAsync(async () => {
+      for (const sql of columns) {
+        try {
+          await db.execAsync(sql);
+        } catch {
+          // Column already exists — safe to ignore
+        }
+      }
+      await markMigrationDone(db, 'v7');
+    });
+  } catch (err) {
+    // Migration record not inserted — will retry next launch
+    captureMigration(err, 'v7');
   }
-
-  await AsyncStorage.setItem(MIGRATION_KEY_V7, 'true');
 }
 
 async function runMigrationV8(db: SQLite.SQLiteDatabase): Promise<boolean> {
-  const already = await AsyncStorage.getItem(MIGRATION_KEY_V8);
-  if (already === 'true') return false;
-
+  if (await isMigrationDone(db, 'v8')) return false;
   try {
-    await db.execAsync('ALTER TABLE links ADD COLUMN notification_id TEXT;');
-  } catch {
-    // Column already exists — safe to ignore
+    await db.withTransactionAsync(async () => {
+      try {
+        await db.execAsync('ALTER TABLE links ADD COLUMN notification_id TEXT;');
+      } catch {
+        // Column already exists — safe to ignore
+      }
+      await markMigrationDone(db, 'v8');
+    });
+  } catch (err) {
+    // Migration record not inserted — will retry next launch
+    captureMigration(err, 'v8');
+    return false;
   }
-
-  await AsyncStorage.setItem(MIGRATION_KEY_V8, 'true');
   return true;
 }
 
 async function runMigrationV9(db: SQLite.SQLiteDatabase): Promise<void> {
-  const already = await AsyncStorage.getItem(MIGRATION_KEY_V9);
-  if (already === 'true') return;
+  if (await isMigrationDone(db, 'v9')) return;
 
   try {
     await db.execAsync(`
@@ -285,6 +566,7 @@ async function runMigrationV9(db: SQLite.SQLiteDatabase): Promise<void> {
     await db.execAsync(`
       INSERT INTO links_fts(rowid, title)
       SELECT rowid, title FROM links
+      WHERE rowid NOT IN (SELECT rowid FROM links_fts)
     `);
 
     await db.execAsync(`
@@ -311,113 +593,171 @@ async function runMigrationV9(db: SQLite.SQLiteDatabase): Promise<void> {
     // FTS5 not supported — graceful fallback
   }
 
-  await AsyncStorage.setItem(MIGRATION_KEY_V9, 'true');
+  await markMigrationDone(db, 'v9');
 }
 
 async function runMigrationV10(db: SQLite.SQLiteDatabase): Promise<void> {
-  const already = await AsyncStorage.getItem(MIGRATION_KEY_V10);
-  if (already === 'true') return;
-
+  if (await isMigrationDone(db, 'v10')) return;
   try {
-    await db.execAsync('ALTER TABLE links ADD COLUMN error_detail TEXT;');
-  } catch {
-    // Column already exists — safe to ignore
+    await db.withTransactionAsync(async () => {
+      try {
+        await db.execAsync('ALTER TABLE links ADD COLUMN error_detail TEXT;');
+      } catch {
+        // Column already exists — safe to ignore
+      }
+      await markMigrationDone(db, 'v10');
+    });
+  } catch (err) {
+    // Migration record not inserted — will retry next launch
+    captureMigration(err, 'v10');
   }
-
-  await AsyncStorage.setItem(MIGRATION_KEY_V10, 'true');
 }
 
 async function runMigrationV11(db: SQLite.SQLiteDatabase): Promise<void> {
-  const already = await AsyncStorage.getItem(MIGRATION_KEY_V11);
-  if (already === 'true') return;
-
+  if (await isMigrationDone(db, 'v11')) return;
   try {
-    await db.execAsync(`
-      CREATE TABLE IF NOT EXISTS metadata_cache (
-        url_hash TEXT PRIMARY KEY,
-        url      TEXT NOT NULL,
-        data     TEXT NOT NULL,
-        cached_at  INTEGER NOT NULL,
-        expires_at INTEGER NOT NULL
-      );
-    `);
-  } catch {
-    // Table already exists — safe to ignore
+    await db.withTransactionAsync(async () => {
+      try {
+        await db.execAsync(`
+          CREATE TABLE IF NOT EXISTS metadata_cache (
+            url_hash TEXT PRIMARY KEY,
+            url      TEXT NOT NULL,
+            data     TEXT NOT NULL,
+            cached_at  INTEGER NOT NULL,
+            expires_at INTEGER NOT NULL
+          );
+        `);
+      } catch {
+        // Table already exists — safe to ignore
+      }
+      try {
+        await db.execAsync(
+          'CREATE INDEX IF NOT EXISTS idx_metadata_cache_expires ON metadata_cache(expires_at);'
+        );
+      } catch {
+        // Index already exists — safe to ignore
+      }
+      await markMigrationDone(db, 'v11');
+    });
+  } catch (err) {
+    // Migration record not inserted — will retry next launch
+    captureMigration(err, 'v11');
   }
-
-  try {
-    await db.execAsync(
-      'CREATE INDEX IF NOT EXISTS idx_metadata_cache_expires ON metadata_cache(expires_at);'
-    );
-  } catch {
-    // Index already exists — safe to ignore
-  }
-
-  await AsyncStorage.setItem(MIGRATION_KEY_V11, 'true');
 }
 
 async function runMigrationV12(db: SQLite.SQLiteDatabase): Promise<void> {
-  const already = await AsyncStorage.getItem(MIGRATION_KEY_V12);
-  if (already === 'true') return;
-
+  if (await isMigrationDone(db, 'v12')) return;
   try {
-    await db.execAsync('DROP INDEX IF EXISTS idx_metadata_cache_expires;');
-  } catch {
-    // Index already absent — safe to ignore
+    await db.withTransactionAsync(async () => {
+      try {
+        await db.execAsync('DROP INDEX IF EXISTS idx_metadata_cache_expires;');
+      } catch {
+        // Index already absent — safe to ignore
+      }
+      try {
+        await db.execAsync('DROP TABLE IF EXISTS metadata_cache;');
+      } catch {
+        // Table already absent — safe to ignore
+      }
+      await markMigrationDone(db, 'v12');
+    });
+  } catch (err) {
+    // Migration record not inserted — will retry next launch
+    captureMigration(err, 'v12');
   }
-
-  try {
-    await db.execAsync('DROP TABLE IF EXISTS metadata_cache;');
-  } catch {
-    // Table already absent — safe to ignore
-  }
-
-  await AsyncStorage.setItem(MIGRATION_KEY_V12, 'true');
 }
 
 async function runMigrationV13(db: SQLite.SQLiteDatabase): Promise<void> {
-  const already = await AsyncStorage.getItem(MIGRATION_KEY_V13);
-  if (already === 'true') return;
-
+  if (await isMigrationDone(db, 'v13')) return;
   try {
-    await db.execAsync(
-      `UPDATE links
-       SET favicon = 'https://www.google.com/s2/favicons?domain=' || domain || '&sz=128'
-       WHERE domain IS NOT NULL AND domain != '';`
-    );
+    await db.withTransactionAsync(async () => {
+      const rows = await db.getAllAsync<{ domain: string }>(
+        "SELECT DISTINCT domain FROM links WHERE domain IS NOT NULL AND domain != '';"
+      );
+      for (const row of rows) {
+        const favicon = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(row.domain)}&sz=128`;
+        await db.runAsync(
+          'UPDATE links SET favicon = ? WHERE domain = ?;',
+          [favicon, row.domain]
+        );
+      }
+      await markMigrationDone(db, 'v13');
+    });
   } catch (err) {
-    console.warn('[db][v13] favicon backfill failed:', err);
-    return;
+    captureMigration(err, 'v13');
   }
-
-  await AsyncStorage.setItem(MIGRATION_KEY_V13, 'true');
 }
 
 async function runMigrationV14(db: SQLite.SQLiteDatabase): Promise<void> {
-  const already = await AsyncStorage.getItem(MIGRATION_KEY_V14);
-  if (already === 'true') return;
-
+  if (await isMigrationDone(db, 'v14')) return;
   try {
-    const rows = await db.getAllAsync<{ id: string; url: string; domain: string | null }>(
-      'SELECT id, url, domain FROM links;'
-    );
-    for (const row of rows) {
-      const newDomain = getDomain(row.url);
-      if (!newDomain || newDomain === row.domain) continue;
-      const newFavicon = getFallbackThumbnail(newDomain);
-      await db.runAsync(
-        'UPDATE links SET domain = ?, favicon = ? WHERE id = ?;',
-        newDomain,
-        newFavicon,
-        row.id
+    await db.withTransactionAsync(async () => {
+      const rows = await db.getAllAsync<{ id: string; url: string; domain: string | null }>(
+        'SELECT id, url, domain FROM links;'
       );
-    }
+      for (const row of rows) {
+        const newDomain = getDomain(row.url);
+        if (!newDomain || newDomain === row.domain) continue;
+        const newFavicon = getFallbackThumbnail(newDomain);
+        await db.runAsync(
+          'UPDATE links SET domain = ?, favicon = ? WHERE id = ?;',
+          newDomain,
+          newFavicon,
+          row.id
+        );
+      }
+      await markMigrationDone(db, 'v14');
+    });
   } catch (err) {
-    console.warn('[db][v14] domain canonicalization failed:', err);
-    return;
+    captureMigration(err, 'v14');
   }
+}
 
-  await AsyncStorage.setItem(MIGRATION_KEY_V14, 'true');
+async function runMigrationV15(db: SQLite.SQLiteDatabase): Promise<void> {
+  if (await isMigrationDone(db, 'v15')) return;
+  try {
+    await db.withTransactionAsync(async () => {
+      try {
+        await db.execAsync('ALTER TABLE links ADD COLUMN was_http INTEGER NOT NULL DEFAULT 0;');
+      } catch {
+        // Column already exists — safe to ignore
+      }
+      await db.execAsync(
+        `UPDATE links SET was_http = 1 WHERE url LIKE 'http://%' AND was_http = 0;`
+      );
+      await db.execAsync(
+        `UPDATE links SET url = 'https://' || substr(url, 8) WHERE url LIKE 'http://%';`
+      );
+      await markMigrationDone(db, 'v15');
+    });
+  } catch (err) {
+    captureMigration(err, 'v15');
+  }
+}
+
+async function verifySchemaHealth(db: SQLite.SQLiteDatabase): Promise<void> {
+  try {
+    const expectedLinksColumns = [
+      'id', 'url', 'title', 'description', 'domain', 'created_at',
+      'pinned', 'state', 'tags', 'ignored', 'collection_id',
+      'resurface_enabled', 'next_resurface_at', 'error_detail',
+    ];
+    const cols = await db.getAllAsync<{ name: string }>('PRAGMA table_info(links);');
+    const colNames = new Set(cols.map(c => c.name));
+    const missing = expectedLinksColumns.filter(c => !colNames.has(c));
+    if (missing.length > 0) {
+      capture(new Error(`schema health check: missing columns on links: ${missing.join(', ')}`), { domain: 'db-init' });
+    }
+
+    const collectionsCols = await db.getAllAsync<{ name: string }>('PRAGMA table_info(collections);');
+    const collectionsColNames = new Set(collectionsCols.map(c => c.name));
+    const missingCollections = ['id', 'name', 'sort_order', 'created_at'].filter(c => !collectionsColNames.has(c));
+    if (missingCollections.length > 0) {
+      capture(new Error(`schema health check: missing columns on collections: ${missingCollections.join(', ')}`), { domain: 'db-init' });
+    }
+  } catch {
+    // Health check is non-fatal
+  }
 }
 
 function rowToLink(row: Record<string, unknown>): Link {
@@ -453,42 +793,45 @@ function rowToLink(row: Record<string, unknown>): Link {
 }
 
 export async function getLinks(): Promise<Link[]> {
-  const db = await getDb();
+  return withDb(async (db) => {
   const rows = await db.getAllAsync<Record<string, unknown>>(
     'SELECT * FROM links ORDER BY created_at DESC'
   );
   return rows.map(rowToLink);
+  });
 }
 
 export async function getLinkById(id: string): Promise<Link | null> {
-  const db = await getDb();
+  return withDb(async (db) => {
   const row = await db.getFirstAsync<Record<string, unknown>>(
     'SELECT * FROM links WHERE id = ?',
     [id]
   );
   return row ? rowToLink(row) : null;
+  });
 }
 
 export async function findByUrl(url: string): Promise<Link | null> {
-  console.log('[findByUrl] ▶ querying:', url);
-  const db = await getDb();
+  log('[findByUrl] ▶ querying:', url);
+  return withDb(async (db) => {
   const row = await db.getFirstAsync<Record<string, unknown>>(
     'SELECT * FROM links WHERE url = ? OR original_url = ?',
     [url, url]
   );
   const result = row ? rowToLink(row) : null;
-  console.log('[findByUrl] ◀', result ? 'found: ' + result.id : 'not found');
+  log('[findByUrl] ◀', result ? 'found: ' + result.id : 'not found');
   return result;
+  });
 }
 
 export async function saveLink(link: Link): Promise<boolean> {
-  const db = await getDb();
+  return withDb(async (db) => {
   const result = await db.runAsync(
     `INSERT OR IGNORE INTO links
       (id, url, original_url, status, error_detail, title, description, domain,
        platform, platform_icon, image, favicon, created_at, pinned, state, tags, author, ignored, collection_id,
        resurface_enabled, resurface_interval_idx, reminder_choice, next_resurface_at, skip_resurface, notification_id)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       link.id,
       link.url,
@@ -517,12 +860,14 @@ export async function saveLink(link: Link): Promise<boolean> {
       link.notificationId ?? null,
     ]
   );
-  return (result.changes ?? 0) > 0;
+  const inserted = (result.changes ?? 0) > 0;
+  return inserted;
+  });
 }
 
 export async function saveLinkWithDuplicateCheck(link: Link): Promise<{ success: boolean; duplicate: boolean }> {
-  console.log('[saveLinkWithDuplicateCheck] ▶ saving:', link.url, '| id:', link.id);
-  const db = await getDb();
+  log('[saveLinkWithDuplicateCheck] ▶ saving:', link.url, '| id:', link.id);
+  return withDb(async (db) => {
   let outcome: { success: boolean; duplicate: boolean } = { success: false, duplicate: false };
   await db.withTransactionAsync(async () => {
     const existing = await db.getFirstAsync<{ id: string }>(
@@ -530,7 +875,7 @@ export async function saveLinkWithDuplicateCheck(link: Link): Promise<{ success:
       [link.url, link.url]
     );
     if (existing) {
-      console.log('[saveLinkWithDuplicateCheck] ✗ duplicate found:', existing.id);
+      log('[saveLinkWithDuplicateCheck] ✗ duplicate found:', existing.id);
       outcome = { success: false, duplicate: true };
       return;
     }
@@ -569,13 +914,14 @@ export async function saveLinkWithDuplicateCheck(link: Link): Promise<{ success:
       ]
     );
     outcome = { success: (result.changes ?? 0) > 0, duplicate: false };
-    console.log('[saveLinkWithDuplicateCheck] ✓ saved, changes:', result.changes);
+    log('[saveLinkWithDuplicateCheck] ✓ saved, changes:', result.changes);
   });
   return outcome;
+  });
 }
 
 export async function updateLink(id: string, changes: Partial<Link>): Promise<void> {
-  const db = await getDb();
+  return withDb(async (db) => {
   const fieldMap: Record<string, string> = {
     url: 'url',
     originalUrl: 'original_url',
@@ -626,22 +972,25 @@ export async function updateLink(id: string, changes: Partial<Link>): Promise<vo
   if (setClauses.length === 0) return;
   values.push(id);
   await db.runAsync(`UPDATE links SET ${setClauses.join(', ')} WHERE id = ?`, values);
+  });
 }
 
 export async function deleteLink(id: string): Promise<void> {
-  const db = await getDb();
+  return withDb(async (db) => {
   await db.runAsync('DELETE FROM links WHERE id = ?', [id]);
+  });
 }
 
 export async function deleteLinks(ids: string[]): Promise<void> {
   if (ids.length === 0) return;
-  const db = await getDb();
+  return withDb(async (db) => {
   const placeholders = ids.map(() => '?').join(', ');
   await db.runAsync(`DELETE FROM links WHERE id IN (${placeholders})`, ids);
+  });
 }
 
 export async function getCollectionById(id: string): Promise<Collection | null> {
-  const db = await getDb();
+  return withDb(async (db) => {
   const row = await db.getFirstAsync<Record<string, unknown>>(
     'SELECT * FROM collections WHERE id = ?',
     [id]
@@ -654,10 +1003,11 @@ export async function getCollectionById(id: string): Promise<Collection | null> 
     sortOrder: row.sort_order as number,
     createdAt: row.created_at as string,
   };
+  });
 }
 
 export async function getCollections(): Promise<Collection[]> {
-  const db = await getDb();
+  return withDb(async (db) => {
   const rows = await db.getAllAsync<Record<string, unknown>>(
     'SELECT * FROM collections ORDER BY sort_order ASC, created_at DESC'
   );
@@ -668,10 +1018,11 @@ export async function getCollections(): Promise<Collection[]> {
     sortOrder: row.sort_order as number,
     createdAt: row.created_at as string,
   }));
+  });
 }
 
 export async function createCollection(name: string, color?: string): Promise<Collection> {
-  const db = await getDb();
+  return withDb(async (db) => {
   const id = `col_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   const createdAt = new Date().toISOString();
   const maxSort = await db.getFirstAsync<{ m: number }>(
@@ -682,11 +1033,13 @@ export async function createCollection(name: string, color?: string): Promise<Co
     'INSERT INTO collections (id, name, color, sort_order, created_at) VALUES (?, ?, ?, ?, ?)',
     [id, name.trim(), color ?? null, sortOrder, createdAt]
   );
-  return { id, name: name.trim(), color, sortOrder, createdAt };
+  const collection = { id, name: name.trim(), color, sortOrder, createdAt };
+  return collection;
+  });
 }
 
 export async function updateCollection(id: string, changes: Partial<Collection>): Promise<void> {
-  const db = await getDb();
+  return withDb(async (db) => {
   const setClauses: string[] = [];
   const values: SQLiteBindValue[] = [];
   if (changes.name !== undefined) {
@@ -700,16 +1053,18 @@ export async function updateCollection(id: string, changes: Partial<Collection>)
   if (setClauses.length === 0) return;
   values.push(id);
   await db.runAsync(`UPDATE collections SET ${setClauses.join(', ')} WHERE id = ?`, values);
+  });
 }
 
 export async function deleteCollection(id: string): Promise<void> {
-  const db = await getDb();
+  return withDb(async (db) => {
   await db.runAsync('UPDATE links SET collection_id = NULL WHERE collection_id = ?', [id]);
   await db.runAsync('DELETE FROM collections WHERE id = ?', [id]);
+  });
 }
 
 export async function getDistinctTags(): Promise<string[]> {
-  const db = await getDb();
+  return withDb(async (db) => {
   const rows = await db.getAllAsync<{ tags: string }>(
     "SELECT DISTINCT tags FROM links WHERE tags IS NOT NULL AND tags != '' AND tags != '[]'"
   );
@@ -727,12 +1082,13 @@ export async function getDistinctTags(): Promise<string[]> {
     }
   }
   return Array.from(tagSet).sort();
+  });
 }
 
 export async function searchLinks(query: string): Promise<Link[]> {
-  const db = await getDb();
   const trimmed = query.trim();
   if (!trimmed) return getLinks();
+  return withDb(async (db) => {
 
   try {
     const rows = await db.getAllAsync<Record<string, unknown>>(
@@ -752,18 +1108,20 @@ export async function searchLinks(query: string): Promise<Link[]> {
     [`%${trimmed}%`]
   );
   return rows.map(rowToLink);
+  });
 }
 
 export async function getDistinctDomains(): Promise<string[]> {
-  const db = await getDb();
+  return withDb(async (db) => {
   const rows = await db.getAllAsync<{ domain: string }>(
     "SELECT DISTINCT domain FROM links WHERE domain IS NOT NULL AND domain != '' ORDER BY domain ASC"
   );
   return rows.map(r => r.domain).filter(Boolean);
+  });
 }
 
 export async function getEligibleResurfaceLinks(now: Date): Promise<Link[]> {
-  const db = await getDb();
+  return withDb(async (db) => {
   const nowIso = now.toISOString();
   const rows = await db.getAllAsync<Record<string, unknown>>(
     `SELECT * FROM links
@@ -780,10 +1138,11 @@ export async function getEligibleResurfaceLinks(now: Date): Promise<Link[]> {
     if (link.status === 'dead' && !link.ignored) return false;
     return true;
   });
+  });
 }
 
 export async function getLinksWithPendingResurface(now: string): Promise<Link[]> {
-  const db = await getDb();
+  return withDb(async (db) => {
   const rows = await db.getAllAsync<Record<string, unknown>>(
     `SELECT * FROM links
      WHERE resurface_enabled = 1
@@ -798,10 +1157,11 @@ export async function getLinksWithPendingResurface(now: string): Promise<Link[]>
     if (link.status === 'dead' && !link.ignored) return false;
     return true;
   });
+  });
 }
 
 export async function getLinksSavedOnDay(targetDate: Date): Promise<Link[]> {
-  const db = await getDb();
+  return withDb(async (db) => {
   const targetDay = targetDate.toISOString().split('T')[0];
   const rows = await db.getAllAsync<Record<string, unknown>>(
     `SELECT * FROM links
@@ -813,6 +1173,7 @@ export async function getLinksSavedOnDay(targetDate: Date): Promise<Link[]> {
   return rows.map(rowToLink).filter(link => {
     if (link.status === 'dead' && !link.ignored) return false;
     return true;
+  });
   });
 }
 

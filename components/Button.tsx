@@ -1,6 +1,5 @@
 import React from 'react';
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, ViewStyle } from 'react-native';
-import { N } from '../constants/theme';
 
 type ButtonVariant = 'primary' | 'secondary' | 'tertiary';
 
@@ -15,28 +14,28 @@ interface ButtonProps {
 
 const VARIANT_STYLES: Record<ButtonVariant, { activeBg: string; activeText: string; border: string; disabledBg: string; disabledText: string; disabledBorder: string }> = {
   primary: {
-    activeBg: N.btnPrimary,
-    activeText: N.bg,
-    border: N.btnPrimary,
-    disabledBg: N.btnDisabledBg,
-    disabledText: N.btnPrimaryDisabled,
-    disabledBorder: N.btnPrimaryDisabled,
+    activeBg: '#8B5CF6',
+    activeText: '#fff',
+    border: '#8B5CF6',
+    disabledBg: '#1C1729',
+    disabledText: '#615A7C',
+    disabledBorder: '#1C1729',
   },
   secondary: {
-    activeBg: N.btnSecondary,
-    activeText: N.bg,
-    border: N.btnSecondary,
-    disabledBg: N.btnDisabledBg,
-    disabledText: N.btnSecondaryDisabled,
-    disabledBorder: N.btnSecondaryDisabled,
+    activeBg: '#1C1729',
+    activeText: '#A78BFA',
+    border: 'rgba(255,255,255,0.12)',
+    disabledBg: '#15121F',
+    disabledText: '#615A7C',
+    disabledBorder: 'rgba(255,255,255,0.07)',
   },
   tertiary: {
-    activeBg: N.btnTertiary,
-    activeText: N.bg,
-    border: N.btnTertiary,
-    disabledBg: N.btnDisabledBg,
-    disabledText: N.btnTertiaryDisabled,
-    disabledBorder: N.btnTertiaryDisabled,
+    activeBg: 'transparent',
+    activeText: '#A78BFA',
+    border: 'transparent',
+    disabledBg: 'transparent',
+    disabledText: '#615A7C',
+    disabledBorder: 'transparent',
   },
 };
 

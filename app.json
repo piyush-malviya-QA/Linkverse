@@ -11,6 +11,9 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.save.linkverse",
       "infoPlist": {
+        "UIBackgroundModes": [
+          "remote-notification"
+        ],
         "CFBundleURLTypes": [
           {
             "CFBundleURLName": "com.save.linkverse",
@@ -59,7 +62,12 @@
           "backgroundColor": "#ffffff"
         }
       ],
-      "expo-sqlite",
+      [
+        "expo-sqlite",
+        {
+          "useSQLCipher": true
+        }
+      ],
       "expo-background-task",
       [
         "@sentry/react-native/expo",
@@ -81,10 +89,16 @@
           }
         }
       ],
+      "./plugins/withSecurityHardening",
       "./plugins/withShareIntentFix",
       "./plugins/withShareDialogActivity",
       "./plugins/withNativeShareFix",
-      "expo-localization"
+      "expo-localization",
+      "expo-secure-store",
+      "expo-font",
+      "expo-image",
+      "expo-status-bar",
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true

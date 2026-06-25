@@ -1,5 +1,11 @@
 # LinkVerse — Agent Notes
+don't worry but the rules and law untill i say so to find out, don't waste tokens in searching from them in every session. 
 
+always first check if the file is editable or read only, dont waste token find out and then work. if the files are read only first copy them and then start editing.
+
+whenever making an html file, it should always be interactive and interactable.
+
+after making any changes to any file, write about it in a md file, what changes made and why
 React Native bookmark manager built with Expo SDK 55. File-based routing via `expo-router`, local SQLite via `expo-sqlite`, styling via NativeWind (Tailwind), UI components via `react-native-paper`.
 
 user can  either use the app using share intent or by opening the app and reviewing the link or adding new links but not both flow at the same time

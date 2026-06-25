@@ -1,3 +1,6 @@
+import { log } from './sentry';
+import { assertSafeUrl } from './urlSafety';
+
 // Only signed-URL params that actually carry expiry semantics. Generic params
 // like `e`, `st`, `hash`, `oe`, `token`, `policy` are too broad — fbcdn/Instagram
 // use `hash`/`oe` as content-address tokens (not expiries), and `e`/`st` appear
@@ -52,24 +55,29 @@ function isCdnDomain(url: URL): boolean {
 
 export function getValidThumbnail(imageUrl: string | null | undefined, domain: string): string | undefined {
     if (!imageUrl || typeof imageUrl !== 'string') {
-        console.log('[imageValidator] no image URL provided, skipping');
+        log('[imageValidator] no image URL provided, skipping');
         return undefined;
     }
 
-    console.log('[imageValidator] ▶ checking:', imageUrl);
+    log('[imageValidator] ▶ checking:', imageUrl);
 
     try {
         const parsed = new URL(imageUrl);
+
+        if (!assertSafeUrl(imageUrl).ok) {
+            log('[imageValidator] ✗ image URL failed SSRF check, rejecting');
+            return undefined;
+        }
 
         // Only reject when the URL is on a known CDN AND has signed-URL expiry
         // params. Non-CDN URLs with similar params (`token`, `hash`, etc.) are
         // overwhelmingly content-addressing tokens, not expiries.
         if (isCdnDomain(parsed) && hasExpiryParams(parsed)) {
-            console.log('[imageValidator] ✗ CDN image with expiry params detected, rejecting');
+            log('[imageValidator] ✗ CDN image with expiry params detected, rejecting');
             return undefined;
         }
 
-        console.log('[imageValidator] ✓ image URL looks clean, keeping');
+        log('[imageValidator] ✓ image URL looks clean, keeping');
         return imageUrl;
     } catch (e) {
         console.warn('[imageValidator] ✗ failed to parse image URL, rejecting:', e);
@@ -83,6 +91,6 @@ export function getValidThumbnail(imageUrl: string | null | undefined, domain: s
 // <Image onError> if needed.
 export function getFallbackThumbnail(domain: string): string {
     const fallback = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`;
-    console.log('[imageValidator] fallback favicon:', fallback);
+    log('[imageValidator] fallback favicon:', fallback);
     return fallback;
 }

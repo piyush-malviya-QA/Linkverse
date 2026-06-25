@@ -7,7 +7,8 @@ import { Snackbar } from 'react-native-paper';
 import { Ionicons } from '@expo/vector-icons';
 import { getLinks, updateLink } from '../utils/db';
 import { Link as LinkType } from '../interfaces/interfaces';
-import { N, MONO } from '../constants/theme';
+import { MONO } from '../constants/theme';
+import { useTheme } from '../hooks/useTheme';
 import { useResponsiveSize } from '../utils/responsive';
 import { getTodaysPicks, handleMarkRead, handleSkipResurface, handleLinkOpened, autoSnoozeStale } from '../utils/resurfaceEngine';
 import { cancelLinkReminder, rescheduleOnIntervalAdvance } from '../utils/notificationScheduler';
@@ -17,12 +18,13 @@ import EmptyState from '../components/EmptyState';
 import i18n from '../locales';
 
 function SkeletonRow({ opacity }: { opacity: Animated.Value }) {
+  const T = useTheme();
   return (
     <Animated.View
       style={{
         height: 60,
         borderRadius: 10,
-        backgroundColor: N.panel2,
+        backgroundColor: T.surface2,
         marginBottom: 1,
         opacity,
       }}
@@ -31,6 +33,7 @@ function SkeletonRow({ opacity }: { opacity: Animated.Value }) {
 }
 
 function LoadingSkeleton() {
+  const T = useTheme();
   const opacity = useRef(new Animated.Value(0.4)).current;
 
   useEffect(() => {
@@ -43,15 +46,15 @@ function LoadingSkeleton() {
   }, [opacity]);
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: N.surface }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: T.canvas }}>
       <NavBar title="" onBack={() => router.back()} />
       <ScrollView
         contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 40 }}
         showsVerticalScrollIndicator={false}
       >
         <View style={{ borderRadius: 12, overflow: 'hidden', marginBottom: 20 }}>
-          <View style={{ backgroundColor: N.panel, paddingHorizontal: 12, paddingVertical: 10, marginBottom: 1 }}>
-            <View style={{ height: 14, width: 120, borderRadius: 6, backgroundColor: N.panel2, opacity: 0.8 }} />
+          <View style={{ backgroundColor: T.surface, paddingHorizontal: 12, paddingVertical: 10, marginBottom: 1 }}>
+            <View style={{ height: 14, width: 120, borderRadius: 6, backgroundColor: T.surface2, opacity: 0.8 }} />
           </View>
           <SkeletonRow opacity={opacity} />
           <SkeletonRow opacity={opacity} />
@@ -63,30 +66,31 @@ function LoadingSkeleton() {
 }
 
 function SectionHeader({ icon, title, count }: { icon: keyof typeof Ionicons.glyphMap; title: string; count: number }) {
+  const T = useTheme();
   return (
     <View
       style={{
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        backgroundColor: N.panel,
+        backgroundColor: T.surface,
         paddingHorizontal: 12,
         paddingVertical: 10,
       }}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        <Ionicons name={icon} size={15} color={N.accent} />
-        <Text style={{ fontSize: 13, fontWeight: '700', color: N.ink, letterSpacing: -0.1 }}>{title}</Text>
+        <Ionicons name={icon} size={15} color={T.violet} />
+        <Text style={{ fontSize: 13, fontWeight: '700', color: T.ink, letterSpacing: -0.1 }}>{title}</Text>
       </View>
       <View
         style={{
-          backgroundColor: N.accentSoft,
+          backgroundColor: 'rgba(124,58,237,0.15)',
           borderRadius: 99,
           paddingHorizontal: 8,
           paddingVertical: 2,
         }}
       >
-        <Text style={{ fontSize: 12, fontWeight: '600', color: N.accent }}>{count}</Text>
+        <Text style={{ fontSize: 12, fontWeight: '600', color: T.violet }}>{count}</Text>
       </View>
     </View>
   );
@@ -95,6 +99,7 @@ function SectionHeader({ icon, title, count }: { icon: keyof typeof Ionicons.gly
 export default function Resurface() {
   const { t } = useTranslation();
   const { insets } = useResponsiveSize();
+  const T = useTheme();
   const [loading, setLoading] = useState(true);
   const [todaysPicks, setTodaysPicks] = useState<LinkType[]>([]);
   const [snackbar, setSnackbar] = useState<{ visible: boolean; message: string }>({ visible: false, message: '' });
@@ -169,12 +174,12 @@ export default function Resurface() {
   });
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: N.surface }} edges={['top']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: T.canvas }} edges={['top']}>
       <NavBar title={t('resurface.title')} onBack={() => router.back()} />
 
       <View
         style={{
-          backgroundColor: N.accentSoft,
+          backgroundColor: 'rgba(124,58,237,0.15)',
           paddingHorizontal: 16,
           paddingVertical: 7,
           flexDirection: 'row',
@@ -183,8 +188,8 @@ export default function Resurface() {
           marginTop: 4,
         }}
       >
-        <Text style={{ fontSize: 11, color: N.accent, fontWeight: '600', letterSpacing: 0.2 }}>✦</Text>
-        <Text style={{ fontSize: 12, color: N.accentText, fontWeight: '500', fontFamily: MONO }}>{todayDate}</Text>
+        <Text style={{ fontSize: 11, color: T.violet, fontWeight: '600', letterSpacing: 0.2 }}>✦</Text>
+        <Text style={{ fontSize: 12, color: T.violetBright, fontWeight: '500', fontFamily: MONO }}>{todayDate}</Text>
       </View>
 
       <ScrollView

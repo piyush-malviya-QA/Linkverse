@@ -1,42 +1,31 @@
 import { View, Text } from 'react-native';
-import { N } from '../constants/theme';
+import { MONO } from '../constants/theme';
+import { useTheme } from '../hooks/useTheme';
 
-interface Stat {
-  label: string;
-  value: string;
-}
-
-interface Props {
-  stats: Stat[];
-}
+interface Stat { label: string; value: string; danger?: boolean; }
+interface Props { stats: Stat[]; }
 
 export default function StatsBar({ stats }: Props) {
+  const T = useTheme();
   return (
-    <View
-      style={{
-        marginHorizontal: 16,
-        marginBottom: 14,
-        paddingHorizontal: 14,
-        paddingVertical: 12,
-        backgroundColor: N.panel,
-        borderRadius: 12,
-        flexDirection: 'row',
-      }}
-    >
-      {stats.map((stat, index) => (
-        <View
-          key={stat.label}
-          style={{
-            flex: 1,
-            alignItems: 'center',
-            borderRightWidth: index < stats.length - 1 ? 1 : 0,
-            borderRightColor: N.line2,
-          }}
-        >
-          <Text style={{ fontSize: 18, fontWeight: '700', color: N.text, letterSpacing: -0.02 * 18 }}>
+    <View style={{ flexDirection: 'row', gap: 8, marginHorizontal: 2, marginVertical: 4 }}>
+      {stats.map(stat => (
+        <View key={stat.label} style={{
+          flex: 1,
+          backgroundColor: T.surface,
+          borderWidth: 1,
+          borderColor: T.hairline,
+          borderRadius: 14,
+          paddingVertical: 10,
+          paddingHorizontal: 6,
+          alignItems: 'center',
+        }}>
+          <Text style={{ fontSize: 19, fontWeight: '700', color: stat.danger ? T.dead : T.ink, letterSpacing: -0.38 }}>
             {stat.value}
           </Text>
-          <Text style={{ fontSize: 11, color: N.muted, marginTop: 1 }}>{stat.label}</Text>
+          <Text style={{ fontFamily: MONO, fontSize: 8.5, letterSpacing: 1.4, textTransform: 'uppercase', color: T.ink3, marginTop: 2 }}>
+            {stat.label}
+          </Text>
         </View>
       ))}
     </View>

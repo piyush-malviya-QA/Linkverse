@@ -1,5 +1,6 @@
 import { View, Text } from 'react-native';
-import { N, MONO } from '../constants/theme';
+import { MONO } from '../constants/theme';
+import { useTheme } from '../hooks/useTheme';
 
 interface Props {
   title: string;
@@ -7,29 +8,23 @@ interface Props {
 }
 
 export default function SettingsCard({ title, children }: Props) {
+  const T = useTheme();
   return (
     <View style={{ marginHorizontal: 16, marginBottom: 16 }}>
       <Text
         style={{
-          fontSize: 12,
-          fontWeight: '600',
-          color: N.muted,
-          textTransform: 'uppercase',
-          letterSpacing: 0.05 * 12,
-          marginBottom: 6,
-          fontFamily: MONO,
-          paddingLeft: 4,
+          fontSize: 10, fontWeight: '600', color: T.ink3,
+          textTransform: 'uppercase', letterSpacing: 1.4,
+          marginBottom: 8, fontFamily: MONO, paddingLeft: 4,
         }}
       >
         {title}
       </Text>
       <View
         style={{
-          backgroundColor: N.canvas,
-          borderWidth: 1,
-          borderColor: N.line2,
-          borderRadius: 12,
-          overflow: 'hidden',
+          backgroundColor: T.surface,
+          borderWidth: 1, borderColor: T.hairline,
+          borderRadius: 14, overflow: 'hidden',
         }}
       >
         {children}

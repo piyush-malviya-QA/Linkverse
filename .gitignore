@@ -18,6 +18,9 @@ expo-env.d.ts
 .kotlin/
 *.orig.*
 *.jks
+*.keystore
+keystore.properties
+sentry.properties
 *.p8
 *.p12
 *.key
@@ -36,6 +39,7 @@ yarn-error.*
 *.pem
 
 # local env files
+.env
 .env*.local
 
 # typescript
@@ -63,3 +67,8 @@ test/
 SHARE_INTENT_ISSUES.md
 .claude/worktrees/feat+link-processing-v2
 bugreport-*.zip
+
+# Local build secrets — never commit
+BUILD_SETUP.env
+keystore.properties
+keystores/CREDENTIALS.txt

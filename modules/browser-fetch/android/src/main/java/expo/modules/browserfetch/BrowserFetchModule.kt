@@ -40,7 +40,7 @@ class BrowserFetchModule : Module() {
       try {
         execute(opts, promise)
       } catch (t: Throwable) {
-        Log.e(TAG, "fetch threw synchronously", t)
+        if (BuildConfig.DEBUG) Log.e(TAG, "fetch threw synchronously", t)
         promise.reject("BROWSER_FETCH_ERROR", t.message ?: "unknown", t)
       }
     }
@@ -124,7 +124,7 @@ class BrowserFetchModule : Module() {
 
     val timeoutFuture = timeoutScheduler.schedule({
       if (resolved.compareAndSet(false, true)) {
-        Log.w(TAG, "request timeout after ${timeoutMs}ms: $url")
+        Log.w(TAG, "request timeout after ${timeoutMs}ms")
         request.cancel()
         promise.reject("BROWSER_FETCH_TIMEOUT", "request timed out after ${timeoutMs}ms", null)
       }
@@ -151,6 +151,14 @@ class BrowserFetchModule : Module() {
       info: UrlResponseInfo,
       newLocationUrl: String,
     ) {
+      if (isUnsafeRedirect(newLocationUrl)) {
+        if (resolved.compareAndSet(false, true)) {
+          timeoutFuture?.cancel(false)
+          promise.reject("BROWSER_FETCH_UNSAFE_URL", "redirect target is unsafe", null)
+        }
+        request.cancel()
+        return
+      }
       if (followRedirects) request.followRedirect() else request.cancel()
     }
 
@@ -202,7 +210,7 @@ class BrowserFetchModule : Module() {
     override fun onFailed(request: UrlRequest, info: UrlResponseInfo?, error: CronetException) {
       if (!resolved.compareAndSet(false, true)) return
       timeoutFuture?.cancel(false)
-      Log.w(TAG, "request failed: ${error.message}")
+      if (BuildConfig.DEBUG) Log.w(TAG, "request failed: ${error.message}")
       promise.reject("BROWSER_FETCH_FAILED", error.message ?: "request failed", error)
     }
 
@@ -247,4 +255,68 @@ private class NoOpCallback : UrlRequest.Callback() {
   override fun onSucceeded(req: UrlRequest, info: UrlResponseInfo) {}
   override fun onFailed(req: UrlRequest, info: UrlResponseInfo?, error: org.chromium.net.CronetException) {}
   override fun onCanceled(req: UrlRequest, info: UrlResponseInfo?) {}
+}
+
+private fun isUnsafeRedirect(newLocationUrl: String): Boolean {
+  return try {
+    val uri = android.net.Uri.parse(newLocationUrl)
+    val scheme = uri.scheme?.lowercase() ?: return true
+    val host = uri.host?.lowercase() ?: return true
+    if (scheme != "https") return true
+    if (host == "localhost" || host.endsWith(".localhost")) return true
+    isUnsafeHost(host)
+  } catch (_: Throwable) {
+    true
+  }
+}
+
+private fun isUnsafeHost(host: String): Boolean {
+  val h = host.removeSurrounding("[", "]")
+  val inet = parseLiteralIp(h) ?: return false
+  return when (inet) {
+    is java.net.Inet4Address ->
+      inet.isAnyLocalAddress() ||
+      inet.isLoopbackAddress() ||
+      inet.isSiteLocalAddress() ||
+      inet.isLinkLocalAddress() ||
+      isCgnat(inet)
+    is java.net.Inet6Address ->
+      inet.isAnyLocalAddress() ||
+      inet.isLoopbackAddress() ||
+      inet.isLinkLocalAddress() ||
+      isUniqueLocal(inet)
+    else -> false
+  }
+}
+
+private fun parseLiteralIp(host: String): java.net.InetAddress? {
+  if (host.contains(':')) {
+    if (!host.matches(Regex("""^[0-9a-fA-F:.]+$"""))) return null
+    return try {
+      val addr = java.net.InetAddress.getByName(host)
+      if (addr is java.net.Inet6Address) addr else null
+    } catch (_: Throwable) { null }
+  }
+  val parts = host.split('.')
+  if (parts.size != 4) return null
+  val bytes = ByteArray(4)
+  for (i in parts.indices) {
+    val p = parts[i]
+    if (p.isEmpty() || p.length > 3) return null
+    val n = p.toIntOrNull() ?: return null
+    if (n < 0 || n > 255) return null
+    bytes[i] = n.toByte()
+  }
+  return try { java.net.InetAddress.getByAddress(host, bytes) } catch (_: Throwable) { null }
+}
+
+private fun isCgnat(ip: java.net.Inet4Address): Boolean {
+  val a = ip.address[0].toInt() and 0xff
+  val b = ip.address[1].toInt() and 0xff
+  return a == 100 && b in 64..127
+}
+
+private fun isUniqueLocal(ip: java.net.Inet6Address): Boolean {
+  val first = ip.address[0].toInt() and 0xff
+  return first == 0xfc || first == 0xfd
 }

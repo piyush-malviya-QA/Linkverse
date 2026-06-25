@@ -1,5 +1,5 @@
 import { View, Text, Pressable } from 'react-native';
-import { N } from '../constants/theme';
+import { useTheme } from '../hooks/useTheme';
 
 interface Props {
   tabs: string[];
@@ -8,15 +8,19 @@ interface Props {
 }
 
 export default function SegmentControl({ tabs, selectedIndex, onSelect }: Props) {
+  const T = useTheme();
   return (
     <View
       style={{
         marginHorizontal: 16,
-        marginBottom: 12,
+        marginTop: 16,
+        marginBottom: 4,
         flexDirection: 'row',
-        backgroundColor: N.panel2,
-        borderRadius: 8,
-        padding: 2,
+        backgroundColor: T.surface,
+        borderWidth: 1,
+        borderColor: T.hairline,
+        borderRadius: 13,
+        padding: 3,
         gap: 2,
       }}
     >
@@ -28,23 +32,42 @@ export default function SegmentControl({ tabs, selectedIndex, onSelect }: Props)
             onPress={() => onSelect(index)}
             style={{
               flex: 1,
-              paddingVertical: 6,
+              paddingVertical: 7,
               paddingHorizontal: 4,
-              borderRadius: 6,
-              backgroundColor: isActive ? N.accent : 'transparent',
+              borderRadius: 10,
+              backgroundColor: isActive ? T.surface3 : 'transparent',
               alignItems: 'center',
+              shadowColor: isActive ? 'rgba(0,0,0,0.4)' : 'transparent',
+              shadowOpacity: isActive ? 0.4 : 0,
+              shadowRadius: isActive ? 4 : 0,
+              shadowOffset: { width: 0, height: 2 },
+              elevation: isActive ? 2 : 0,
             }}
           >
             <Text
               style={{
                 fontSize: 13,
-                fontWeight: isActive ? '600' : '500',
-                color: isActive ? '#FFFFFF' : N.muted,
+                fontWeight: '600',
+                color: isActive ? T.ink : T.ink3,
                 textAlign: 'center',
               }}
             >
               {tab}
             </Text>
+            {isActive && (
+              <View
+                style={{
+                  position: 'absolute',
+                  bottom: 4,
+                  width: 14,
+                  height: 2,
+                  borderRadius: 2,
+                  backgroundColor: T.violetBright,
+                  transform: [{ translateX: -7 }],
+                  left: '50%',
+                }}
+              />
+            )}
           </Pressable>
         );
       })}

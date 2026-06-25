@@ -1,4 +1,5 @@
 import normalizeUrl from 'normalize-url';
+import { log } from './sentry';
 
 const TRACKING_PARAMS = new Set([
     // UTM parameters
@@ -59,10 +60,11 @@ const TRACKING_PARAMS = new Set([
 ]);
 
 export function cleanUrl(url: string): string {
-    console.log('[cleanUrl] ▶ input:', url);
+    log('[cleanUrl] ▶ input:', url);
 
     try {
-        const parsed = new URL(url);
+        const upgraded = /^http:\/\//i.test(url) ? 'https://' + url.slice(7) : url;
+        const parsed = new URL(upgraded);
 
         if (parsed.search) {
             const params = parsed.searchParams;
@@ -82,16 +84,16 @@ export function cleanUrl(url: string): string {
                 sortQueryParameters: false,
             });
             const removedCount = keysToRemove.length;
-            console.log('[cleanUrl] ◀ removed', removedCount, 'tracking params →', cleaned);
+            log('[cleanUrl] ◀ removed', removedCount, 'tracking params →', cleaned);
             return cleaned;
         }
 
-        const normalized = normalizeUrl(url, {
+        const normalized = normalizeUrl(upgraded, {
             stripWWW: false,
             removeTrailingSlash: false,
             sortQueryParameters: false,
         });
-        console.log('[cleanUrl] ◀ normalized →', normalized);
+        log('[cleanUrl] ◀ normalized →', normalized);
         return normalized;
     } catch (e) {
         console.warn('[cleanUrl] ✗ failed to parse URL, returning original:', e);
