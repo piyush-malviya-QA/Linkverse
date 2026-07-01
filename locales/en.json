@@ -86,9 +86,14 @@
   },
   "search": {
     "title": "Search",
+    "subtitle": "Find your saved links quickly",
     "placeholder": "Search your links...",
     "startTyping": "Start typing to search your links",
     "searchYourLinks": "Type to search by title, or use filters below",
+    "startSearchingTitle": "Start searching",
+    "startSearchingSubtitle": "Type in the search bar to find your saved links.",
+    "recentSearches": "Recent searches",
+    "clearAll": "Clear all",
     "noResults": "No results",
     "tryDifferent": "Try a different search term",
     "tryDifferentAlt": "Try a different search or clear filters",
@@ -105,11 +110,13 @@
     "title": "Settings",
     "pro": "Pro",
     "signOut": "Sign out",
-    "version": "LinkVerse v1.0.0",
+    "appName": "LinkVerse",
+    "exportSavedToDownloads": "Saved to your Downloads folder",
     "sections": {
       "preferences": "Preferences",
       "monitoring": "Monitoring",
       "sessions": "Active sessions",
+      "syncStatus": "Sync status",
       "data": "Data"
     },
     "sessions": {
@@ -121,6 +128,16 @@
       "error": "Couldn’t load sessions. Pull to refresh or try again later.",
       "loading": "Loading sessions…"
     },
+    "syncStatus": {
+      "thisDevice": "This device",
+      "otherDevice": "Other device",
+      "upToDate": "Up to date",
+      "stale": "May be behind",
+      "synced": "synced {{time}}",
+      "empty": "No sync data yet.",
+      "error": "Couldn’t load sync status. Pull to refresh or try again later.",
+      "loading": "Loading sync status…"
+    },
     "appearance": "Appearance",
     "themeOptions": {
       "description": "Choose your preferred color scheme",
@@ -129,7 +146,8 @@
       "system": "System"
     },
     "defaultCollection": "Default collection",
-    "defaultSort": "Default sort",
+    "noDefaultCollection": "None set",
+    "chooseDefaultCollection": "Choose default collection",
     "healthChecks": "Health checks",
     "deadLinkAlerts": "Dead link alerts",
     "resurfaceReminders": "Resurface reminders",
@@ -379,7 +397,34 @@
     "dbInitFailed": "Database initialization failed",
     "failedUpdate": "Failed to update link",
     "failedArchive": "Failed to archive link",
-    "failedDelete": "Failed to delete link"
+    "failedDelete": "Failed to delete link",
+    "failedExport": "Failed to export your data"
+  },
+  "import": {
+    "title": "Import Links",
+    "chooseFile": "Choose a bookmarks file",
+    "parseError": "Couldn't read that file. Make sure it's a bookmarks export (.html).",
+    "noLinksFound": "No links were found in that file.",
+    "foundLinks_one": "Found {{count}} link",
+    "foundLinks_other": "Found {{count}} links",
+    "unreadArchived": "{{unread}} unread · {{archived}} archived",
+    "dateRange": "Saved between {{earliest}} and {{latest}}",
+    "tagsFound_one": "{{count}} tag found",
+    "tagsFound_other": "{{count}} tags found",
+    "selectCollection": "Import into",
+    "estimatedTime": "Estimated time: {{time}} — keep the app open until it finishes",
+    "confirmImport_one": "Import {{count}} link",
+    "confirmImport_other": "Import {{count}} links",
+    "cancel": "Cancel",
+    "importing": "Importing your links…",
+    "keepAppOpen": "Keep this screen open — importing may take a few minutes",
+    "done": "Done",
+    "summaryImported_one": "{{count}} link imported",
+    "summaryImported_other": "{{count}} links imported",
+    "summaryDuplicates_one": "{{count}} link was already in your library",
+    "summaryDuplicates_other": "{{count}} links were already in your library",
+    "summarySkipped_one": "{{count}} link skipped (invalid or unsafe URL)",
+    "summarySkipped_other": "{{count}} links skipped (invalid or unsafe URLs)"
   },
   "languagePicker": {
     "title": "Change Language",

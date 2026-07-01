@@ -14,7 +14,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import validator from 'validator';
 import { analyzeLink } from '../utils/analyzeLink';
-import { assertSafeUrl } from '../utils/urlSafety';
+import { assertSafeUrl, shouldSkipPreview } from '../utils/urlSafety';
+import { cleanUrl } from '../utils/urlCleaner';
+import { getDomain } from '../utils/urlUtils';
+import { getFallbackThumbnail } from '../utils/imageValidator';
 import { log, captureLinkFetch, captureQuickSave } from '../utils/sentry';
 import { Link } from '../interfaces/interfaces';
 import { generateLinkId } from '../utils/idGenerator';
@@ -31,6 +34,7 @@ import { PreviewCardSkeleton } from '../components/PreviewCardSkeleton';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { scheduleLinkReminder } from '../utils/notificationScheduler';
 import { useTranslation } from 'react-i18next';
+import { DEFAULT_COLLECTION_STORAGE_KEY } from '../utils/settingsKeys';
 
 type Phase = 'idle' | 'analyzing' | 'ready' | 'saving';
 
@@ -169,6 +173,16 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
         setResurfaceEnabled(true);
         setReminderChoice(defaultReminder);
       }
+
+      const savedCollectionId = await AsyncStorage.getItem(DEFAULT_COLLECTION_STORAGE_KEY);
+      if (savedCollectionId) {
+        const collection = await getCollectionById(savedCollectionId).catch(() => null);
+        if (collection) {
+          setCollectionId(collection.id);
+        } else {
+          await AsyncStorage.removeItem(DEFAULT_COLLECTION_STORAGE_KEY);
+        }
+      }
     })();
   }, []);
 
@@ -194,10 +208,40 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
       const formatted = urlInput.trim().startsWith('http') ? urlInput.trim() : `https://${urlInput.trim()}`;
       log('[quicksave analyze] ▶ input:', formatted);
 
-      if (!validator.isURL(formatted, { protocols: ['https'], require_protocol: true })) {
+      if (!validator.isURL(formatted, { protocols: ['http', 'https'], require_protocol: true, require_tld: false })) {
         log('[quicksave analyze] validation failed');
         setError(t('quickSave.invalidUrl'));
         setPhase('idle');
+        return;
+      }
+
+      if (shouldSkipPreview(formatted)) {
+        const cleaned = cleanUrl(formatted, { preserveScheme: true });
+        const domain = getDomain(cleaned) || new URL(cleaned).hostname;
+
+        const existing = await findByUrl(cleaned);
+        if (existing) {
+          setError(t('quickSave.alreadySaved'));
+          setPhase('idle');
+          return;
+        }
+
+        if (!isMountedRef.current) return;
+
+        const skipPreviewData: Partial<Link> = {
+          id: await generateLinkId(),
+          title: domain,
+          description: '',
+          url: cleaned,
+          status: 'unknown',
+          domain,
+          favicon: getFallbackThumbnail(domain),
+          createdAt: new Date().toISOString(),
+        };
+        log('[quicksave analyze] ◀ skip-preview link:', JSON.stringify(skipPreviewData, null, 2));
+
+        setPreview(skipPreviewData);
+        setPhase('ready');
         return;
       }
 

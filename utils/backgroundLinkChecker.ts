@@ -2,11 +2,17 @@ import * as TaskManager from 'expo-task-manager';
 import * as BackgroundTask from 'expo-background-task';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { checkStaleLinks } from './linkCheckerScheduler';
+import { syncNow } from './sync/syncEngine';
 
 const TASK_NAME = 'LINKVERSE_STALE_LINK_CHECK';
 
 async function backgroundTask(): Promise<BackgroundTask.BackgroundTaskResult> {
   try {
+    // Catch-up sync while the app is backgrounded/closed (best-effort; the OS
+    // throttles this task). Realtime + foreground sync cover the common cases;
+    // this is the backstop so a long-closed device converges on the next run.
+    await syncNow().catch(() => {});
+
     const bgChecksEnabled = await AsyncStorage.getItem('settings_bg_checks_enabled');
     if (bgChecksEnabled === 'false') {
       return BackgroundTask.BackgroundTaskResult.Success;

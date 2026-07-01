@@ -68,6 +68,32 @@ export function isSafeRedirect(from: URL, to: URL): UrlSafetyResult {
   return checkUrl(to);
 }
 
+// True for plain http:// (any host) and for localhost/private/link-local/
+// loopback/unspecified hosts — the set of links we allow to be saved but
+// skip the metadata-preview fetch for. False for other disallowed schemes,
+// which stay fully blocked upstream.
+export function shouldSkipPreview(rawUrl: string): boolean {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol.toLowerCase() === 'http:') return true;
+  const safety = assertSafeUrl(rawUrl);
+  return !safety.ok && safety.reason !== 'bad_scheme';
+}
+
+// Scheme-only sanity check: is this a well-formed http(s) URL at all.
+export function isWebUrl(rawUrl: string): boolean {
+  try {
+    const p = new URL(rawUrl);
+    return p.protocol === 'http:' || p.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 function checkUrl(parsed: URL): UrlSafetyResult {
   const scheme = parsed.protocol.toLowerCase();
   let host = parsed.hostname.toLowerCase();

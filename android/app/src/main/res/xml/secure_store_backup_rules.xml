@@ -1,4 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<backup-scheme>
+<!--
+  Legacy backup policy (android:fullBackupContent) for Android 11 and below.
+  Mirrors the cloud-backup section of secure_store_data_extraction_rules.xml.
+
+  - sharedpref/Expo.SecureStore.xml: expo-secure-store entries (E2E master key
+    lv-mk-<userId>, push token, SQLite DB encryption keys).
+  - file/SQLite: expo-sqlite databases (linkverse.db, linkverse-u-<userId>.db)
+    under FileSystem.documentDirectory + 'SQLite/'.
+-->
+<full-backup-content>
   <exclude domain="sharedpref" path="Expo.SecureStore.xml" />
-</backup-scheme>
+  <exclude domain="file" path="SQLite" />
+</full-backup-content>

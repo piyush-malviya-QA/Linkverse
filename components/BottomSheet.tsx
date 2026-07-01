@@ -24,7 +24,6 @@ export default function BottomSheet({ visible, title, actions, onClose }: Props)
     <SwipeableSheet
       visible={visible}
       onClose={onClose}
-      backdropOpacity={0.35}
       sheetStyle={{
         backgroundColor: T.surface,
         borderTopLeftRadius: 20,

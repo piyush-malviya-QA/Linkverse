@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { router } from 'expo-router';
-import { FlatList, Text, View, Linking, Share, Alert } from 'react-native';
+import { FlatList, ScrollView, Text, View, Linking, Share, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getLinks, updateLink, deleteLink, getCollections, getDistinctTags, getDistinctDomains } from '../../utils/db';
 import { Link, Collection } from '../../interfaces/interfaces';
 import { MONO } from '../../constants/theme';
@@ -11,7 +12,12 @@ import SearchPill from '../../components/SearchPill';
 import { FilterBar } from '../../components/FilterBar';
 import LinkRow from '../../components/LinkRow';
 import EmptyState from '../../components/EmptyState';
+import RecentSearches from '../../components/RecentSearches';
+import SearchStartIllustration from '../../components/SearchStartIllustration';
 import { useTranslation } from 'react-i18next';
+
+const RECENT_SEARCHES_KEY = 'search_recent_queries';
+const MAX_RECENT_SEARCHES = 8;
 
 export default function SearchTabScreen() {
   const T = useTheme();
@@ -25,6 +31,7 @@ export default function SearchTabScreen() {
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [selectedCollectionId, setSelectedCollectionId] = useState<string | null>(null);
   const [selectedDomain, setSelectedDomain] = useState<string | null>(null);
+  const [recentSearches, setRecentSearches] = useState<string[]>([]);
 
   useEffect(() => {
     Promise.all([
@@ -38,7 +45,26 @@ export default function SearchTabScreen() {
       setTags(tagList);
       setDomains(domainList);
     }).catch(() => {});
+
+    AsyncStorage.getItem(RECENT_SEARCHES_KEY).then((raw) => {
+      if (raw) setRecentSearches(JSON.parse(raw));
+    }).catch(() => {});
   }, []);
+
+  const addRecentSearch = (term: string) => {
+    const trimmed = term.trim();
+    if (!trimmed) return;
+    setRecentSearches((prev) => {
+      const next = [trimmed, ...prev.filter((t) => t.toLowerCase() !== trimmed.toLowerCase())].slice(0, MAX_RECENT_SEARCHES);
+      AsyncStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(next)).catch(() => {});
+      return next;
+    });
+  };
+
+  const clearRecentSearches = () => {
+    setRecentSearches([]);
+    AsyncStorage.removeItem(RECENT_SEARCHES_KEY).catch(() => {});
+  };
 
   useEffect(() => {
     const q = query.toLowerCase().trim();
@@ -145,11 +171,15 @@ export default function SearchTabScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: T.canvas }} edges={['top']}>
       <LargeTitle title={t('search.title')} />
+      <Text style={{ fontSize: 15, color: T.ink2, paddingHorizontal: 16, marginBottom: 4 }}>
+        {t('search.subtitle')}
+      </Text>
       <View style={{ paddingTop: 8 }}>
         <SearchPill
           value={query}
           onChangeText={setQuery}
           onCancel={() => setQuery('')}
+          onSubmitEditing={() => addRecentSearch(query)}
           placeholder={t('search.placeholder')}
         />
       </View>
@@ -185,11 +215,14 @@ export default function SearchTabScreen() {
       )}
 
       {query.trim().length === 0 && !hasActiveFilter && (
-        <EmptyState
-          emoji="🔍"
-          title={t('search.title')}
-          subtitle={t('search.startTyping')}
-        />
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: 8 }}>
+          <RecentSearches
+            searches={recentSearches}
+            onSelect={setQuery}
+            onClearAll={clearRecentSearches}
+          />
+          <SearchStartIllustration />
+        </ScrollView>
       )}
 
       {(query.trim().length > 0 || hasActiveFilter) && filtered.length === 0 && (

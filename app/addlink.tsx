@@ -29,7 +29,9 @@ import { prepareResurfaceOnSave } from '../utils/resurfaceEngine';
 import { extractUrl } from '../utils/urlExtractor';
 import { preConnect } from '../utils/browserFetch';
 import { cleanUrl } from '../utils/urlCleaner';
-import { assertSafeUrl } from '../utils/urlSafety';
+import { assertSafeUrl, shouldSkipPreview } from '../utils/urlSafety';
+import { getDomain } from '../utils/urlUtils';
+import { getFallbackThumbnail } from '../utils/imageValidator';
 import { log } from '../utils/sentry';
 import { useResponsiveSize } from '../utils/responsive';
 import i18n from '../locales';
@@ -39,6 +41,7 @@ import RadioOption from '../components/RadioOption';
 import FieldLabel from '../components/FieldLabel';
 import PlainInput from '../components/PlainInput';
 import { PreviewCardSkeleton } from '../components/PreviewCardSkeleton';
+import { DEFAULT_COLLECTION_STORAGE_KEY } from '../utils/settingsKeys';
 export default function AddLink() {
   const [url, setUrl] = useState('');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -48,6 +51,7 @@ export default function AddLink() {
   const [ignored, setIgnored] = useState(false);
   const [tags, setTags] = useState<string[]>([]);
   const [collectionId, setCollectionId] = useState<string | null>(null);
+  const [defaultCollectionId, setDefaultCollectionId] = useState<string | null>(null);
   const [allTags, setAllTags] = useState<string[]>([]);
   const [resurfaceEnabled, setResurfaceEnabled] = useState(true);
   const [reminderChoice, setReminderChoice] = useState<'tomorrow' | '1week' | '1month'>('tomorrow');
@@ -62,6 +66,17 @@ export default function AddLink() {
       } else if (defaultReminder === 'tomorrow' || defaultReminder === '1week' || defaultReminder === '1month') {
         setResurfaceEnabled(true);
         setReminderChoice(defaultReminder);
+      }
+
+      const savedCollectionId = await AsyncStorage.getItem(DEFAULT_COLLECTION_STORAGE_KEY);
+      if (savedCollectionId) {
+        const collection = await getCollectionById(savedCollectionId).catch(() => null);
+        if (collection) {
+          setDefaultCollectionId(collection.id);
+          setCollectionId(collection.id);
+        } else {
+          await AsyncStorage.removeItem(DEFAULT_COLLECTION_STORAGE_KEY);
+        }
       }
     })();
   }, []);
@@ -84,10 +99,11 @@ export default function AddLink() {
       formatted = 'https://' + formatted;
     }
     const isValid = validator.isURL(formatted, {
-      protocols: ['https'],
+      protocols: ['http', 'https'],
       require_protocol: true,
       require_host: true,
       require_valid_protocol: true,
+      require_tld: false,
     });
     if (isValid) return { isValid: true, url: formatted };
 
@@ -97,7 +113,7 @@ export default function AddLink() {
       if (!extFormatted.startsWith('http://') && !extFormatted.startsWith('https://')) {
         extFormatted = 'https://' + extFormatted;
       }
-      if (validator.isURL(extFormatted, { protocols: ['https'], require_protocol: true, require_host: true, require_valid_protocol: true })) {
+      if (validator.isURL(extFormatted, { protocols: ['http', 'https'], require_protocol: true, require_host: true, require_valid_protocol: true, require_tld: false })) {
         return { isValid: true, url: extFormatted };
       }
     }
@@ -121,7 +137,7 @@ export default function AddLink() {
     setUrlError('');
     setIgnored(false);
     setTags([]);
-    setCollectionId(null);
+    setCollectionId(defaultCollectionId);
     setResurfaceEnabled(true);
     setReminderChoice('tomorrow');
     processedSharedUrlRef.current = null;
@@ -134,6 +150,49 @@ export default function AddLink() {
     const validation = validateUrl(urlToAnalyze);
       if (!validation.isValid) {
       setUrlError(validation.error || t('addLink.invalidUrl'));
+      return;
+    }
+
+    if (shouldSkipPreview(validation.url!)) {
+      setUrlError('');
+      setIsAnalyzing(true);
+      try {
+        const cleaned = cleanUrl(validation.url!, { preserveScheme: true });
+        const domain = getDomain(cleaned) || new URL(cleaned).hostname;
+
+        const existing = await findByUrl(cleaned);
+        if (existing) {
+          setUrlError(t('addLink.duplicate'));
+          setIsAnalyzing(false);
+          setTimeout(() => {
+            clearAll();
+            router.back();
+          }, 1500);
+          return;
+        }
+
+        const newLinkData: Partial<Link> = {
+          id: await generateLinkId(),
+          title: domain,
+          description: '',
+          url: cleaned,
+          status: 'unknown',
+          domain,
+          favicon: getFallbackThumbnail(domain),
+          createdAt: new Date().toISOString(),
+          ignored,
+        };
+        log('[analyzeUrl] ◀ skip-preview link:', JSON.stringify(newLinkData, null, 2));
+
+        if (!isMountedRef.current) return;
+        setLinkData(newLinkData);
+      } catch (e) {
+        console.error('[analyzeUrl] ✗ error:', e);
+        const errorMessage = e instanceof Error ? e.message : i18n.t('notifications.unknownError');
+        setUrlError(t('addLink.analysisFailed', { message: errorMessage }));
+      } finally {
+        setIsAnalyzing(false);
+      }
       return;
     }
 
@@ -298,10 +357,11 @@ export default function AddLink() {
       if (urlToUse) {
         const formattedForValidation = urlToUse.startsWith('http') ? urlToUse : 'https://' + urlToUse;
         if (validator.isURL(formattedForValidation, {
-          protocols: ['https'],
+          protocols: ['http', 'https'],
           require_protocol: true,
           require_valid_protocol: true,
           allow_underscores: true,
+          require_tld: false,
         })) {
           preConnect(cleanUrl(formattedForValidation));
           timeoutRef.current = setTimeout(() => {
@@ -323,10 +383,11 @@ export default function AddLink() {
     if (!trimmed) return;
 
     const directCheck = validator.isURL(trimmed.startsWith('http') ? trimmed : 'https://' + trimmed, {
-      protocols: ['https'],
+      protocols: ['http', 'https'],
       require_protocol: true,
       require_valid_protocol: true,
       allow_underscores: true,
+      require_tld: false,
     });
 
     if (directCheck) {
@@ -341,7 +402,7 @@ export default function AddLink() {
     const extracted = extractUrl(trimmed);
     if (extracted) {
       const formattedExtracted = extracted.startsWith('http') ? extracted : 'https://' + extracted;
-      if (validator.isURL(formattedExtracted, { protocols: ['https'], require_protocol: true, require_valid_protocol: true, allow_underscores: true })) {
+      if (validator.isURL(formattedExtracted, { protocols: ['http', 'https'], require_protocol: true, require_valid_protocol: true, allow_underscores: true, require_tld: false })) {
         setUrl(formattedExtracted);
         preConnect(cleanUrl(formattedExtracted));
         timeoutRef.current = setTimeout(() => {

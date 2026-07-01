@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { ScrollView, Text, View, TouchableOpacity } from 'react-native';
+import { Alert, ScrollView, Text, View, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { router } from 'expo-router';
 import type { User } from '@supabase/supabase-js';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Application from 'expo-application';
 import { supabase } from '../../utils/supabase';
 import { unregisterPushToken } from '../../utils/pushTokens';
 import { useTheme } from '../../hooks/useTheme';
@@ -16,10 +17,14 @@ import SettingsCard from '../../components/SettingsCard';
 import SettingsRow from '../../components/SettingsRow';
 import SettingsDropdown from '../../components/SettingsDropdown';
 import { LanguagePicker } from '../../components/LanguagePicker';
+import { DefaultCollectionSheet } from '../../components/DefaultCollectionSheet';
 import ActiveSessions from '../../components/ActiveSessions';
+import SyncStatus from '../../components/SyncStatus';
 import { registerBackgroundTask, unregisterBackgroundTask } from '../../utils/backgroundLinkChecker';
 import { cancelAllReminders, scheduleCatchupForExistingLinks } from '../../utils/notificationScheduler';
-import { getLinksWithPendingResurface } from '../../utils/db';
+import { getLinksWithPendingResurface, getCollectionById } from '../../utils/db';
+import { exportAndShare } from '../../utils/exportLinks';
+import { DEFAULT_COLLECTION_STORAGE_KEY } from '../../utils/settingsKeys';
 
 const REMINDER_OPTIONS = [
   { key: 'tomorrow', emoji: '☀️', labelKey: 'tomorrow' as const },
@@ -41,6 +46,9 @@ export default function ProfileScreen() {
   const [defaultReminder, setDefaultReminder] = useState('tomorrow');
   const [defaultIgnore, setDefaultIgnore] = useState(false);
   const [themeMode, setThemeMode] = useState<ThemeMode>('system');
+  const [defaultCollectionId, setDefaultCollectionId] = useState<string | null>(null);
+  const [defaultCollectionName, setDefaultCollectionName] = useState<string | undefined>(undefined);
+  const [defaultCollectionSheetVisible, setDefaultCollectionSheetVisible] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -53,6 +61,18 @@ export default function ProfileScreen() {
       setDefaultIgnore((await AsyncStorage.getItem('settings_default_ignore_private')) === 'true');
       const theme = await AsyncStorage.getItem('lv-theme');
       if (theme === 'light' || theme === 'dark') setThemeMode(theme);
+
+      const savedCollectionId = await AsyncStorage.getItem(DEFAULT_COLLECTION_STORAGE_KEY);
+      if (savedCollectionId) {
+        const collection = await getCollectionById(savedCollectionId).catch(() => null);
+        if (collection) {
+          setDefaultCollectionId(collection.id);
+          setDefaultCollectionName(collection.name);
+        } else {
+          // Collection was deleted since it was set as default — clear the stale pref.
+          await AsyncStorage.removeItem(DEFAULT_COLLECTION_STORAGE_KEY);
+        }
+      }
     })();
   }, []);
 
@@ -102,6 +122,17 @@ export default function ProfileScreen() {
     await AsyncStorage.setItem('settings_deadlink_notifications_enabled', val ? 'true' : 'false');
   };
 
+  const handleExportData = async () => {
+    try {
+      const result = await exportAndShare();
+      if (result.savedToDownloads) {
+        Alert.alert(t('common.success'), t('profile.exportSavedToDownloads'));
+      }
+    } catch {
+      Alert.alert(t('common.error'), t('errors.failedExport'));
+    }
+  };
+
   const handleCrashReportingToggle = async (val: boolean) => {
     setCrashReporting(val);
     await AsyncStorage.setItem('sentry_opt_out', val ? 'false' : 'true');
@@ -127,6 +158,18 @@ export default function ProfileScreen() {
   const handleReminderChange = async (v: string) => {
     setDefaultReminder(v);
     await AsyncStorage.setItem('settings_default_reminder', v);
+  };
+
+  const handleDefaultCollectionChange = async (id: string | null) => {
+    setDefaultCollectionId(id);
+    if (id) {
+      await AsyncStorage.setItem(DEFAULT_COLLECTION_STORAGE_KEY, id);
+      const collection = await getCollectionById(id).catch(() => null);
+      setDefaultCollectionName(collection?.name);
+    } else {
+      await AsyncStorage.removeItem(DEFAULT_COLLECTION_STORAGE_KEY);
+      setDefaultCollectionName(undefined);
+    }
   };
 
   return (
@@ -199,8 +242,15 @@ export default function ProfileScreen() {
             value={themeMode}
             onChange={handleThemeChange}
           />
-          <SettingsRow icon="folder-outline" iconBg={T.violetDeep} iconColor="#fff" title={t('profile.defaultCollection')} right="chevron" />
-          <SettingsRow icon="funnel-outline" iconBg={T.warn} iconColor="#fff" title={t('profile.defaultSort')} right="chevron" />
+          <SettingsRow
+            icon="folder-outline"
+            iconBg={T.violetDeep}
+            iconColor="#fff"
+            title={t('profile.defaultCollection')}
+            description={defaultCollectionName ?? t('profile.noDefaultCollection')}
+            right="chevron"
+            onPress={() => setDefaultCollectionSheetVisible(true)}
+          />
         </SettingsCard>
 
         <SettingsCard title={t('profile.sections.monitoring')}>
@@ -274,11 +324,12 @@ export default function ProfileScreen() {
         </SettingsCard>
 
         <SettingsCard title={t('profile.sections.data')}>
-          <SettingsRow icon="download-outline" iconBg={T.ink3} iconColor="#fff" title={t('profile.exportData')} right="chevron" />
-          <SettingsRow icon={"upload-outline" as any} iconBg={'#F97316'} iconColor="#fff" title={t('profile.importData')} right="chevron" />
+          <SettingsRow icon="download-outline" iconBg={T.ink3} iconColor="#fff" title={t('profile.exportData')} right="chevron" onPress={handleExportData} />
+          <SettingsRow icon={"upload-outline" as any} iconBg={'#F97316'} iconColor="#fff" title={t('profile.importData')} right="chevron" onPress={() => router.push('/import')} />
         </SettingsCard>
 
         {user && <ActiveSessions />}
+        {user && <SyncStatus />}
 
         {user && (
           <View style={{ alignItems: 'center', paddingVertical: 16 }}>
@@ -291,13 +342,22 @@ export default function ProfileScreen() {
         )}
 
         <View style={{ alignItems: 'center', paddingBottom: 24 }}>
-          <Text style={{ fontSize: 12, color: T.ink3 }}>LinkVerse {t('profile.version')}</Text>
+          <Text style={{ fontSize: 12, color: T.ink3 }}>
+            {t('profile.appName')} v{Application.nativeApplicationVersion ?? '—'}
+          </Text>
         </View>
       </ScrollView>
 
       <LanguagePicker
         visible={languagePickerVisible}
         onClose={() => setLanguagePickerVisible(false)}
+      />
+
+      <DefaultCollectionSheet
+        visible={defaultCollectionSheetVisible}
+        onClose={() => setDefaultCollectionSheetVisible(false)}
+        selectedId={defaultCollectionId}
+        onSelect={handleDefaultCollectionChange}
       />
     </SafeAreaView>
   );

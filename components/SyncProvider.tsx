@@ -1,0 +1,138 @@
+// Drives cross-device sync on mobile:
+//  - watches the Supabase session
+//  - runs a pull/push cycle on sign-in, on app foreground, on realtime
+//    reconnect, and on a long-interval safety net
+//  - subscribes to realtime row changes for the signed-in user, applying
+//    each changed row directly instead of re-pulling the whole table
+//
+// No passphrase / client-side key: rows are stored server-side and kept private
+// by the Supabase database's row-level security. Renders nothing.
+
+import { useEffect, useRef } from 'react';
+import { AppState } from 'react-native';
+import { REALTIME_SUBSCRIBE_STATES, type RealtimePostgresChangesPayload } from '@supabase/supabase-js';
+import { supabase } from '../utils/supabase';
+import { runSync, applyRealtimeRow, type Table } from '../utils/sync/syncEngine';
+
+// Realtime + app-foreground + reconnect cover the real gaps (see below), so
+// this is a rare safety net only — not the primary sync path.
+const SYNC_INTERVAL_MS = 10 * 60_000;
+
+export function SyncProvider() {
+  const userIdRef = useRef<string | null>(null);
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => {
+    const stopLoop = () => {
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current);
+        intervalRef.current = null;
+      }
+    };
+
+    const startLoop = (uid: string) => {
+      stopLoop();
+      runSync(uid).catch(() => {});
+      intervalRef.current = setInterval(() => {
+        runSync(uid).catch(() => {});
+      }, SYNC_INTERVAL_MS);
+    };
+
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    let debounce: ReturnType<typeof setTimeout> | null = null;
+
+    const teardownChannel = () => {
+      if (debounce) { clearTimeout(debounce); debounce = null; }
+      if (channel) { supabase.removeChannel(channel); channel = null; }
+    };
+
+    const subscribeRealtime = (uid: string) => {
+      teardownChannel();
+
+      // Full resync fallback — used for DELETE events (no row payload to
+      // apply directly) and if applying a row directly ever fails.
+      const fullResync = () => {
+        if (debounce) clearTimeout(debounce);
+        debounce = setTimeout(() => runSync(uid).catch(() => {}), 600);
+      };
+
+      // The event carries the changed row itself, so apply it straight to
+      // SQLite instead of re-pulling the whole table over the network.
+      const handleChange = (table: Table) => (payload: RealtimePostgresChangesPayload<any>) => {
+        if (payload.eventType === 'DELETE') {
+          // Hard deletes (rare — this app normally soft-deletes via a
+          // deleted_at tombstone) carry no `data` payload to apply. Fall
+          // back to a full pull.
+          fullResync();
+          return;
+        }
+        const row = payload.new as { id: string; data: unknown; updated_at: string; deleted_at: string | null };
+        applyRealtimeRow(table, row).catch(fullResync);
+      };
+
+      // Tracks whether the channel has ever dropped, so we only fire an
+      // extra resync on a genuine reconnect — not on the very first
+      // subscribe (startLoop() already synced once for that case).
+      let hadDrop = false;
+
+      // RLS scopes the stream to the user's own rows.
+      channel = supabase
+        .channel(`sync-${uid}`)
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'links', filter: `user_id=eq.${uid}` },
+          handleChange('links'),
+        )
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'collections', filter: `user_id=eq.${uid}` },
+          handleChange('collections'),
+        )
+        .subscribe((status) => {
+          if (
+            status === REALTIME_SUBSCRIBE_STATES.CHANNEL_ERROR ||
+            status === REALTIME_SUBSCRIBE_STATES.TIMED_OUT ||
+            status === REALTIME_SUBSCRIBE_STATES.CLOSED
+          ) {
+            hadDrop = true;
+          } else if (status === REALTIME_SUBSCRIBE_STATES.SUBSCRIBED && hadDrop) {
+            // Reconnected after a drop — catch up on whatever we missed
+            // while disconnected, right away instead of waiting on the
+            // safety-net timer.
+            hadDrop = false;
+            runSync(uid).catch(() => {});
+          }
+        });
+    };
+
+    const onUser = (uid: string | null) => {
+      if (uid === userIdRef.current) return;
+      userIdRef.current = uid;
+      stopLoop();
+      teardownChannel();
+      if (uid) {
+        startLoop(uid);
+        subscribeRealtime(uid);
+      }
+    };
+
+    supabase.auth.getSession().then(({ data }) => onUser(data.session?.user?.id ?? null));
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
+      onUser(session?.user?.id ?? null);
+    });
+
+    const appStateSub = AppState.addEventListener('change', (state) => {
+      const uid = userIdRef.current;
+      if (state === 'active' && uid) runSync(uid).catch(() => {});
+    });
+
+    return () => {
+      sub.subscription.unsubscribe();
+      appStateSub.remove();
+      teardownChannel();
+      stopLoop();
+    };
+  }, []);
+
+  return null;
+}

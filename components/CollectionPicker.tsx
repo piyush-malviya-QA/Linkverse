@@ -246,7 +246,6 @@ export function CollectionPicker({ selectedId, onSelect }: CollectionPickerProps
       <SwipeableSheet
         visible={visible}
         onClose={close}
-        backdropOpacity={0.4}
         sheetStyle={styles.sheet}
       >
         <KeyboardAvoidingView

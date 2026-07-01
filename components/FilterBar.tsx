@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../hooks/useTheme';
@@ -37,13 +37,11 @@ export function FilterBar({
   const domainOptions = useMemo(() => domains.map(d => ({ id: d, label: d })), [domains]);
 
   const styles = useMemo(() => StyleSheet.create({
-    container: {
-      flexDirection: 'row', alignItems: 'center',
-      paddingHorizontal: 12, paddingVertical: 6, gap: 8,
-    },
-    scrollContent: { gap: 8, paddingRight: 8, flex: 1 },
+    container: { paddingHorizontal: 16, paddingVertical: 6, gap: 10 },
+    row: { flexDirection: 'row', gap: 10 },
+    pill: { flex: 1 },
     clearAllBtn: {
-      flexDirection: 'row', alignItems: 'center', gap: 4,
+      flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start',
       paddingHorizontal: 8, paddingVertical: 4, borderRadius: 4,
       backgroundColor: 'rgba(248,113,122,0.12)',
     },
@@ -56,20 +54,26 @@ export function FilterBar({
 
   return (
     <View style={styles.container}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-        <FilterDropdown
-          label={t('components.filterBar.tag')} icon="pricetag-outline"
-          options={tagOptions} selectedId={selectedTag} onSelect={onTagChange}
-        />
-        <FilterDropdown
-          label={t('components.filterBar.collection')} icon="folder-outline"
-          options={collectionOptions} selectedId={selectedCollectionId} onSelect={onCollectionChange}
-        />
-        <FilterDropdown
-          label={t('components.filterBar.domain')} icon="globe-outline"
-          options={domainOptions} selectedId={selectedDomain} onSelect={onDomainChange}
-        />
-      </ScrollView>
+      <View style={styles.row}>
+        <View style={styles.pill}>
+          <FilterDropdown
+            label={t('components.filterBar.tag')} icon="pricetag-outline"
+            options={tagOptions} selectedId={selectedTag} onSelect={onTagChange}
+          />
+        </View>
+        <View style={styles.pill}>
+          <FilterDropdown
+            label={t('components.filterBar.collection')} icon="grid-outline"
+            options={collectionOptions} selectedId={selectedCollectionId} onSelect={onCollectionChange}
+          />
+        </View>
+        <View style={styles.pill}>
+          <FilterDropdown
+            label={t('components.filterBar.domain')} icon="globe-outline"
+            options={domainOptions} selectedId={selectedDomain} onSelect={onDomainChange}
+          />
+        </View>
+      </View>
 
       {hasActiveFilter && (
         <TouchableOpacity onPress={onClearAll} activeOpacity={0.6} style={styles.clearAllBtn}>

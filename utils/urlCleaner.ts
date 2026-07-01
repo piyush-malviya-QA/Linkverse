@@ -59,11 +59,13 @@ const TRACKING_PARAMS = new Set([
     '_appId',
 ]);
 
-export function cleanUrl(url: string): string {
+export function cleanUrl(url: string, options?: { preserveScheme?: boolean }): string {
     log('[cleanUrl] ▶ input:', url);
 
     try {
-        const upgraded = /^http:\/\//i.test(url) ? 'https://' + url.slice(7) : url;
+        const upgraded = options?.preserveScheme
+            ? url
+            : (/^http:\/\//i.test(url) ? 'https://' + url.slice(7) : url);
         const parsed = new URL(upgraded);
 
         if (parsed.search) {

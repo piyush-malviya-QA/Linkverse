@@ -20,15 +20,17 @@ import './quicksaveEntry';
 import { useThemeSetup } from '../hooks/useTheme';
 import { setupDeepLinking, setupShareIntents } from '../utils/shareHandler';
 import { initDb, getLinksWithPendingResurface, setActiveDbUser } from '../utils/db';
-import { assertSafeUrl } from '../utils/urlSafety';
+import { isWebUrl } from '../utils/urlSafety';
 import { supabase } from '../utils/supabase';
 import { registerPushToken } from '../utils/pushTokens';
+import { syncNow } from '../utils/sync/syncEngine';
 import { registerBackgroundTask } from '../utils/backgroundLinkChecker';
 import { scheduleCatchupForExistingLinks } from '../utils/notificationScheduler';
 import * as Sentry from '@sentry/react-native';
 import { scrubSentryEvent } from '../utils/sentryScrubber';
 import { captureLoadScreen } from '../utils/sentry';
 import { Button } from '../components/Button';
+import { SyncProvider } from '../components/SyncProvider';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export let sentryOptOut = false;
@@ -142,6 +144,14 @@ export default Sentry.wrap(function RootLayout() {
       if (event === 'SIGNED_IN' && session) registerPushToken().catch(console.error);
     });
 
+    // Silent push-wake: a 'sync' data notification (sent when another device
+    // changes data) triggers a delta pull. Fires when the app is alive; the
+    // background task + Realtime cover the other cases.
+    const receivedSub = Notifications?.addNotificationReceivedListener(notification => {
+      const data = notification.request.content.data as { type?: string };
+      if (data?.type === 'sync') syncNow().catch(() => {});
+    });
+
     const responseSub = Notifications?.addNotificationResponseReceivedListener(response => {
       const data = response.notification.request.content.data as {
         type?: string;
@@ -164,7 +174,7 @@ export default Sentry.wrap(function RootLayout() {
       } else if (data.type === 'duplicate') {
         if (safeLinkId(data.linkId)) router.push({ pathname: '/links/[id]', params: { id: data.linkId } });
       } else if (data.type === 'failure') {
-        if (typeof data.sharedUrl === 'string' && assertSafeUrl(data.sharedUrl).ok) {
+        if (typeof data.sharedUrl === 'string' && isWebUrl(data.sharedUrl)) {
           router.push({ pathname: '/addlink', params: { sharedUrl: data.sharedUrl } });
         }
       } else if (data.type === 'resurface') {
@@ -184,6 +194,7 @@ export default Sentry.wrap(function RootLayout() {
 
     return () => {
       clearTimeout(timer);
+      receivedSub?.remove();
       responseSub?.remove();
       authSub?.subscription.unsubscribe();
     };
@@ -221,8 +232,10 @@ export default Sentry.wrap(function RootLayout() {
             <Stack.Screen name="deadlinks" options={{ headerShown: false }} />
             <Stack.Screen name="resurface" options={{ headerShown: false, animation: 'fade' }} />
             <Stack.Screen name="addlink" options={{ headerShown: false }} />
+            <Stack.Screen name="import" options={{ headerShown: false }} />
           </Stack>
         </GestureHandlerRootView>
+        <SyncProvider />
       </View>
     </SafeAreaProvider>
     </I18nextProvider>

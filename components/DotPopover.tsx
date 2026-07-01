@@ -12,9 +12,10 @@ export interface DotPopoverAction {
 interface Props {
   visible: boolean;
   actions: DotPopoverAction[];
+  openUpward?: boolean;
 }
 
-export default function DotPopover({ visible, actions }: Props) {
+export default function DotPopover({ visible, actions, openUpward }: Props) {
   const T = useTheme();
   if (!visible) return null;
 
@@ -23,7 +24,7 @@ export default function DotPopover({ visible, actions }: Props) {
       style={{
         position: 'absolute',
         right: 36,
-        top: 36,
+        ...(openUpward ? { bottom: 36 } : { top: 36 }),
         minWidth: 160,
         backgroundColor: T.surface,
         borderWidth: 1,
