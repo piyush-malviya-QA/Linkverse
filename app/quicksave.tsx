@@ -35,6 +35,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { scheduleLinkReminder } from '../utils/notificationScheduler';
 import { useTranslation } from 'react-i18next';
 import { DEFAULT_COLLECTION_STORAGE_KEY } from '../utils/settingsKeys';
+import { syncNow } from '../utils/sync/syncEngine';
 
 type Phase = 'idle' | 'analyzing' | 'ready' | 'saving';
 
@@ -382,6 +383,9 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
       if (globalRemindersEnabled !== 'false' && resurfaceEnabled && linkToSave.resurfaceEnabled && linkToSave.nextResurfaceAt) {
         scheduleLinkReminder(linkToSave).catch(() => {});
       }
+      syncNow().catch(() => {});
+      AsyncStorage.setItem('lv:pending_share_sync', '1').catch(() => {});
+      const dismissDelay = standalone ? 1500 : 400;
       setTimeout(() => {
         if (standalone && Platform.OS === 'android') {
           ShareModule.finishShare();
@@ -393,7 +397,7 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
         } else {
           router.replace('/(tabs)');
         }
-      }, 400);
+      }, dismissDelay);
     } catch (e) {
       captureQuickSave(e);
       setPhase('ready');

@@ -152,6 +152,13 @@ export default Sentry.wrap(function RootLayout() {
       if (data?.type === 'sync') syncNow().catch(() => {});
     });
 
+    AsyncStorage.getItem('lv:pending_share_sync').then(v => {
+      if (v === '1') {
+        AsyncStorage.removeItem('lv:pending_share_sync').catch(() => {});
+        syncNow().catch(() => {});
+      }
+    }).catch(() => {});
+
     const responseSub = Notifications?.addNotificationResponseReceivedListener(response => {
       const data = response.notification.request.content.data as {
         type?: string;
