@@ -50,13 +50,13 @@ export function FilterDropdown({ label, icon, options, selectedId, onSelect }: F
 
   const styles = useMemo(() => StyleSheet.create({
     trigger: {
-      flexDirection: 'row', alignItems: 'center', gap: 6,
-      paddingHorizontal: 10, paddingVertical: 6, borderRadius: 6,
-      borderWidth: 1, borderColor: T.hairline, backgroundColor: T.surface, maxWidth: 140,
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+      paddingHorizontal: 12, paddingVertical: 14, borderRadius: 14,
+      borderWidth: 1, borderColor: T.hairlineStrong, backgroundColor: T.surface, width: '100%',
     },
     triggerSelected: { borderColor: T.violet, backgroundColor: 'rgba(124,58,237,0.15)' },
-    triggerText: { fontSize: 13, color: T.ink3, flex: 1 },
-    triggerTextSelected: { color: T.violet, fontWeight: '500' },
+    triggerText: { fontSize: 14, color: T.ink, fontWeight: '500', flexShrink: 1 },
+    triggerTextSelected: { color: T.violet, fontWeight: '600' },
     sheet: {
       backgroundColor: T.screen, borderTopLeftRadius: 12, borderTopRightRadius: 12,
       paddingHorizontal: 16, paddingBottom: Math.max(20, insets.bottom),
@@ -93,7 +93,7 @@ export function FilterDropdown({ label, icon, options, selectedId, onSelect }: F
         onPress={() => setVisible(true)}
         activeOpacity={0.7}
       >
-        <Ionicons name={icon as any} size={14} color={selected ? T.violet : T.ink3} />
+        <Ionicons name={icon as any} size={18} color={selected ? T.violet : T.ink2} />
         <Text style={[styles.triggerText, selected && styles.triggerTextSelected]} numberOfLines={1}>
           {selected ? selected.label : label}
         </Text>
@@ -107,7 +107,6 @@ export function FilterDropdown({ label, icon, options, selectedId, onSelect }: F
       <SwipeableSheet
         visible={visible}
         onClose={close}
-        backdropOpacity={0.4}
         sheetStyle={styles.sheet}
       >
         <View style={styles.handle} />

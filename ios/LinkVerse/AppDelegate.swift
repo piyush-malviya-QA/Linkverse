@@ -1,5 +1,6 @@
 internal import Expo
 import React
+import Foundation
 import ReactAppDependencyProvider
 
 @main
@@ -27,6 +28,16 @@ class AppDelegate: ExpoAppDelegate {
       in: window,
       launchOptions: launchOptions)
 #endif
+
+    // LinkVerse: keep the local (plaintext) SQLite DB out of iCloud / device backups.
+    if let docsURL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
+      let sqliteDir = docsURL.appendingPathComponent("SQLite", isDirectory: true)
+      try? FileManager.default.createDirectory(at: sqliteDir, withIntermediateDirectories: true)
+      var resourceValues = URLResourceValues()
+      resourceValues.isExcludedFromBackup = true
+      var mutableDir = sqliteDir
+      try? mutableDir.setResourceValues(resourceValues)
+    }
 
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }

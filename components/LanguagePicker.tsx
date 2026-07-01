@@ -74,7 +74,6 @@ export function LanguagePicker({ visible, onClose }: Props) {
     <SwipeableSheet
       visible={visible}
       onClose={onClose}
-      backdropOpacity={0.4}
       sheetStyle={styles.sheet}
     >
       <View style={styles.handle} />

@@ -90,6 +90,7 @@
         }
       ],
       "./plugins/withSecurityHardening",
+      "./plugins/withIosBackupExclusion",
       "./plugins/withShareIntentFix",
       "./plugins/withShareDialogActivity",
       "./plugins/withNativeShareFix",

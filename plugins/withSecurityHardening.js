@@ -31,19 +31,28 @@ const NETWORK_SECURITY_CONFIG_STRICT = `<?xml version="1.0" encoding="utf-8"?>
 </network-security-config>
 `;
 
+// Legacy backup policy (android:fullBackupContent, Android <= 11). Excludes
+// expo-secure-store entries (push token, legacy DB key) and the expo-sqlite
+// databases (file/SQLite) from backup.
 const SECURE_STORE_BACKUP_RULES = `<?xml version="1.0" encoding="utf-8"?>
-<backup-scheme>
+<full-backup-content>
   <exclude domain="sharedpref" path="Expo.SecureStore.xml" />
-</backup-scheme>
+  <exclude domain="file" path="SQLite" />
+</full-backup-content>
 `;
 
+// Android 12+ backup/transfer policy (android:dataExtractionRules). Mirrors the
+// backup rules for both cloud backup and device-to-device transfer.
 const SECURE_STORE_DATA_EXTRACTION_RULES = `<?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
-  <domain-config>
-    <domain uri="sharedpref">
-      <path-filter excludeGlob="Expo.SecureStore.xml" />
-    </domain>
-  </domain-config>
+  <cloud-backup>
+    <exclude domain="sharedpref" path="Expo.SecureStore.xml" />
+    <exclude domain="file" path="SQLite" />
+  </cloud-backup>
+  <device-transfer>
+    <exclude domain="sharedpref" path="Expo.SecureStore.xml" />
+    <exclude domain="file" path="SQLite" />
+  </device-transfer>
 </data-extraction-rules>
 `;
 
@@ -67,6 +76,11 @@ function patchManifest(modResults) {
 
   // Add networkSecurityConfig reference (will use variant-specific files)
   application.$["android:networkSecurityConfig"] = "@xml/network_security_config";
+
+  // Reference backup/data-extraction rules so secure-store secrets and the
+  // SQLite sync databases stay out of cloud backups and device transfers.
+  application.$["android:fullBackupContent"] = "@xml/secure_store_backup_rules";
+  application.$["android:dataExtractionRules"] = "@xml/secure_store_data_extraction_rules";
 
   // Remove exp+linkverse scheme from intent filters (only in production)
   for (const activity of application.activity ?? []) {

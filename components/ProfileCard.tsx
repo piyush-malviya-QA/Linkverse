@@ -19,13 +19,12 @@ export default function ProfileCard({ name, email, badge }: Props) {
     .slice(0, 2);
 
   return (
-    <View style={{ paddingHorizontal: 16, paddingVertical: 20 }}>
+    <View style={{ paddingHorizontal: 16, paddingVertical: 20, overflow: 'hidden' }}>
       {/* Violet glow blob behind avatar */}
       <View style={{
-        position: 'absolute', top: 0, left: 16, width: 80, height: 80,
+        position: 'absolute', top: 6, left: 16, width: 80, height: 80,
         backgroundColor: 'rgba(124,58,237,0.18)',
         borderRadius: 40,
-        transform: [{ scaleX: 2 }],
       }} />
 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>

@@ -14,6 +14,7 @@ interface Props {
   onClose: () => void;
   children: React.ReactNode;
   sheetStyle?: ViewStyle;
+  /** @deprecated Backdrop dimming was removed; sheets no longer render a scrim. Kept so existing call sites don't break. */
   backdropOpacity?: number;
   animationType?: 'slide' | 'fade' | 'none';
 }
@@ -30,7 +31,6 @@ export function SwipeableSheet({
   onClose,
   children,
   sheetStyle,
-  backdropOpacity = 0.4,
   animationType = 'slide',
 }: Props) {
   const translateY = useSharedValue(0);
@@ -67,7 +67,7 @@ export function SwipeableSheet({
       onRequestClose={onClose}
     >
       <Pressable
-        style={[styles.overlay, { backgroundColor: `rgba(0,0,0,${backdropOpacity})` }]}
+        style={styles.overlay}
         onPress={onClose}
       >
         <GestureDetector gesture={panGesture}>
@@ -84,5 +84,7 @@ const styles = StyleSheet.create({
   overlay: {
     flex: 1,
     justifyContent: 'flex-end',
+    // No backdrop scrim by design — the sheet floats over the screen without dimming it.
+    backgroundColor: 'transparent',
   },
 });

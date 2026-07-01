@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 12+ (API 31+) backup/transfer policy (android:dataExtractionRules).
+  Keeps E2E sync secrets and local sync state out of Google cloud backups and
+  device-to-device transfers.
+
+  - sharedpref/Expo.SecureStore.xml: expo-secure-store entries (Android
+    Keystore-wrapped). Includes the E2E AES-256 master key cached under
+    lv-mk-<userId>, the push-token cache, and the SQLite DB encryption keys.
+    The Keystore material itself is hardware-bound and never leaves the device;
+    excluding the sharedpref avoids backing up/transferring unusable ciphertext.
+  - file/SQLite: expo-sqlite databases (linkverse.db and linkverse-u-<userId>.db)
+    under FileSystem.documentDirectory + 'SQLite/'. These hold synced link data
+    and are encrypted with a Keystore-bound key, so they are useless off-device.
+-->
+<data-extraction-rules>
+  <cloud-backup>
+    <exclude domain="sharedpref" path="Expo.SecureStore.xml" />
+    <exclude domain="file" path="SQLite" />
+  </cloud-backup>
+  <device-transfer>
+    <exclude domain="sharedpref" path="Expo.SecureStore.xml" />
+    <exclude domain="file" path="SQLite" />
+  </device-transfer>
+</data-extraction-rules>

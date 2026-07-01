@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { View, Text, TouchableOpacity } from 'react-native';
+import { useRef, useState } from 'react';
+import { Dimensions, View, Text, TouchableOpacity } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
@@ -11,7 +12,10 @@ import LetterFavicon from './LetterFavicon';
 import StatusDot from './StatusDot';
 import TagChip from './TagChip';
 import DotPopover from './DotPopover';
+import { TAB_BAR_HEIGHT } from './CustomTabBar';
 import i18n from '../locales';
+
+const MENU_ITEM_HEIGHT = 56;
 
 interface Props {
   link: Link;
@@ -34,8 +38,11 @@ export default function LinkRow({
 }: Props) {
   const { t } = useTranslation();
   const T = useTheme();
+  const insets = useSafeAreaInsets();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [openUpward, setOpenUpward] = useState(false);
   const [faviconError, setFaviconError] = useState(false);
+  const dotsRef = useRef<View>(null);
 
   const faviconUri = link.favicon?.startsWith('http') ? link.favicon : null;
   const showFavicon = faviconUri && !faviconError;
@@ -64,6 +71,20 @@ export default function LinkRow({
     onShare    && { icon: 'share-outline' as any,            label: t('components.linkRow.share'),   onPress: () => { onShare();   setMenuOpen(false); } },
     onDelete   && { icon: 'trash-outline' as any,            label: t('components.linkRow.delete'),  danger: true, onPress: () => { onDelete(); setMenuOpen(false); } },
   ].filter(Boolean) as import('./DotPopover').DotPopoverAction[];
+
+  function toggleMenu() {
+    if (menuOpen) {
+      setMenuOpen(false);
+      return;
+    }
+    dotsRef.current?.measureInWindow((_x, y, _width, height) => {
+      const screenHeight = Dimensions.get('window').height;
+      const menuHeight = actions.length * MENU_ITEM_HEIGHT + 2;
+      const spaceBelow = screenHeight - insets.bottom - TAB_BAR_HEIGHT - (y + height);
+      setOpenUpward(spaceBelow < menuHeight);
+      setMenuOpen(true);
+    });
+  }
 
   return (
     <TouchableOpacity
@@ -160,7 +181,8 @@ export default function LinkRow({
         )}
         {hasActions && (
           <TouchableOpacity
-            onPress={() => setMenuOpen(v => !v)}
+            ref={dotsRef}
+            onPress={toggleMenu}
             activeOpacity={0.7}
             style={{
               width: 30, height: 30, borderRadius: 9,
@@ -171,7 +193,7 @@ export default function LinkRow({
             <Ionicons name="ellipsis-vertical" size={15} color={menuOpen ? T.ink2 : T.ink3} />
           </TouchableOpacity>
         )}
-        <DotPopover visible={menuOpen} actions={actions} />
+        <DotPopover visible={menuOpen} actions={actions} openUpward={openUpward} />
       </View>
     </TouchableOpacity>
   );

@@ -70,8 +70,13 @@ function relativeTime(iso: string | null): string {
 function describeDevice(ua: string | null): { label: string; icon: keyof typeof Ionicons.glyphMap } {
   if (!ua) return { label: 'Unknown device', icon: 'help-circle-outline' };
   if (/expo|okhttp|linkverse|react-native|darwin|cfnetwork/i.test(ua)) {
-    if (/android/i.test(ua)) return { label: 'Linkverse app · Android', icon: 'phone-portrait-outline' };
-    return { label: 'Linkverse app · iOS', icon: 'phone-portrait-outline' };
+    // React Native's networking stack differs by platform: iOS goes through
+    // NSURLSession, whose UA carries "CFNetwork"/"Darwin"; Android goes
+    // through OkHttp, whose default UA is just "okhttp/4.x" with no OS token
+    // at all. So iOS must be detected explicitly -- defaulting to iOS here
+    // would (and did) mislabel every Android session.
+    if (/darwin|cfnetwork/i.test(ua)) return { label: 'Linkverse app · iOS', icon: 'phone-portrait-outline' };
+    return { label: 'Linkverse app · Android', icon: 'phone-portrait-outline' };
   }
   const browser = /edg/i.test(ua)
     ? 'Edge'
