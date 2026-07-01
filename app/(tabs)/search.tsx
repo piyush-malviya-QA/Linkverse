@@ -199,10 +199,7 @@ export default function SearchTabScreen() {
           setSelectedCollectionId(null);
           setSelectedDomain(null);
         }}
-      />
-
-      {showResultsCount && (
-        <View style={{ paddingHorizontal: 16, paddingBottom: 8 }}>
+        leftSlot={showResultsCount ? (
           <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4 }}>
             <Text style={{ fontFamily: MONO, fontSize: 11, color: T.violetBright, fontWeight: '700', letterSpacing: 0.5 }}>
               {filtered.length}
@@ -211,8 +208,8 @@ export default function SearchTabScreen() {
               {t('search.results', { count: filtered.length })}
             </Text>
           </View>
-        </View>
-      )}
+        ) : null}
+      />
 
       {query.trim().length === 0 && !hasActiveFilter && (
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: 8 }}>
