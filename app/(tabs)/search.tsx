@@ -238,6 +238,7 @@ export default function SearchTabScreen() {
           keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ paddingBottom: 0 }}
+          removeClippedSubviews={false}
         />
       )}
     </SafeAreaView>

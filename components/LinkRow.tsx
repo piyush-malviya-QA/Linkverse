@@ -77,12 +77,22 @@ export default function LinkRow({
       setMenuOpen(false);
       return;
     }
+    // Always open the menu. Positioning (up/down) is a secondary refinement
+    // that must never block the menu from appearing at all — if measureInWindow
+    // never calls back (ref not ready, timing edge case, etc.) the menu should
+    // still show using the default downward placement instead of doing nothing.
+    setMenuOpen(true);
     dotsRef.current?.measureInWindow((_x, y, _width, height) => {
       const screenHeight = Dimensions.get('window').height;
       const menuHeight = actions.length * MENU_ITEM_HEIGHT + 2;
-      const spaceBelow = screenHeight - insets.bottom - TAB_BAR_HEIGHT - (y + height);
+      // Note: TAB_BAR_HEIGHT is subtracted unconditionally even on screens
+      // that don't render the tab bar (e.g. resurface.tsx, a stack-pushed
+      // screen). That can under-estimate space and pick "openUpward" when
+      // it isn't needed. Not fixed here — flooring at 0 just guards against
+      // a negative comparison value; a real fix needs a prop telling this
+      // component whether the tab bar is present on the current screen.
+      const spaceBelow = Math.max(0, screenHeight - insets.bottom - TAB_BAR_HEIGHT - (y + height));
       setOpenUpward(spaceBelow < menuHeight);
-      setMenuOpen(true);
     });
   }
 
