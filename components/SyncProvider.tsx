@@ -13,16 +13,28 @@ import { AppState } from 'react-native';
 import { REALTIME_SUBSCRIBE_STATES, type RealtimePostgresChangesPayload } from '@supabase/supabase-js';
 import { supabase } from '../utils/supabase';
 import { runSync, applyRealtimeRow, type Table } from '../utils/sync/syncEngine';
+import { setOutboxPushHandler } from '../utils/db';
 
 // Realtime + app-foreground + reconnect cover the real gaps (see below), so
-// this is a rare safety net only — not the primary sync path.
-const SYNC_INTERVAL_MS = 10 * 60_000;
+// this is only a foreground safety net — not the primary sync path. It runs
+// on a short interval so that even if realtime silently stalls, an app that's
+// left open never sits on stale data for more than ~45s. (Backgrounded apps
+// don't fire the timer at all; foreground/realtime/reconnect handle those.)
+const SYNC_INTERVAL_MS = 45_000;
 
 export function SyncProvider() {
   const userIdRef = useRef<string | null>(null);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
+    // Push local edits/deletes promptly. db.ts enqueues them to the outbox and
+    // calls this (debounced); we run a full sync for the current user so the
+    // change reaches other devices in ~1s instead of waiting on the interval.
+    setOutboxPushHandler(() => {
+      const uid = userIdRef.current;
+      if (uid) runSync(uid).catch(() => {});
+    });
+
     const stopLoop = () => {
       if (intervalRef.current) {
         clearInterval(intervalRef.current);
@@ -116,8 +128,21 @@ export function SyncProvider() {
       }
     };
 
-    supabase.auth.getSession().then(({ data }) => onUser(data.session?.user?.id ?? null));
+    // Authorize the Realtime socket with the user's access token. Without this,
+    // the socket connects as the anon role and RLS-filtered postgres_changes can
+    // be dropped or lag; with it, foreground realtime is delivered promptly so
+    // two open devices update near-instantly (and we never need a push wake for
+    // the both-foreground case). Re-applied on every token refresh.
+    const applyRealtimeAuth = (token: string | null) => {
+      supabase.realtime.setAuth(token ?? undefined);
+    };
+
+    supabase.auth.getSession().then(({ data }) => {
+      applyRealtimeAuth(data.session?.access_token ?? null);
+      onUser(data.session?.user?.id ?? null);
+    });
     const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
+      applyRealtimeAuth(session?.access_token ?? null);
       onUser(session?.user?.id ?? null);
     });
 
@@ -127,6 +152,7 @@ export function SyncProvider() {
     });
 
     return () => {
+      setOutboxPushHandler(null);
       sub.subscription.unsubscribe();
       appStateSub.remove();
       teardownChannel();

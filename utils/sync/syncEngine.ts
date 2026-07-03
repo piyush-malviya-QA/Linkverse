@@ -7,6 +7,8 @@
 // server-stamped `updated_at`.
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
+import * as Device from 'expo-device';
 import { supabase } from '../supabase';
 import { getAppId } from '../idGenerator';
 import {
@@ -45,6 +47,32 @@ interface UploadRow {
 
 let syncing = false;
 
+// ── Observable sync status ──────────────────────────────────────────────────
+// A tiny pub/sub so UI (e.g. the home-screen sync indicator) can reflect the
+// live state of the engine without polling. 'synced' is the resting "up to
+// date" state; 'idle' is the same visually but means "hasn't run yet".
+export type SyncState = 'idle' | 'syncing' | 'synced' | 'error';
+let syncState: SyncState = 'idle';
+const syncStateListeners = new Set<(s: SyncState) => void>();
+
+function setSyncState(next: SyncState): void {
+  if (next === syncState) return;
+  syncState = next;
+  syncStateListeners.forEach((fn) => fn(next));
+}
+
+export function getSyncState(): SyncState {
+  return syncState;
+}
+
+/** Subscribe to sync-state changes. Returns an unsubscribe function. */
+export function subscribeSyncState(fn: (s: SyncState) => void): () => void {
+  syncStateListeners.add(fn);
+  return () => {
+    syncStateListeners.delete(fn);
+  };
+}
+
 const ms = (iso: string | undefined): number => {
   if (!iso) return 0;
   const t = Date.parse(iso);
@@ -55,6 +83,7 @@ const ms = (iso: string | undefined): number => {
 export async function runSync(userId: string): Promise<{ ok: boolean; reason?: string }> {
   if (syncing) return { ok: false, reason: 'busy' };
   syncing = true;
+  setSyncState('syncing');
   try {
     // First sync for this user: seed the outbox with all pre-existing local
     // records so a library that predates sync gets uploaded.
@@ -69,8 +98,10 @@ export async function runSync(userId: string): Promise<{ ok: boolean; reason?: s
     if (linksChanged) await dedupeLinksByUrl();
     await pushOutbox(userId);
     await reportDeviceSynced(userId);
+    setSyncState('synced');
     return { ok: true };
   } catch (e) {
+    setSyncState('error');
     return { ok: false, reason: (e as Error).message };
   } finally {
     syncing = false;
@@ -88,12 +119,32 @@ async function reportDeviceSynced(userId: string): Promise<void> {
     await supabase
       .from('device_sync_state')
       .upsert(
-        { user_id: userId, device_id: deviceId, last_synced_at: new Date().toISOString() },
+        {
+          user_id: userId,
+          device_id: deviceId,
+          device_name: deviceLabel(),
+          last_synced_at: new Date().toISOString(),
+        },
         { onConflict: 'user_id,device_id' },
       );
   } catch {
     // Non-fatal — sync itself already succeeded by the time this runs.
   }
+}
+
+/**
+ * A human-readable name for this device, stored on the heartbeat so the
+ * sync-status screen can name devices (like the active-sessions screen does)
+ * instead of showing a generic "this/other device". Prefers the OS-assigned
+ * device name ("Piyush's iPhone"), falling back to model + platform.
+ */
+function deviceLabel(): string {
+  const os = Platform.OS === 'ios' ? 'iOS' : Platform.OS === 'android' ? 'Android' : Platform.OS;
+  const name = Device.deviceName?.trim();
+  if (name) return name;
+  const model = Device.modelName?.trim();
+  if (model) return `${model} · ${os}`;
+  return `Linkverse app · ${os}`;
 }
 
 /** Resolve the current user from the session and sync. */

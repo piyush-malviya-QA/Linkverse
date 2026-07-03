@@ -12,6 +12,7 @@ import { useResponsiveSize } from '../../utils/responsive';
 import { checkStaleLinks } from '../../utils/linkCheckerScheduler';
 import { getSavedDay } from '../../components/LinkCard';
 import LargeTitle from '../../components/LargeTitle';
+import SyncIndicator from '../../components/SyncIndicator';
 import SegmentControl from '../../components/SegmentControl';
 import LinkRow from '../../components/LinkRow';
 import EmptyState from '../../components/EmptyState';
@@ -273,6 +274,7 @@ export default function Index() {
       <LargeTitle
         title={t('tabs.library')}
         subtitle={visibleCount === 1 ? t('library.linksSaved', { count: 1 }) : t('library.linksSaved', { count: visibleCount })}
+        right={<SyncIndicator />}
       />
 
       <SegmentControl

@@ -933,6 +933,35 @@ function rowToLink(row: Record<string, unknown>): Link {
 
 const nowIso = () => new Date().toISOString();
 
+// After a local mutation is queued, we want to push it to Supabase promptly
+// instead of waiting for the next foreground/interval sync. db.ts must NOT
+// import the sync engine (that would be a circular import), so the sync layer
+// registers its pusher here and we call it debounced.
+let outboxPushHandler: (() => void) | null = null;
+let outboxPushTimer: ReturnType<typeof setTimeout> | null = null;
+
+/**
+ * Register the function that pushes the outbox to the server. Called once by
+ * the sync layer (SyncProvider). Passing null unregisters (e.g. on sign-out).
+ */
+export function setOutboxPushHandler(fn: (() => void) | null): void {
+  outboxPushHandler = fn;
+}
+
+/**
+ * Schedule a debounced push. Coalesces bursts (e.g. a multi-link delete) into
+ * a single sync ~800ms later. Only fires for genuine local edits — remote rows
+ * applied by the sync engine never go through enqueueOutbox.
+ */
+function scheduleOutboxPush(): void {
+  if (!outboxPushHandler) return;
+  if (outboxPushTimer) clearTimeout(outboxPushTimer);
+  outboxPushTimer = setTimeout(() => {
+    outboxPushTimer = null;
+    outboxPushHandler?.();
+  }, 800);
+}
+
 // Record a locally-originated change for upload. Called inside the same withDb()
 // block as the mutation so it's consistent with the write.
 async function enqueueOutbox(
@@ -941,6 +970,9 @@ async function enqueueOutbox(
   id: string
 ): Promise<void> {
   await db.runAsync('INSERT OR REPLACE INTO sync_outbox (id, kind) VALUES (?, ?)', [id, kind]);
+  // Kick a prompt push so edits/deletes reach other devices in ~1s instead of
+  // waiting up to 10min for the safety-net interval. Debounced, fire-and-forget.
+  scheduleOutboxPush();
 }
 
 function rowToCollection(row: Record<string, unknown>): Collection {

@@ -31,6 +31,7 @@ import { scrubSentryEvent } from '../utils/sentryScrubber';
 import { captureLoadScreen } from '../utils/sentry';
 import { Button } from '../components/Button';
 import { SyncProvider } from '../components/SyncProvider';
+import { SubscriptionProvider } from '../components/SubscriptionProvider';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export let sentryOptOut = false;
@@ -210,6 +211,7 @@ export default Sentry.wrap(function RootLayout() {
   return (
     <I18nextProvider i18n={i18n}>
     <SafeAreaProvider>
+    <SubscriptionProvider>
       <View style={styles.appContainer}>
         {dbInitError && (
           <View style={styles.errorOverlay}>
@@ -244,6 +246,7 @@ export default Sentry.wrap(function RootLayout() {
         </GestureHandlerRootView>
         <SyncProvider />
       </View>
+    </SubscriptionProvider>
     </SafeAreaProvider>
     </I18nextProvider>
   );

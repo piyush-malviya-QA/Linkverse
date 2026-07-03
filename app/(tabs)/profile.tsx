@@ -25,6 +25,8 @@ import { cancelAllReminders, scheduleCatchupForExistingLinks } from '../../utils
 import { getLinksWithPendingResurface, getCollectionById } from '../../utils/db';
 import { exportAndShare } from '../../utils/exportLinks';
 import { DEFAULT_COLLECTION_STORAGE_KEY } from '../../utils/settingsKeys';
+import { openGetPro } from '../../utils/paddle';
+import { useSubscription } from '../../components/SubscriptionProvider';
 
 const REMINDER_OPTIONS = [
   { key: 'tomorrow', emoji: '☀️', labelKey: 'tomorrow' as const },
@@ -88,7 +90,9 @@ export default function ProfileScreen() {
 
   const handleSignOut = async () => {
     await unregisterPushToken();
-    await supabase.auth.signOut();
+    // Local scope: revoke only THIS device's session. The default ('global')
+    // revokes every device's refresh token, logging the user out everywhere.
+    await supabase.auth.signOut({ scope: 'local' });
   };
 
   const handleHealthChecksToggle = async (val: boolean) => {
@@ -158,6 +162,24 @@ export default function ProfileScreen() {
   const handleReminderChange = async (v: string) => {
     setDefaultReminder(v);
     await AsyncStorage.setItem('settings_default_reminder', v);
+  };
+
+  const { isPro } = useSubscription();
+  const [getProBusy, setGetProBusy] = useState(false);
+
+  const handleGetPro = async () => {
+    if (getProBusy) return;
+    setGetProBusy(true);
+    try {
+      const result = await openGetPro();
+      if (result.status === 'not-signed-in') {
+        Alert.alert('Sign in required', 'Sign in to upgrade to LinkVerse Pro.');
+      } else if (result.status === 'error') {
+        Alert.alert('Could not open checkout', result.message);
+      }
+    } finally {
+      setGetProBusy(false);
+    }
   };
 
   const handleDefaultCollectionChange = async (id: string | null) => {
@@ -326,6 +348,28 @@ export default function ProfileScreen() {
         <SettingsCard title={t('profile.sections.data')}>
           <SettingsRow icon="download-outline" iconBg={T.ink3} iconColor="#fff" title={t('profile.exportData')} right="chevron" onPress={handleExportData} />
           <SettingsRow icon={"upload-outline" as any} iconBg={'#F97316'} iconColor="#fff" title={t('profile.importData')} right="chevron" onPress={() => router.push('/import')} />
+        </SettingsCard>
+
+        <SettingsCard title="Billing">
+          {isPro ? (
+            <SettingsRow
+              icon="checkmark-circle-outline"
+              iconBg={T.violetBright}
+              iconColor="#fff"
+              title="LinkVerse Pro"
+              description="Your subscription is active."
+            />
+          ) : (
+            <SettingsRow
+              icon="rocket-outline"
+              iconBg={T.violetBright}
+              iconColor="#fff"
+              title={getProBusy ? 'Opening…' : 'Get Pro'}
+              description="Opens LinkVerse Pro checkout on the website, signed in as this account."
+              right="chevron"
+              onPress={handleGetPro}
+            />
+          )}
         </SettingsCard>
 
         {user && <ActiveSessions />}

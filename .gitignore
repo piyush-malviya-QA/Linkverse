@@ -72,3 +72,4 @@ bugreport-*.zip
 BUILD_SETUP.env
 keystore.properties
 keystores/CREDENTIALS.txt
+credentials.json
