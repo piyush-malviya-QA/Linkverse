@@ -5,11 +5,14 @@ import { decodeHtmlEntities } from './decodeHtmlEntities';
 import { TTLCache } from './cache';
 import { browserFetch, getCoherentNavigationHeaders } from './browserFetch';
 import { getDomain } from './urlUtils';
+import { span, spanSync, note } from './perf';
+import { isTimeoutError } from './urlResolver';
 import i18n from '../locales';
 import { log, captureLinkFetch } from './sentry';
 
 const BUFFER_LIMIT = 524288; // 512KB — sites with massive inline CSS (Flipkart 260KB+ head) need headroom
 const FETCH_TIMEOUT = 10000; // 10s
+const RETRY_TIMEOUT = 4000; // 4s — shorter than the first attempt; see fetchHeadOnly's retry gate
 
 // ── Unfurl UA policy ────────────────────────────────────────────────────────
 // Some platforms gate SSR metadata on User-Agent: real browser UAs get an
@@ -90,7 +93,7 @@ export interface LinkPreviewResult {
 }
 
 /** Internal type used by HTML parsing helpers before network metadata is attached. */
-type ParsedHead = Pick<LinkPreviewResult, 'title' | 'description' | 'images' | 'favicons' | 'author'>;
+export type ParsedHead = Pick<LinkPreviewResult, 'title' | 'description' | 'images' | 'favicons' | 'author'>;
 
 // ── Regex helpers ───────────────────────────────────────────────────────────
 // Each metaRe covers both attribute orderings: property/name before content, and content before property/name.
@@ -144,6 +147,31 @@ interface JsonLdData {
   author: string;
 }
 
+/**
+ * schema.org `image` is polymorphic: a URL string, an ImageObject, or an array
+ * of either. The previous inline handling passed non-strings straight to
+ * `new URL()`, so an array of ImageObjects — the shape most CMSes emit —
+ * produced the literal image URL "[object Object]".
+ */
+function jsonLdImageUrl(image: unknown): string {
+  if (typeof image === 'string') return image;
+  if (Array.isArray(image)) {
+    for (const entry of image) {
+      const url = jsonLdImageUrl(entry);
+      if (url) return url;
+    }
+    return '';
+  }
+  if (image && typeof image === 'object') {
+    const url = (image as Record<string, unknown>).url;
+    if (typeof url === 'string') return url;
+    // Some publishers nest it one level further: {"@type":"ImageObject","contentUrl":"..."}
+    const contentUrl = (image as Record<string, unknown>).contentUrl;
+    if (typeof contentUrl === 'string') return contentUrl;
+  }
+  return '';
+}
+
 function extractFromJsonLd(head: string, url: string): Partial<JsonLdData> {
   const match = head.match(JSONLD_RE);
   if (!match?.[1]) return {};
@@ -170,10 +198,7 @@ function extractFromJsonLd(head: string, url: string): Partial<JsonLdData> {
         result.description = String(item.description || '');
       }
       if (!result.image) {
-        const rawImg = typeof item.image === 'string'
-          ? item.image
-          : ((item.image as Record<string, unknown>)?.url
-            ?? (Array.isArray(item.image) ? String(item.image[0]) : ''));
+        const rawImg = jsonLdImageUrl(item.image);
         if (rawImg) {
           try { result.image = new URL(rawImg, url).href; } catch { result.image = rawImg; }
         }
@@ -208,21 +233,35 @@ async function fetchHeadOnly(url: string): Promise<{ body: string; status: numbe
       }
     : getCoherentNavigationHeaders({ 'Accept-Encoding': 'identity' });
 
-  const makeRequest = () => browserFetch(url, {
+  const makeRequest = (timeoutMs: number) => browserFetch(url, {
     method: 'GET',
-    timeoutMs: FETCH_TIMEOUT,
+    timeoutMs,
     headers,
     maxBytes: BUFFER_LIMIT,
     stopMarker: '</head>',
   });
 
+  note('html.ua', botUA ? 'bot' : 'browser');
+
   let result;
   try {
-    result = await makeRequest();
+    result = await span('html.fetch', () => makeRequest(FETCH_TIMEOUT));
   } catch (e) {
+    // Retry only a transient failure (DNS, connection reset — a fresh
+    // attempt has a real chance of succeeding) with a shorter 4s timeout.
+    // A timeout means the host took the full 10s and didn't answer; retrying
+    // with the SAME 10s budget (the previous behaviour) bought 20s of
+    // blocked UI for zero new information on a host that just isn't
+    // answering.
+    if (isTimeoutError(e)) {
+      note('html.retried', false);
+      if (__DEV__) log('[fetchHeadOnly] timed out, not retrying:', e);
+      return { body: '', status: 0, finalUrl: url };
+    }
     if (__DEV__) log('[fetchHeadOnly] first attempt failed, retrying:', e);
+    note('html.retried', true);
     try {
-      result = await makeRequest();
+      result = await span('html.fetch.retry', () => makeRequest(RETRY_TIMEOUT));
     } catch {
       return { body: '', status: 0, finalUrl: url };
     }
@@ -393,7 +432,12 @@ function extractWithHtmlParser(head: string, url: string): ParsedHead {
 
 // ── Parse pipeline ──────────────────────────────────────────────────────────
 
-function parseHead(head: string, url: string): ParsedHead {
+/**
+ * Extract metadata from a page's <head>. Exported so the offline parser suite
+ * can assert extraction against fixture HTML without a network round trip —
+ * the SSRF guard blocks loopback, so a local fixture server is not an option.
+ */
+export function parseHead(head: string, url: string): ParsedHead {
   log('[parseHead] head length:', head.length);
 
   const regexResult = extractWithRegex(head, url);
@@ -412,9 +456,11 @@ function parseHead(head: string, url: string): ParsedHead {
 
   if (merged.title && merged.favicons.length > 0) {
     log('[parseHead] using regex+jsonld path, title:', merged.title);
+    note('parse.path', 'regex');
     return merged;
   }
 
+  note('parse.path', 'htmlparser2');
   log('[parseHead] regex missing title or favicon, falling back to htmlparser2');
   const cheerioResult = extractWithHtmlParser(head, url);
   return {
@@ -444,7 +490,8 @@ async function _fetchLinkMetadata(url: string, cacheKey: string): Promise<LinkPr
     };
   }
 
-  const result = parseHead(fetchResult.body, url);
+  note('html.bodyBytes', fetchResult.body.length);
+  const result = spanSync('html.parse', () => parseHead(fetchResult.body, url));
   const full: LinkPreviewResult = {
     ...result,
     resolvedUrl: fetchResult.finalUrl,
@@ -464,6 +511,7 @@ export async function fetchLinkMetadata(url: string): Promise<LinkPreviewResult>
 
   const cached = cache.get(cacheKey);
   if (cached) {
+    note('html.cache', 'hit');
     log('[fetchLinkMetadata] cache hit');
     return cached;
   }
@@ -471,9 +519,12 @@ export async function fetchLinkMetadata(url: string): Promise<LinkPreviewResult>
   // Dedup: return existing in-flight promise for the same URL
   const existing = inFlight.get(cacheKey);
   if (existing) {
+    note('html.cache', 'inflight');
     log('[fetchLinkMetadata] dedup: joining in-flight request');
     return existing;
   }
+
+  note('html.cache', 'miss');
 
   const promise = _fetchLinkMetadata(url, cacheKey);
   inFlight.set(cacheKey, promise);

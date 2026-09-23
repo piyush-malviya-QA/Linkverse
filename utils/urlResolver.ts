@@ -1,5 +1,6 @@
 import { browserFetch, getCoherentNavigationHeaders } from './browserFetch';
 import { TTLCache } from './cache';
+import { span, note } from './perf';
 import { log } from './sentry';
 
 const SHORTENER_DOMAINS = new Set([
@@ -8,9 +9,15 @@ const SHORTENER_DOMAINS = new Set([
     'short.io', 'buff.ly', 'goo.gl', 'cutt.ly',
     // Commerce shorteners
     'amzn.in', 'amzn.to', 'a.co',
-    'dl.flipkart.com', 'fkrt.co', 'flipkart.com',
+    // flipkart.com is deliberately NOT here: it is Flipkart's own canonical
+    // domain, not a shortener, and already gets real SSR HTML from a
+    // Googlebot UA (see UNFURL_BOT_POLICIES in linkPreview.ts). It was
+    // included by mistake, and every Flipkart product URL was paying a
+    // serial HEAD→GET pre-resolution hop for nothing before this.
+    'dl.flipkart.com', 'fkrt.co',
     // Platform shorteners — these need resolution before their canonical
-    // platform's oEmbed/metadata fetcher will recognise them.
+    // platform's oEmbed/metadata fetcher will recognise them. youtu.be is
+    // handled without a network hop at all — see LOCAL_EXPANSIONS below.
     'youtu.be',
     'vm.tiktok.com', 'vt.tiktok.com',
     'instagr.am',
@@ -19,6 +26,47 @@ const SHORTENER_DOMAINS = new Set([
     'pin.it',
     'wp.me',
 ]);
+
+// Shorteners with a deterministic, purely-string expansion to their canonical
+// URL — no network round trip needed at all, unlike the generic
+// HEAD(8s)→GET→GET(10s) ladder every other shortener pays via resolveUrl().
+// Each entry's `expand` returns null to fall through to that network path
+// (e.g. a malformed URL with no video id) rather than expanding to something
+// wrong.
+interface LocalExpansion {
+    hostname: string;
+    expand: (url: URL) => string | null;
+}
+
+const LOCAL_EXPANSIONS: LocalExpansion[] = [
+    {
+        hostname: 'youtu.be',
+        expand: (url) => {
+            // Path is /<id> or /<id>/... (rare, e.g. an embed-style share).
+            const id = url.pathname.split('/').filter(Boolean)[0];
+            if (!id) return null;
+            const params = new URLSearchParams(url.search);
+            params.set('v', id);
+            return `https://www.youtube.com/watch?${params.toString()}`;
+        },
+    },
+];
+
+/** Returns the canonical URL for a known deterministic shortener, or null if
+ * `url` isn't one — callers fall through to the normal network resolution.
+ * Exported for test/local-expansion-suite.ts; resolveUrl() is the only
+ * production caller. */
+export function tryLocalExpansion(url: string): string | null {
+    let parsed: URL;
+    try {
+        parsed = new URL(url);
+    } catch {
+        return null;
+    }
+    const hostname = parsed.hostname.toLowerCase().replace(/^www\./, '');
+    const entry = LOCAL_EXPANSIONS.find((e) => e.hostname === hostname);
+    return entry ? entry.expand(parsed) : null;
+}
 
 const FIRST_ATTEMPT_TIMEOUT_MS = 8000;
 const RETRY_TIMEOUT_MS = 10000;
@@ -128,13 +176,22 @@ async function fetchWithRetry(url: string): Promise<{ status: number; responseUR
     }
 }
 
-function classifyFetchError(e: unknown): LinkErrorDetail {
+/** True for a timeout (native `BROWSER_FETCH_TIMEOUT`, or the Node fallback
+ * adapter's AbortController firing — see utils/browserFetch.ts). False for a
+ * transient failure (DNS, connection reset, native `BROWSER_FETCH_FAILED`)
+ * that a retry with a fresh connection has a real chance of succeeding
+ * against. Exported so linkPreview.ts's retry gate (plan §2.2) can reuse the
+ * same classification instead of duplicating it. */
+export function isTimeoutError(e: unknown): boolean {
     const err = e as { name?: string; message?: string; code?: string } | undefined;
-    if (err?.name === 'AbortError') return 'timeout';
-    if (err?.code === 'BROWSER_FETCH_TIMEOUT') return 'timeout';
+    if (err?.name === 'AbortError') return true;
+    if (err?.code === 'BROWSER_FETCH_TIMEOUT') return true;
     const msg = err?.message ?? '';
-    if (msg.toLowerCase().includes('timeout') || msg.toLowerCase().includes('abort')) return 'timeout';
-    return 'connection_failed';
+    return msg.toLowerCase().includes('timeout') || msg.toLowerCase().includes('abort');
+}
+
+function classifyFetchError(e: unknown): LinkErrorDetail {
+    return isTimeoutError(e) ? 'timeout' : 'connection_failed';
 }
 
 export async function resolveUrl(url: string): Promise<{
@@ -150,8 +207,29 @@ export async function resolveUrl(url: string): Promise<{
     const isShortened = isShortenerUrl(url);
     log('[resolveUrl] isShortened:', isShortened);
 
+    const localExpansion = tryLocalExpansion(url);
+    if (localExpansion) {
+        note('resolve.local', true);
+        log('[resolveUrl] local expansion → ', localExpansion);
+        // Unverified: we have not actually fetched the expanded URL, only
+        // transformed the string. analyzeLink() only reads `resolvedUrl` from
+        // this return value for shortener URLs (the status fields below are
+        // superseded moments later by the real fetchLinkMetadata/fetchOEmbed
+        // call against the expanded URL), so an optimistic 'ok' here is a
+        // harmless placeholder, not a claim anything was verified.
+        return {
+            resolvedUrl: localExpansion,
+            originalUrl: url,
+            isShortened,
+            httpStatus: 200,
+            status: 'ok',
+            isAuthGated: false,
+        };
+    }
+
     const cached = resolveCache.get(url);
     if (cached) {
+        note('resolve.cache', 'hit');
         const evalResult = evaluateStatus(cached.status);
         log('[resolveUrl] cache hit → status:', evalResult.status, 'httpStatus:', evalResult.httpStatus);
         return { resolvedUrl: cached.responseURL, originalUrl: url, isShortened, ...evalResult };
@@ -159,7 +237,8 @@ export async function resolveUrl(url: string): Promise<{
 
     try {
         log('[resolveUrl] attempting fetch...');
-        const result = await fetchWithRetry(url);
+        note('resolve.cache', 'miss');
+        const result = await span('resolve.fetch', () => fetchWithRetry(url));
         log('[resolveUrl] status:', result.status, 'resolvedUrl:', result.responseURL);
         resolveCache.set(url, result);
         const evalResult = evaluateStatus(result.status);

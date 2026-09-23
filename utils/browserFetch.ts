@@ -9,6 +9,7 @@ import {
   getNavigationHeaders,
 } from './userAgentManager';
 import { assertSafeUrl, UnsafeUrlError } from './urlSafety';
+import { recordRequest } from './perf';
 import { log } from './sentry';
 
 export interface BrowserFetchOptions {
@@ -70,6 +71,7 @@ export async function browserFetch(
       followRedirects: opts.followRedirects ?? true,
     };
     const result = await BrowserFetchNative.fetch(nativeOpts);
+    recordRequest(result.body.length);
     log('[browserFetch] protocol:', result.negotiatedProtocol, 'url:', url);
     return result;
   }
@@ -137,6 +139,7 @@ async function nodeFetchAdapter(
       try { reader.releaseLock(); } catch { /* already aborted */ }
     }
 
+    recordRequest(body.length);
     return {
       status: response.status,
       finalUrl: response.url || url,

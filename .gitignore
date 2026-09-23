@@ -62,7 +62,10 @@ report.html
 online-platforms-directory.md
 
 report-2.html
-test/
+# NOTE: test/ was previously ignored wholesale, alongside the old harness's
+# generated report.html. The harness under test/ is now source (suite,
+# corpus, fixtures, shims) and is the accuracy gate for the optimisation
+# work, so it must be tracked. Only its output is ignored - see test/reports/.
 !extension/test/
 SHARE_INTENT_ISSUES.md
 .claude/worktrees/feat+link-processing-v2
@@ -73,3 +76,6 @@ BUILD_SETUP.env
 keystore.properties
 keystores/CREDENTIALS.txt
 credentials.json
+
+# Harness output: timestamped run reports, kept locally for --compare baselines
+test/reports/

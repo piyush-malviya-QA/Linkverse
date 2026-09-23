@@ -10,6 +10,7 @@ import { getValidThumbnail, getFallbackThumbnail } from './imageValidator';
 import { getDomain, matchesDomain } from './urlUtils';
 import i18n from '../locales';
 import { PLATFORMS } from './platformRegistry';
+import { isPlaceholderTitle } from './placeholderTitles';
 
 export interface AnalysisResult {
   cleanedUrl: string;
@@ -46,7 +47,34 @@ function classifyStatus(httpStatus: number): {
   return { status: 'unknown', isAuthGated: false };
 }
 
-function extractTitleFromUrlSlug(url: string): string | null {
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** Resolves to whichever of `a`/`b` settles first, tagged with which one it
+ * was — a small typed alternative to Promise.race that lets the caller tell
+ * the two branches apart without `as` casts. */
+function firstToSettle<A, B>(
+  a: Promise<A>,
+  b: Promise<B>,
+): Promise<{ which: 'a'; value: A } | { which: 'b'; value: B }> {
+  return Promise.race([
+    a.then((value) => ({ which: 'a' as const, value })),
+    b.then((value) => ({ which: 'b' as const, value })),
+  ]);
+}
+
+// How long to keep waiting on the slower fetch once the faster one has
+// already produced a usable title, before giving up on it. Tunable: 600ms
+// captures most same-request-window arrivals (the field-merge below still
+// combines both sources when the slow one lands in time) without holding up
+// a save for a request that's going to take several more seconds.
+const RACE_GRACE_MS = 600;
+
+/** Exported for app/quicksave.tsx's optimistic preview (plan §2.3) — a
+ * synchronous, no-network guess at a title so the save screen has something
+ * real to show at t=0, before analyzeLink() has even started. */
+export function extractTitleFromUrlSlug(url: string): string | null {
   try {
     const segments = new URL(url).pathname.split('/').filter(Boolean);
     for (const seg of segments) {
@@ -60,7 +88,20 @@ function extractTitleFromUrlSlug(url: string): string | null {
   return null;
 }
 
-export async function analyzeLink(rawUrl: string): Promise<AnalysisResult> {
+/** Injectable for tests only (see test/analyze-link-suite.ts) — real callers
+ * never pass this, so `deps` defaults to the real network-calling functions
+ * and behaviour is unchanged. Module-mocking doesn't reach these: they're
+ * ESM imports resolved by tsx's own loader hooks, not require(), so the
+ * CJS-style Module._resolveFilename patch test/shim.ts uses for
+ * react-native/expo-sqlite has no effect on them. */
+export interface AnalyzeLinkDeps {
+  fetchMetadata?: typeof fetchLinkMetadata;
+  fetchOEmbedFn?: typeof fetchOEmbed;
+}
+
+export async function analyzeLink(rawUrl: string, deps: AnalyzeLinkDeps = {}): Promise<AnalysisResult> {
+  const fetchMetadata = deps.fetchMetadata ?? fetchLinkMetadata;
+  const fetchOEmbedFn = deps.fetchOEmbedFn ?? fetchOEmbed;
   const cleanedUrl = cleanUrl(rawUrl);
   const isShortened = isShortenerUrl(cleanedUrl);
 
@@ -85,18 +126,69 @@ export async function analyzeLink(rawUrl: string): Promise<AnalysisResult> {
     p => p.oEmbedEndpoint && matchesDomain(canonicalUrl, p.domains),
   );
 
-  const [metadataSettled, oEmbedSettled] = await Promise.allSettled([
-    fetchLinkMetadata(canonicalUrl),
-    hasOEmbedProvider ? fetchOEmbed(canonicalUrl) : Promise.resolve(null),
-  ]);
-  const metadata: LinkPreviewResult | null = metadataSettled.status === 'fulfilled' ? metadataSettled.value : null;
-  const oEmbed: OEmbedResult | null = oEmbedSettled.status === 'fulfilled' ? oEmbedSettled.value : null;
+  // Fire both concurrently, same as before. What changed: previously this
+  // awaited BOTH unconditionally (Promise.allSettled), so a hung oEmbed
+  // endpoint (15s) held the UI even after HTML metadata answered in 300ms —
+  // the single largest p95 contributor before this fix. Now: as soon as
+  // whichever settles first has a usable title, give the other only
+  // RACE_GRACE_MS to also land (still captured by the merge below if it
+  // does), then stop waiting on it.
+  //
+  // Cancellation caveat: this does NOT abort the losing request's underlying
+  // network call. Both fetchLinkMetadata() and fetchOEmbed() dedupe
+  // concurrent callers of the same URL onto one shared in-flight promise
+  // (their own `inFlight` maps) — aborting it here could kill a fetch a
+  // DIFFERENT concurrent analyzeLink() call (e.g. the bulk import path,
+  // which runs 6 at a time) is also waiting on. Doing this safely needs
+  // reference-counted cancellation in both files, which is a bigger change
+  // than this pure-JS phase scopes for. The loser keeps running in the
+  // background to populate the cache for next time; we just stop waiting on
+  // it for THIS save.
+  const metadataPromise: Promise<LinkPreviewResult | null> = fetchMetadata(canonicalUrl).catch(() => null);
+  const oEmbedPromise: Promise<OEmbedResult | null> = hasOEmbedProvider
+    ? fetchOEmbedFn(canonicalUrl).catch(() => null)
+    : Promise.resolve(null);
+
+  const first = await firstToSettle(metadataPromise, oEmbedPromise);
+  const firstTitle = first.which === 'a' ? first.value?.title : first.value?.title;
+
+  let metadata: LinkPreviewResult | null;
+  let oEmbed: OEmbedResult | null;
+
+  if (firstTitle) {
+    const GAVE_UP = Symbol('race-grace-expired');
+    const other = first.which === 'a' ? oEmbedPromise : metadataPromise;
+    const raced = await Promise.race([other, sleep(RACE_GRACE_MS).then(() => GAVE_UP)]);
+    const otherValue = raced === GAVE_UP ? null : raced;
+    if (first.which === 'a') {
+      metadata = first.value;
+      oEmbed = otherValue as OEmbedResult | null;
+    } else {
+      oEmbed = first.value;
+      metadata = otherValue as LinkPreviewResult | null;
+    }
+  } else {
+    // First-settled had nothing usable — we need the other one regardless of
+    // how long it takes, so wait for it fully rather than cutting it off.
+    if (first.which === 'a') {
+      metadata = first.value;
+      oEmbed = await oEmbedPromise;
+    } else {
+      oEmbed = first.value;
+      metadata = await metadataPromise;
+    }
+  }
 
   const resolvedUrl = cleanUrl(metadata?.resolvedUrl ?? cleanedUrl);
   // For oEmbed-complete fast-path where we skipped fetchLinkMetadata,
   // treat the link as reachable (oEmbed API succeeded).
   const httpStatus = metadata?.httpStatus ?? (oEmbed ? 200 : 0);
   const { status, isAuthGated, errorDetail } = classifyStatus(httpStatus);
+
+  // Needed before the merge below: isPlaceholderTitle() checks a candidate
+  // title against the resolved URL's own platform name (e.g. a bare
+  // "YouTube" title only counts as a placeholder on a youtube.com URL).
+  const domain = getDomain(resolvedUrl) || getDomain(cleanedUrl) || 'unknown';
 
   let title = i18n.t('notifications.fallbackTitle');
   let description = '';
@@ -105,7 +197,9 @@ export async function analyzeLink(rawUrl: string): Promise<AnalysisResult> {
 
   if (oEmbed) {
     if (__DEV__) console.log('[analyzeLink] oEmbed ✓ provider:', oEmbed.provider, '| title:', oEmbed.title);
-    title = oEmbed.title || title;
+    if (oEmbed.title && !isPlaceholderTitle(oEmbed.title, resolvedUrl)) {
+      title = oEmbed.title;
+    }
     rawImage = oEmbed.thumbnail;
     author = oEmbed.author ?? undefined;
     description = oEmbed.description ?? '';
@@ -121,7 +215,21 @@ export async function analyzeLink(rawUrl: string): Promise<AnalysisResult> {
     // the Facebook Graph access_token is missing. Result: full caption +
     // og:image got thrown away, link saved as fallback "Link" title.
     const fallbackTitle = i18n.t('notifications.fallbackTitle');
-    if ((!title || title === fallbackTitle) && metadata.title) {
+    // Two independent guards against saving a fake title as if it were real:
+    //  - isAuthGated: classifyStatus already determined (from the HTTP status
+    //    code) that this response was a denial — a 403 Cloudflare challenge
+    //    page, for instance. Its own <title> ("Just a moment...") is not the
+    //    page's real title and must never overwrite the fallback.
+    //  - isPlaceholderTitle: catches the httpStatus-200 cases classifyStatus
+    //    has no signal for — a dead Threads post redirecting to its login
+    //    wall, or a YouTube video whose empty-shell page just echoes "YouTube".
+    // Confirmed against a real 267-link export; see utils/placeholderTitles.ts.
+    if (
+      (!title || title === fallbackTitle) &&
+      metadata.title &&
+      !isAuthGated &&
+      !isPlaceholderTitle(metadata.title, resolvedUrl)
+    ) {
       title = metadata.title;
     }
     if (!rawImage && metadata.images?.length) {
@@ -133,7 +241,6 @@ export async function analyzeLink(rawUrl: string): Promise<AnalysisResult> {
     if (!author && metadata.author) author = metadata.author;
   }
 
-  const domain = getDomain(resolvedUrl) || getDomain(cleanedUrl) || 'unknown';
   const platformInfo = getPlatform(resolvedUrl);
 
   if (domain === 'facebook.com') {

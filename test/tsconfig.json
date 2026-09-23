@@ -1,0 +1,16 @@
+{
+  "//": "The harness runs under Node (tsx), not React Native. It needs __dirname, node builtins and CommonJS module internals, none of which belong in the app's config — so test/ is excluded there and typechecked here instead.",
+  "compilerOptions": {
+    "strict": true,
+    "target": "ES2022",
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM"],
+    "types": ["node"],
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "noEmit": true
+  },
+  "include": ["**/*.ts"]
+}
