@@ -6,6 +6,7 @@ node_modules/
 # Local Expo modules — build artifacts only
 modules/*/android/build/
 modules/*/android/.cxx/
+modules/*/android/.gradle/
 modules/*/ios/build/
 
 # Expo
@@ -79,3 +80,6 @@ credentials.json
 
 # Harness output: timestamped run reports, kept locally for --compare baselines
 test/reports/
+
+# Scratch files from filesystem write checks
+.writetest
