@@ -103,6 +103,11 @@ echo ""
 # Clean previous builds
 echo "🧹 Cleaning previous builds..."
 cd "$PROJECT_ROOT/android"
+# The app's CMake cache points at library codegen output that `clean` wipes, so
+# cleaning with it present fails on every build after a successful one
+# ("add_subdirectory given source ... which is not an existing directory").
+# It's a pure cache; drop it first.
+rm -rf "$PROJECT_ROOT/android/app/.cxx"
 ./gradlew clean
 
 # ---------------------------------------------------------------------------
