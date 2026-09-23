@@ -5,6 +5,7 @@ import ShareModule from '../modules/share-module';
 import { QuickSaveCore } from './quicksave';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { extractUrl } from '../utils/urlExtractor';
+import { warmUpFetchEngine } from '../utils/browserFetch';
 import { log, captureQuickSave } from '../utils/sentry';
 
 // ShareDialogActivity uses Theme.App.SplashScreen so there's no white flash
@@ -18,6 +19,14 @@ function QuicksaveEntry() {
 
   useEffect(() => {
     let cancelled = false;
+
+    // The share activity is a separate process/entry point from the main
+    // app, so it pays the Cronet engine's construction cost fresh unless it
+    // also warms it up — and this activity's whole job is to fetch a
+    // preview within a tight window, making that cost more visible here
+    // than anywhere else (plan §6.3). Safe to call even if the main app
+    // already warmed it up in this process.
+    warmUpFetchEngine();
 
     const dismiss = () => {
       log('[quicksaveEntry] dismissing');

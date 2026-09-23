@@ -1,65 +1,47 @@
+// Legacy confirmation landing URL, kept alive for emails sent by older app,
+// extension and website builds (which used this as emailRedirectTo).
+//
+// It used to render its own HTML page, but supabase.co serves edge-function
+// HTML as text/plain, so users saw raw markup. It now forwards to the
+// website's /auth/confirmed page. The browser carries the URL fragment
+// (#access_token=… / #error=…, the implicit-flow result) across the redirect,
+// so that page can still read it.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const CONFIRMED_URL =
+  (Deno.env.get("WEBSITE_URL") ?? "https://geassforge.com") + "/auth/confirmed";
 
 const supabase = createClient(
   Deno.env.get("SUPABASE_URL") ?? "",
   Deno.env.get("SUPABASE_ANON_KEY") ?? "",
 );
 
-// Inline script downgrades the success page to the error state when the URL
-// fragment reports a failure. GoTrue's implicit flow returns the verification
-// result in the hash (#access_token=... on success, #error=... on failure),
-// which the server cannot read — so the client checks it.
-const HASH_CHECK = `<script>
-if (location.hash && /error=/.test(location.hash)) {
-  document.querySelector('.icon').textContent='\\u274C';
-  document.querySelector('h1').textContent='Confirmation failed';
-  document.querySelector('p').textContent='The confirmation link may be expired or invalid. Please try signing up again.';
+function redirect(params: Record<string, string> = {}): Response {
+  const target = new URL(CONFIRMED_URL);
+  for (const [k, v] of Object.entries(params)) target.searchParams.set(k, v);
+  return Response.redirect(target.toString(), 302);
 }
-</script>`;
-
-const STYLE = `<style>body{font-family:-apple-system,system-ui,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;background:#fafafa;color:#333}.card{text-align:center;padding:40px}.icon{font-size:48px;margin-bottom:16px}h1{font-size:24px;margin:0 0 8px}p{font-size:15px;color:#666}</style>`;
-
-const SUCCESS_HTML = `<!DOCTYPE html>
-<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Email confirmed</title>${STYLE}
-</head><body><div class="card"><div class="icon">✅</div><h1>Email confirmed</h1><p>You can now close this page and sign in to LinkVerse.</p></div>${HASH_CHECK}</body></html>`;
-
-const ERROR_HTML = `<!DOCTYPE html>
-<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Confirmation failed</title>${STYLE}
-</head><body><div class="card"><div class="icon">❌</div><h1>Confirmation failed</h1><p>The confirmation link may be expired or invalid. Please try signing up again.</p></div></body></html>`;
-
-const html = (body: string, status = 200) =>
-  new Response(body, {
-    status,
-    headers: { "Content-Type": "text/html; charset=utf-8" },
-  });
 
 Deno.serve(async (req) => {
   const url = new URL(req.url);
-  const code = url.searchParams.get("code");
+  const error = url.searchParams.get("error");
+  const errorCode = url.searchParams.get("error_code");
+  if (error || errorCode) {
+    return redirect({ error: error ?? "access_denied", error_code: errorCode ?? "" });
+  }
+
+  // A token hash forwarded as a query param can be verified here without any
+  // browser state, unlike a PKCE ?code (whose verifier lives in the browser
+  // that signed up; Supabase has already confirmed the email by then anyway).
   const token = url.searchParams.get("token_hash") ?? url.searchParams.get("token");
   const type = url.searchParams.get("type");
-  const errorParam = url.searchParams.get("error") ?? url.searchParams.get("error_code");
-
-  // PKCE flow: GoTrue redirects here with ?code=... to be exchanged.
-  if (code) {
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
-    return html(error ? ERROR_HTML : SUCCESS_HTML, error ? 400 : 200);
-  }
-
-  // Explicit token hash forwarded as a query param.
   if (token && type) {
-    const { error } = await supabase.auth.verifyOtp({
+    const { error: otpError } = await supabase.auth.verifyOtp({
       token_hash: token,
-      type: type as any,
+      type: type as "signup" | "email" | "email_change" | "invite" | "magiclink" | "recovery",
     });
-    return html(error ? ERROR_HTML : SUCCESS_HTML, error ? 400 : 200);
+    if (otpError) return redirect({ error: "access_denied", error_code: otpError.code ?? "otp_invalid" });
   }
 
-  // Implicit flow: GoTrue already verified the token before redirecting here.
-  // A query-string error means failure; otherwise the link worked and the
-  // result (success or error) is in the fragment, handled by HASH_CHECK.
-  if (errorParam) return html(ERROR_HTML, 400);
-  return html(SUCCESS_HTML);
+  return redirect();
 });

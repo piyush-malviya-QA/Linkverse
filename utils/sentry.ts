@@ -43,6 +43,22 @@ export function captureMigration(err: unknown, version: string): void {
   capture(err, { domain: 'migration', extra: { version } });
 }
 
+/** Informational, not an error — dedupeLinksByUrl() merging duplicate rows
+ * (plan §8.1) is expected, routine repair behavior, not a failure. A
+ * breadcrumb gives visibility into how often/how much it's doing without
+ * treating it as an exception. */
+export function breadcrumbDedupeMerge(groupCount: number, mergedCount: number): void {
+  if (__DEV__) {
+    console.log(`[dedupe] merged ${mergedCount} duplicate link(s) across ${groupCount} group(s)`);
+    return;
+  }
+  Sentry.addBreadcrumb({
+    category: 'dedupe',
+    message: `merged ${mergedCount} duplicate link(s) across ${groupCount} group(s)`,
+    level: 'info',
+  });
+}
+
 export function captureLinkFetch(err: unknown, url?: string): void {
   capture(err, { domain: 'link-fetch', extra: { url } });
 }

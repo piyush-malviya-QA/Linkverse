@@ -20,6 +20,7 @@ import './quicksaveEntry';
 import { useThemeSetup } from '../hooks/useTheme';
 import { setupDeepLinking, setupShareIntents } from '../utils/shareHandler';
 import { initDb, getLinksWithPendingResurface, setActiveDbUser } from '../utils/db';
+import { warmUpFetchEngine } from '../utils/browserFetch';
 import { isWebUrl } from '../utils/urlSafety';
 import { supabase } from '../utils/supabase';
 import { registerPushToken } from '../utils/pushTokens';
@@ -31,6 +32,7 @@ import { scrubSentryEvent } from '../utils/sentryScrubber';
 import { captureLoadScreen } from '../utils/sentry';
 import { Button } from '../components/Button';
 import { SyncProvider } from '../components/SyncProvider';
+import { SubscriptionProvider } from '../components/SubscriptionProvider';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export let sentryOptOut = false;
@@ -108,6 +110,7 @@ export default Sentry.wrap(function RootLayout() {
   useEffect(() => {
     initLanguage().catch(() => {});
     refreshSentryOptOut().catch(() => {});
+    warmUpFetchEngine();
     initDb().then(async (justRanV8) => {
       if (justRanV8) {
         try {
@@ -151,6 +154,13 @@ export default Sentry.wrap(function RootLayout() {
       const data = notification.request.content.data as { type?: string };
       if (data?.type === 'sync') syncNow().catch(() => {});
     });
+
+    AsyncStorage.getItem('lv:pending_share_sync').then(v => {
+      if (v === '1') {
+        AsyncStorage.removeItem('lv:pending_share_sync').catch(() => {});
+        syncNow().catch(() => {});
+      }
+    }).catch(() => {});
 
     const responseSub = Notifications?.addNotificationResponseReceivedListener(response => {
       const data = response.notification.request.content.data as {
@@ -203,6 +213,7 @@ export default Sentry.wrap(function RootLayout() {
   return (
     <I18nextProvider i18n={i18n}>
     <SafeAreaProvider>
+    <SubscriptionProvider>
       <View style={styles.appContainer}>
         {dbInitError && (
           <View style={styles.errorOverlay}>
@@ -237,6 +248,7 @@ export default Sentry.wrap(function RootLayout() {
         </GestureHandlerRootView>
         <SyncProvider />
       </View>
+    </SubscriptionProvider>
     </SafeAreaProvider>
     </I18nextProvider>
   );

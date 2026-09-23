@@ -16,13 +16,12 @@ interface FilterOption {
 
 interface FilterDropdownProps {
   label: string;
-  icon: string;
   options: FilterOption[];
   selectedId: string | null | undefined;
   onSelect: (id: string | null) => void;
 }
 
-export function FilterDropdown({ label, icon, options, selectedId, onSelect }: FilterDropdownProps) {
+export function FilterDropdown({ label, options, selectedId, onSelect }: FilterDropdownProps) {
   const { t } = useTranslation();
   const [visible, setVisible] = useState(false);
   const [searchText, setSearchText] = useState('');
@@ -50,8 +49,8 @@ export function FilterDropdown({ label, icon, options, selectedId, onSelect }: F
 
   const styles = useMemo(() => StyleSheet.create({
     trigger: {
-      flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-      paddingHorizontal: 12, paddingVertical: 14, borderRadius: 14,
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
+      paddingHorizontal: 10, paddingVertical: 8, borderRadius: 12,
       borderWidth: 1, borderColor: T.hairlineStrong, backgroundColor: T.surface, width: '100%',
     },
     triggerSelected: { borderColor: T.violet, backgroundColor: 'rgba(124,58,237,0.15)' },
@@ -93,7 +92,6 @@ export function FilterDropdown({ label, icon, options, selectedId, onSelect }: F
         onPress={() => setVisible(true)}
         activeOpacity={0.7}
       >
-        <Ionicons name={icon as any} size={18} color={selected ? T.violet : T.ink2} />
         <Text style={[styles.triggerText, selected && styles.triggerTextSelected]} numberOfLines={1}>
           {selected ? selected.label : label}
         </Text>

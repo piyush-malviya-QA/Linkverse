@@ -13,7 +13,8 @@ import ShareModule from '../modules/share-module';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import validator from 'validator';
-import { analyzeLink } from '../utils/analyzeLink';
+import { analyzeLink, extractTitleFromUrlSlug, type AnalysisResult } from '../utils/analyzeLink';
+import { preConnect } from '../utils/browserFetch';
 import { assertSafeUrl, shouldSkipPreview } from '../utils/urlSafety';
 import { cleanUrl } from '../utils/urlCleaner';
 import { getDomain } from '../utils/urlUtils';
@@ -21,7 +22,7 @@ import { getFallbackThumbnail } from '../utils/imageValidator';
 import { log, captureLinkFetch, captureQuickSave } from '../utils/sentry';
 import { Link } from '../interfaces/interfaces';
 import { generateLinkId } from '../utils/idGenerator';
-import { saveLinkWithDuplicateCheck, getDistinctTags, waitForDb, getCollectionById, findByUrl } from '../utils/db';
+import { saveLinkWithDuplicateCheck, getDistinctTags, waitForDb, getCollectionById, findByUrl, updateLink, getLinkById } from '../utils/db';
 import { TagInput } from '../components/TagInput';
 import { CollectionPicker } from '../components/CollectionPicker';
 import { useTheme } from '../hooks/useTheme';
@@ -35,8 +36,19 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { scheduleLinkReminder } from '../utils/notificationScheduler';
 import { useTranslation } from 'react-i18next';
 import { DEFAULT_COLLECTION_STORAGE_KEY } from '../utils/settingsKeys';
+import { syncNow } from '../utils/sync/syncEngine';
 
 type Phase = 'idle' | 'analyzing' | 'ready' | 'saving';
+
+// How long to keep the confirmation snackbar visible before navigating away
+// / finishing the share. Was 400ms (in-app) / 1500ms (standalone) — an
+// arbitrarily large wait tacked onto every save with no functional purpose
+// once saveLinkWithDuplicateCheck had already succeeded. Kept long enough
+// for the confirmation to register (standalone needs a bit more: closing an
+// OS-level share sheet feels abrupt if it snaps shut instantly), not the
+// previous much larger margin.
+const DISMISS_DELAY_IN_APP_MS = 250;
+const DISMISS_DELAY_STANDALONE_MS = 700;
 
 interface QuickSaveProps {
   sharedUrl: string;
@@ -188,6 +200,11 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
 
   const isMountedRef = useRef(true);
   const scrollRef = useRef<ScrollView>(null);
+  // True once handleSave has successfully inserted the row. Read by the
+  // background analyzeLink() patch (see analyze()) to decide whether the
+  // real data, once it arrives, should update local preview state (not yet
+  // saved) or the already-persisted DB row (updateLink) instead.
+  const savedRef = useRef(false);
 
   useEffect(() => {
     getDistinctTags().then(setAllTags).catch(() => {});
@@ -202,11 +219,19 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
     setPhase('analyzing');
     setError('');
 
+    // Fire-and-forget DNS+TCP+TLS warm-up the moment the shared URL is known
+    // — before the DB wait, validation, or the duplicate check, none of
+    // which the connection needs. This is the hottest entry point in the app
+    // (the share sheet) and previously never called preConnect at all, so it
+    // paid a full cold-connection cost on every share (addlink.tsx already
+    // did this in four places). Safe on a URL that later fails validation —
+    // preConnect() no-ops on anything assertSafeUrl rejects.
+    const formatted = urlInput.trim().startsWith('http') ? urlInput.trim() : `https://${urlInput.trim()}`;
+    preConnect(formatted);
+    log('[quicksave analyze] ▶ input:', formatted);
+
     try {
       await waitForDb();
-
-      const formatted = urlInput.trim().startsWith('http') ? urlInput.trim() : `https://${urlInput.trim()}`;
-      log('[quicksave analyze] ▶ input:', formatted);
 
       if (!validator.isURL(formatted, { protocols: ['http', 'https'], require_protocol: true, require_tld: false })) {
         log('[quicksave analyze] validation failed');
@@ -252,13 +277,17 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
         return;
       }
 
-      const result = await analyzeLink(formatted);
-
-      const [existing, existingResolved] = await Promise.all([
-        findByUrl(result.cleanedUrl),
-        findByUrl(result.resolvedUrl),
-      ]);
-      if (existing || existingResolved) {
+      // ── Optimistic preview (plan §2.3) ──────────────────────────────────
+      // Show a real card immediately from what's known without any network
+      // call — the duplicate check against `cleanedUrl` is a local DB read,
+      // not a fetch, so it can run before analyzeLink() too, and skips the
+      // fetch entirely for a re-shared link. Save is enabled right away;
+      // analyzeLink() runs in the background and patches the card in place
+      // (or the already-saved row, if the user taps Save before it lands —
+      // see applyAnalysisPatch below).
+      const cleanedUrl = cleanUrl(formatted);
+      const existingByCleanedUrl = await findByUrl(cleanedUrl);
+      if (existingByCleanedUrl) {
         setError(t('quickSave.alreadySaved'));
         setPhase('idle');
         return;
@@ -266,25 +295,37 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
 
       if (!isMountedRef.current) return;
 
-      const previewData: Partial<Link> = {
-        id: await generateLinkId(),
-        title: result.title,
-        description: result.description,
-        author: result.author,
-        url: result.resolvedUrl,
-        originalUrl: result.originalUrl !== result.resolvedUrl ? result.originalUrl : undefined,
-        status: result.isAuthGated ? 'unknown' : result.status,
-        errorDetail: result.errorDetail,
-        domain: result.domain,
-        platform: result.platform,
-        image: result.image,
-        favicon: result.favicon,
+      const domain = getDomain(cleanedUrl) || new URL(cleanedUrl).hostname;
+      const optimisticId = await generateLinkId();
+      const optimisticData: Partial<Link> = {
+        id: optimisticId,
+        title: extractTitleFromUrlSlug(cleanedUrl) || domain,
+        description: '',
+        url: cleanedUrl,
+        status: 'unknown',
+        domain,
+        favicon: getFallbackThumbnail(domain),
         createdAt: new Date().toISOString(),
       };
-      log('[quicksave analyze] ◀ final data:', JSON.stringify(previewData, null, 2));
+      log('[quicksave analyze] ◀ optimistic preview:', JSON.stringify(optimisticData, null, 2));
 
-      setPreview(previewData);
+      if (!isMountedRef.current) return;
+      setPreview(optimisticData);
       setPhase('ready');
+
+      // Real analysis, in the background — NOT awaited before returning
+      // control, so the card above is already interactive while this runs.
+      analyzeLink(formatted)
+        .then((result) => applyAnalysisPatch(optimisticId, result))
+        .catch((e) => {
+          // Total failure (thrown, not just a bad/gated result — those are
+          // handled inside applyAnalysisPatch). The optimistic card (slug
+          // title, fallback favicon) is still there and still saveable, so
+          // unlike the old behaviour this does NOT revert to an error state
+          // and take Save away — a reasonable-but-imperfect saved link beats
+          // forcing the user to retry or give up because the network blipped.
+          captureLinkFetch(e, sharedUrl);
+        });
     } catch (e) {
       captureLinkFetch(e, sharedUrl);
       if (isMountedRef.current) {
@@ -292,6 +333,70 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
         setPhase('idle');
       }
     }
+  };
+
+  /**
+   * Applies analyzeLink()'s real result once it lands, patching whichever of
+   * the two the optimistic row currently is: still-unsaved local preview
+   * state, or an already-persisted DB row (the user tapped Save before this
+   * arrived). Field-wise — only overwrites a field the new result actually
+   * improves on, mirroring the existing merge philosophy in analyzeLink.ts
+   * itself (never regress a real value to something worse).
+   */
+  const applyAnalysisPatch = async (id: string, result: AnalysisResult) => {
+    // The resolvedUrl duplicate check the old code did up front — kept, but
+    // now necessarily after the fact, since resolving redirects needs the
+    // network call this function is reacting to. Excludes our own row
+    // (resolvedUrl commonly equals cleanedUrl for non-redirecting links,
+    // which would otherwise "find" the very row we're about to create/patch).
+    const existingResolved = await findByUrl(result.resolvedUrl);
+    const isGenuineDuplicate = !!existingResolved && existingResolved.id !== id;
+
+    const patch: Partial<Link> = {
+      title: result.title,
+      description: result.description,
+      author: result.author,
+      url: result.resolvedUrl,
+      originalUrl: result.originalUrl !== result.resolvedUrl ? result.originalUrl : undefined,
+      status: result.isAuthGated ? 'unknown' : result.status,
+      errorDetail: result.errorDetail,
+      domain: result.domain,
+      platform: result.platform,
+      image: result.image,
+      favicon: result.favicon,
+    };
+
+    if (savedRef.current) {
+      // Already saved — patch the persisted row, not React state (the
+      // screen has likely already navigated away by now). Never revive a
+      // row the user deleted in the meantime: updateLink() itself doesn't
+      // check deleted_at, so that guard has to happen here.
+      if (isGenuineDuplicate) {
+        // Rare: a duplicate only detectable after redirect resolution (e.g.
+        // two different shortened URLs landing on the same canonical page).
+        // Both rows exist now; leave reconciliation to the existing dedupe
+        // pass rather than deleting user data from this background path.
+        return;
+      }
+      try {
+        const current = await getLinkById(id);
+        if (!current || current.deletedAt) return;
+        await updateLink(id, patch);
+      } catch {
+        // Best-effort — the optimistic data already saved is still valid.
+      }
+      return;
+    }
+
+    // Not yet saved — patch the live preview if it's still ours to patch.
+    if (!isMountedRef.current) return;
+    if (isGenuineDuplicate) {
+      setPreview(null);
+      setError(t('quickSave.alreadySaved'));
+      setPhase('idle');
+      return;
+    }
+    setPreview((prev) => (prev && prev.id === id ? { ...prev, ...patch } : prev));
   };
 
   useEffect(() => {
@@ -377,11 +482,20 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
         return;
       }
 
+      // The row now exists — from here on, applyAnalysisPatch() (if
+      // analyzeLink() is still running in the background) must patch this
+      // persisted row via updateLink(), not React state the screen is about
+      // to navigate away from.
+      savedRef.current = true;
+
       showSnack(t('addLink.saved'));
       const globalRemindersEnabled = await AsyncStorage.getItem('settings_resurface_reminders_enabled');
       if (globalRemindersEnabled !== 'false' && resurfaceEnabled && linkToSave.resurfaceEnabled && linkToSave.nextResurfaceAt) {
         scheduleLinkReminder(linkToSave).catch(() => {});
       }
+      syncNow().catch(() => {});
+      AsyncStorage.setItem('lv:pending_share_sync', '1').catch(() => {});
+      const dismissDelay = standalone ? DISMISS_DELAY_STANDALONE_MS : DISMISS_DELAY_IN_APP_MS;
       setTimeout(() => {
         if (standalone && Platform.OS === 'android') {
           ShareModule.finishShare();
@@ -393,7 +507,7 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
         } else {
           router.replace('/(tabs)');
         }
-      }, 400);
+      }, dismissDelay);
     } catch (e) {
       captureQuickSave(e);
       setPhase('ready');

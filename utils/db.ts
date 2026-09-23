@@ -7,7 +7,10 @@ import { DeviceEventEmitter } from 'react-native';
 import { Link, Collection } from '../interfaces/interfaces';
 import { getDomain } from './urlUtils';
 import { getFallbackThumbnail } from './imageValidator';
-import { log, capture, captureDbInit, captureMigration } from './sentry';
+import { canonicalUrlKey } from './urlCleaner';
+import { defaultCollectionRecords, planDedupe, remoteWins } from './sync/contract';
+import { getClockSkewMs } from './clockSkew';
+import { log, capture, captureDbInit, captureMigration, breadcrumbDedupeMerge } from './sentry';
 
 // Data is scoped per signed-in Supabase user: each user gets their own SQLite
 // database file (`linkverse-u-<userId>.db`), while signed-out usage stays on the
@@ -286,16 +289,29 @@ async function mergeAnonymousIntoUser(): Promise<void> {
         'notification_id', 'error_detail', 'was_http', 'updated_at', 'deleted_at',
       ].join(', ');
       // Collections first (links reference collection_id), best-effort.
+      let newCollectionIds: string[] = [];
       try {
+        newCollectionIds = (await db.getAllAsync<{ id: string }>(
+          'SELECT id FROM anon.collections WHERE id NOT IN (SELECT id FROM main.collections)'
+        )).map((r) => r.id);
         await db.execAsync(
           `INSERT OR IGNORE INTO collections (${COLLECTION_COLS}) SELECT ${COLLECTION_COLS} FROM anon.collections`
         );
       } catch { /* anon may predate collections table */ }
       // Links: skip any URL the account already has, so a re-saved URL doesn't
       // become a duplicate (id collisions are handled by INSERT OR IGNORE).
+      const newLinkIds = (await db.getAllAsync<{ id: string }>(
+        'SELECT id FROM anon.links WHERE url NOT IN (SELECT url FROM main.links) AND id NOT IN (SELECT id FROM main.links)'
+      )).map((r) => r.id);
       await db.execAsync(
         `INSERT OR IGNORE INTO links (${LINK_COLS}) SELECT ${LINK_COLS} FROM anon.links WHERE url NOT IN (SELECT url FROM main.links)`
       );
+      // The merged rows are local edits the account has never seen: queue them
+      // for upload (seedOutboxFromLocal only runs on a user's first sync), then
+      // give them url_keys via the dedupe pass.
+      for (const id of newCollectionIds) await enqueueOutbox(db, 'collection', id);
+      for (const id of newLinkIds) await enqueueOutbox(db, 'link', id);
+      await dedupeLinksInDb(db);
       mergedLinks = true;
     } catch (err) {
       console.warn('[Linkverse] anon merge failed:', err);
@@ -446,8 +462,15 @@ export async function initDb(): Promise<boolean> {
   await runMigrationV14(db);
   await runMigrationV15(db);
   await runMigrationV16(db);
+  await runMigrationV17(db);
+  await runMigrationV18(db);
+  await runMigrationV19(db);
+  await runMigrationV20(db);
 
   await verifySchemaHealth(db);
+
+  pruneMetadataCache().catch(() => {});
+  reapTombstones().catch(() => {});
 
   return justRanV8;
   } catch (err) {
@@ -588,20 +611,18 @@ async function runMigrationV6(db: SQLite.SQLiteDatabase): Promise<void> {
   if (await isMigrationDone(db, 'v6')) return;
   try {
     await db.withTransactionAsync(async () => {
-      const count = await db.getFirstAsync<{ c: number }>('SELECT COUNT(*) as c FROM collections');
-      if ((count?.c ?? 0) === 0) {
-        const defaults = [
-          { id: 'col_default_reading', name: 'Reading queue', icon: '📚', color: '#2563eb', sort: 0 },
-          { id: 'col_default_research', name: 'Research vault', icon: '🧪', color: '#059669', sort: 1 },
-          { id: 'col_default_design', name: 'Design files', icon: '🎨', color: '#7c3aed', sort: 2 },
-          { id: 'col_default_inbox', name: 'Inbox', icon: '📥', color: '#ea580c', sort: 3 },
-        ];
-        const now = new Date().toISOString();
-        for (const d of defaults) {
-          await db.runAsync(
-            'INSERT OR IGNORE INTO collections (id, name, color, sort_order, created_at) VALUES (?, ?, ?, ?, ?)',
-            [d.id, d.name, d.color, d.sort, now]
-          );
+      // Only the anonymous DB seeds here. A signed-in account seeds after its
+      // first successful pull (seedDefaultCollectionsIfEmpty), so a device that
+      // joins an existing account doesn't push starter collections over it.
+      if (_activeUserId === null) {
+        const count = await db.getFirstAsync<{ c: number }>('SELECT COUNT(*) as c FROM collections');
+        if ((count?.c ?? 0) === 0) {
+          for (const d of defaultCollectionRecords()) {
+            await db.runAsync(
+              'INSERT OR IGNORE INTO collections (id, name, color, sort_order, created_at) VALUES (?, ?, ?, ?, ?)',
+              [d.id, d.name, d.color, d.sortOrder, d.createdAt]
+            );
+          }
         }
       }
       await markMigrationDone(db, 'v6');
@@ -872,6 +893,274 @@ async function runMigrationV16(db: SQLite.SQLiteDatabase): Promise<void> {
   }
 }
 
+// Reinstates the table v12 dropped. v10 built it, but nothing read it at the
+// time (linkPreview.ts's cache was in-memory only), so v12 dropped it as
+// unused — the drop was never about a problem with the table shape itself.
+// Same shape as v10: utils/cache.ts's PersistentTTLCache now reads/writes it.
+async function runMigrationV17(db: SQLite.SQLiteDatabase): Promise<void> {
+  if (await isMigrationDone(db, 'v17')) return;
+  try {
+    await db.withTransactionAsync(async () => {
+      await db.execAsync(`
+        CREATE TABLE IF NOT EXISTS metadata_cache (
+          url_hash TEXT PRIMARY KEY,
+          url      TEXT NOT NULL,
+          data     TEXT NOT NULL,
+          cached_at  INTEGER NOT NULL,
+          expires_at INTEGER NOT NULL
+        );
+      `);
+      await db.execAsync(
+        'CREATE INDEX IF NOT EXISTS idx_metadata_cache_expires ON metadata_cache(expires_at);'
+      );
+      await markMigrationDone(db, 'v17');
+    });
+  } catch (err) {
+    captureMigration(err, 'v17');
+  }
+}
+
+const METADATA_CACHE_MAX_ENTRIES = 2000;
+
+export async function getMetadataCache(urlHash: string): Promise<string | null> {
+  return withDb(async (db) => {
+    const row = await db.getFirstAsync<{ data: string }>(
+      'SELECT data FROM metadata_cache WHERE url_hash = ? AND expires_at > ?',
+      [urlHash, Date.now()]
+    );
+    return row?.data ?? null;
+  }).catch((err) => {
+    capture(err, { domain: 'metadata-cache-read' });
+    return null;
+  });
+}
+
+export async function setMetadataCache(urlHash: string, url: string, data: string, ttlMs: number): Promise<void> {
+  return withDb(async (db) => {
+    const now = Date.now();
+    await db.runAsync(
+      'INSERT OR REPLACE INTO metadata_cache (url_hash, url, data, cached_at, expires_at) VALUES (?, ?, ?, ?, ?)',
+      [urlHash, url, data, now, now + ttlMs]
+    );
+  }).catch((err) => {
+    capture(err, { domain: 'metadata-cache-write' });
+  });
+}
+
+/** Reaps expired + over-capacity rows. Called once on app start (initDb),
+ * not per read — a per-read reap would turn every cache lookup into two
+ * queries for no benefit, since a stale row is already invisible to
+ * getMetadataCache's own `expires_at > ?` filter. */
+export async function pruneMetadataCache(): Promise<void> {
+  return withDb(async (db) => {
+    await db.runAsync('DELETE FROM metadata_cache WHERE expires_at <= ?', [Date.now()]);
+    await db.runAsync(
+      `DELETE FROM metadata_cache WHERE url_hash NOT IN (
+        SELECT url_hash FROM metadata_cache ORDER BY cached_at DESC LIMIT ?
+      )`,
+      [METADATA_CACHE_MAX_ENTRIES]
+    );
+  }).catch((err) => {
+    capture(err, { domain: 'metadata-cache-prune' });
+  });
+}
+
+const TOMBSTONE_REAP_HORIZON_MS = 90 * 24 * 60 * 60 * 1000; // 90 days
+
+/**
+ * Hard-deletes soft-deleted rows (deleted_at set) older than the reap
+ * horizon — otherwise they accumulate forever, bloating every
+ * `WHERE deleted_at IS NULL` scan and every sync pull page (plan §8.6).
+ *
+ * Only reaps a row once it's no longer in sync_outbox for that id — i.e.
+ * its delete has actually been uploaded. A tombstone still pending upload
+ * (device offline a long time) must survive until it's pushed, or the
+ * delete is lost. This is purely a local storage/query-perf trim: it
+ * doesn't touch the server row, so another device that hasn't pulled this
+ * delete yet still gets it normally from the server on its next sync — a
+ * separate server-side job (not this function) reaps rows there on its own,
+ * longer horizon.
+ */
+export async function reapTombstones(): Promise<void> {
+  return withDb(async (db) => {
+    const cutoff = new Date(Date.now() - TOMBSTONE_REAP_HORIZON_MS).toISOString();
+    await db.runAsync(
+      `DELETE FROM links WHERE deleted_at IS NOT NULL AND deleted_at < ?
+         AND id NOT IN (SELECT id FROM sync_outbox WHERE kind = 'link')`,
+      [cutoff]
+    );
+    await db.runAsync(
+      `DELETE FROM collections WHERE deleted_at IS NOT NULL AND deleted_at < ?
+         AND id NOT IN (SELECT id FROM sync_outbox WHERE kind = 'collection')`,
+      [cutoff]
+    );
+  }).catch((err) => {
+    capture(err, { domain: 'tombstone-reap' });
+  });
+}
+
+// Everything that scans `links` beyond the sync-cursor query (getLinks'
+// unbounded ORDER BY created_at, the duplicate check on url/original_url,
+// collection filtering, the dead-links screen) was doing a full table scan.
+// Additive, matches the v16 pattern: CREATE INDEX IF NOT EXISTS, safe to
+// re-run, no data changes.
+async function runMigrationV18(db: SQLite.SQLiteDatabase): Promise<void> {
+  if (await isMigrationDone(db, 'v18')) return;
+  try {
+    await db.withTransactionAsync(async () => {
+      await db.execAsync('CREATE INDEX IF NOT EXISTS links_created_at_idx ON links(created_at DESC);');
+      await db.execAsync('CREATE INDEX IF NOT EXISTS links_url_idx ON links(url);');
+      await db.execAsync('CREATE INDEX IF NOT EXISTS links_original_url_idx ON links(original_url);');
+      await db.execAsync('CREATE INDEX IF NOT EXISTS links_collection_id_idx ON links(collection_id);');
+      await db.execAsync('CREATE INDEX IF NOT EXISTS links_deleted_at_idx ON links(deleted_at);');
+      // Partial: `state` is only ever filtered alongside a specific value
+      // (unread/archived/etc) on a small fraction of rows at a time — a
+      // partial index per commonly-queried state would need call-site
+      // knowledge this migration doesn't have, so index the column itself
+      // and let SQLite's query planner use it as a normal (non-partial)
+      // index; still far better than the full scan it replaces.
+      await db.execAsync('CREATE INDEX IF NOT EXISTS links_state_idx ON links(state);');
+      await markMigrationDone(db, 'v18');
+    });
+  } catch (err) {
+    captureMigration(err, 'v18');
+  }
+}
+
+/**
+ * Fixes two bugs in the v9 FTS5 setup, and widens it to match what
+ * search.tsx's JS filter actually searched (title, url, domain, tags — NOT
+ * description, which the plan's own note assumed but the real filter never
+ * touched):
+ *
+ * 1. `links_fts` is `content='links'` (external content — the index doesn't
+ *    store the text itself, only tokenized references into `links`). FTS5
+ *    external-content tables require the special
+ *    `INSERT INTO links_fts(links_fts, ...) VALUES('delete', ...)` form to
+ *    remove/update an entry; a plain `DELETE FROM links_fts` or
+ *    `UPDATE links_fts SET` (what v9 shipped) silently corrupts the index
+ *    instead of erroring — a deleted link keeps matching searches, and a
+ *    renamed link keeps matching its old title.
+ * 2. FTS5 virtual tables can't ALTER TABLE to add a column, so widening
+ *    requires dropping and recreating both the table and its triggers.
+ *
+ * A full rebuild (INSERT INTO links_fts(links_fts) VALUES('rebuild') is
+ * unnecessary here since the table is recreated from scratch and refilled
+ * from `links` directly below — equivalent to a rebuild, in one step.
+ */
+async function runMigrationV19(db: SQLite.SQLiteDatabase): Promise<void> {
+  if (await isMigrationDone(db, 'v19')) return;
+  try {
+    await db.withTransactionAsync(async () => {
+      try {
+        await db.execAsync('DROP TRIGGER IF EXISTS links_fts_insert;');
+        await db.execAsync('DROP TRIGGER IF EXISTS links_fts_delete;');
+        await db.execAsync('DROP TRIGGER IF EXISTS links_fts_update;');
+        await db.execAsync('DROP TABLE IF EXISTS links_fts;');
+
+        await db.execAsync(`
+          CREATE VIRTUAL TABLE links_fts USING fts5(
+            title, url, domain, tags,
+            content='links',
+            content_rowid='rowid',
+            tokenize='unicode61 remove_diacritics 1'
+          )
+        `);
+
+        await db.execAsync(`
+          INSERT INTO links_fts(rowid, title, url, domain, tags)
+          SELECT rowid, title, url, domain, tags FROM links
+        `);
+
+        await db.execAsync(`
+          CREATE TRIGGER links_fts_insert AFTER INSERT ON links
+          BEGIN
+            INSERT INTO links_fts(rowid, title, url, domain, tags)
+            VALUES (new.rowid, new.title, new.url, new.domain, new.tags);
+          END
+        `);
+
+        await db.execAsync(`
+          CREATE TRIGGER links_fts_delete AFTER DELETE ON links
+          BEGIN
+            INSERT INTO links_fts(links_fts, rowid, title, url, domain, tags)
+            VALUES ('delete', old.rowid, old.title, old.url, old.domain, old.tags);
+          END
+        `);
+
+        await db.execAsync(`
+          CREATE TRIGGER links_fts_update AFTER UPDATE ON links
+          BEGIN
+            INSERT INTO links_fts(links_fts, rowid, title, url, domain, tags)
+            VALUES ('delete', old.rowid, old.title, old.url, old.domain, old.tags);
+            INSERT INTO links_fts(rowid, title, url, domain, tags)
+            VALUES (new.rowid, new.title, new.url, new.domain, new.tags);
+          END
+        `);
+      } catch {
+        // FTS5 not supported on this build — same graceful fallback as v9;
+        // searchLinks() already has a LIKE-based fallback path.
+      }
+      await markMigrationDone(db, 'v19');
+    });
+  } catch (err) {
+    captureMigration(err, 'v19');
+  }
+}
+
+/**
+ * The riskiest migration in the plan (§7.2). Adds `url_key` (the
+ * canonicalized url — §4.4) and a UNIQUE index on it scoped to active rows
+ * (`WHERE deleted_at IS NULL`), so duplicate prevention becomes structural
+ * (a real constraint) instead of advisory (the racy SELECT-then-INSERT
+ * saveLinkWithDuplicateCheck used to do — see its own comment).
+ *
+ * The backfill will find pre-existing duplicates, and creating the index
+ * would fail on them — so duplicates must be resolved FIRST. Reuses
+ * dedupeLinksByUrl() (plan §8.1's merge-not-discard logic) rather than the
+ * old lexicographic-min rule; deduping first (before url_key exists) rather
+ * than backfilling url_key first and then hunting for collisions is simpler
+ * and reaches the same end state, since dedupeLinksByUrl() already computes
+ * canonical keys independently. Everything below runs inside ONE
+ * transaction: a crash or process kill mid-migration must leave the schema
+ * exactly as it was, not partially migrated — dedupeLinksByUrl() itself
+ * doesn't open a nested transaction, so its writes fold into this one.
+ */
+async function runMigrationV20(db: SQLite.SQLiteDatabase): Promise<void> {
+  if (await isMigrationDone(db, 'v20')) return;
+  try {
+    await db.withTransactionAsync(async () => {
+      try {
+        await db.execAsync('ALTER TABLE links ADD COLUMN url_key TEXT;');
+      } catch {
+        // Column already exists — safe to ignore
+      }
+
+      await dedupeLinksInDb(db);
+
+      const rows = await db.getAllAsync<{ id: string; url: string }>(
+        'SELECT id, url FROM links WHERE deleted_at IS NULL'
+      );
+      for (const row of rows) {
+        await db.runAsync('UPDATE links SET url_key = ? WHERE id = ?', [canonicalUrlKey(row.url), row.id]);
+      }
+
+      // Safe now — the dedupe pass above guarantees no two active rows
+      // share a canonical url/original_url key, so no two active rows can
+      // share url_key either.
+      await db.execAsync(
+        'CREATE UNIQUE INDEX IF NOT EXISTS links_url_key_active_idx ON links(url_key) WHERE deleted_at IS NULL;'
+      );
+
+      await markMigrationDone(db, 'v20');
+    });
+  } catch (err) {
+    // Whole migration rolled back — retries next launch rather than
+    // bricking the app on a half-migrated schema.
+    captureMigration(err, 'v20');
+  }
+}
+
 async function verifySchemaHealth(db: SQLite.SQLiteDatabase): Promise<void> {
   try {
     const expectedLinksColumns = [
@@ -931,7 +1220,39 @@ function rowToLink(row: Record<string, unknown>): Link {
   };
 }
 
-const nowIso = () => new Date().toISOString();
+// Corrected by the measured device/server clock skew (plan §8.5) so a
+// device with a wrong system clock doesn't always win or always lose LWW
+// sync conflicts. See utils/clockSkew.ts.
+const nowIso = () => new Date(Date.now() + getClockSkewMs()).toISOString();
+
+// After a local mutation is queued, we want to push it to Supabase promptly
+// instead of waiting for the next foreground/interval sync. db.ts must NOT
+// import the sync engine (that would be a circular import), so the sync layer
+// registers its pusher here and we call it debounced.
+let outboxPushHandler: (() => void) | null = null;
+let outboxPushTimer: ReturnType<typeof setTimeout> | null = null;
+
+/**
+ * Register the function that pushes the outbox to the server. Called once by
+ * the sync layer (SyncProvider). Passing null unregisters (e.g. on sign-out).
+ */
+export function setOutboxPushHandler(fn: (() => void) | null): void {
+  outboxPushHandler = fn;
+}
+
+/**
+ * Schedule a debounced push. Coalesces bursts (e.g. a multi-link delete) into
+ * a single sync ~800ms later. Only fires for genuine local edits — remote rows
+ * applied by the sync engine never go through enqueueOutbox.
+ */
+function scheduleOutboxPush(): void {
+  if (!outboxPushHandler) return;
+  if (outboxPushTimer) clearTimeout(outboxPushTimer);
+  outboxPushTimer = setTimeout(() => {
+    outboxPushTimer = null;
+    outboxPushHandler?.();
+  }, 800);
+}
 
 // Record a locally-originated change for upload. Called inside the same withDb()
 // block as the mutation so it's consistent with the write.
@@ -941,6 +1262,9 @@ async function enqueueOutbox(
   id: string
 ): Promise<void> {
   await db.runAsync('INSERT OR REPLACE INTO sync_outbox (id, kind) VALUES (?, ?)', [id, kind]);
+  // Kick a prompt push so edits/deletes reach other devices in ~1s instead of
+  // waiting up to 10min for the safety-net interval. Debounced, fire-and-forget.
+  scheduleOutboxPush();
 }
 
 function rowToCollection(row: Record<string, unknown>): Collection {
@@ -961,6 +1285,139 @@ export async function getLinks(): Promise<Link[]> {
     'SELECT * FROM links WHERE deleted_at IS NULL ORDER BY created_at DESC'
   );
   return rows.map(rowToLink);
+  });
+}
+
+export interface LinksPageFilter {
+  /** Matches Index screen's TabId semantics: 'all' = not archived,
+   * 'pinned' = pinned=1, 'archive' = state='archived'. Omitted = no state
+   * filter at all (every non-deleted row). */
+  tab?: 'all' | 'pinned' | 'archive';
+  /** `null` means "no collection" (IS NULL); omit the field entirely for
+   * no collection filter. */
+  collectionId?: string | null;
+  domain?: string;
+}
+
+export interface LinksPageCursor {
+  createdAt: string;
+  id: string;
+}
+
+export interface LinksPage {
+  links: Link[];
+  /** Pass this back as `cursor` to fetch the next page. `null` means this
+   * was the last page. */
+  nextCursor: LinksPageCursor | null;
+}
+
+/**
+ * Keyset-paginated counterpart to getLinks() (plan §7.3) — getLinks() itself
+ * is deliberately left as the unbounded "everything" query (exportLinks.ts
+ * and a few other genuine whole-library consumers still want it); this is
+ * for list screens, which don't need the whole table in memory just to
+ * render the first screenful.
+ *
+ * Keyed on (created_at, id) descending — the same ordering getLinks() and
+ * the UI have always used, with `id` only as a stable tiebreak (not a claim
+ * that ids are chronologically meaningful; see idGenerator.ts's UUIDv7
+ * migration note). Filtering (tab/collection/domain) happens in SQL, not
+ * over a JS array the caller already had to load in full to filter.
+ */
+function buildLinksFilterClause(filter: LinksPageFilter | undefined): { conditions: string[]; params: SQLiteBindValue[] } {
+  const conditions: string[] = ['deleted_at IS NULL'];
+  const params: SQLiteBindValue[] = [];
+
+  if (filter?.tab === 'pinned') {
+    conditions.push('pinned = 1');
+  } else if (filter?.tab === 'archive') {
+    conditions.push("state = 'archived'");
+  } else if (filter?.tab === 'all') {
+    conditions.push("state != 'archived'");
+  }
+
+  if (filter && 'collectionId' in filter) {
+    if (filter.collectionId === null) {
+      conditions.push('collection_id IS NULL');
+    } else {
+      conditions.push('collection_id = ?');
+      params.push(filter.collectionId as string);
+    }
+  }
+
+  if (filter?.domain) {
+    conditions.push('domain = ?');
+    params.push(filter.domain);
+  }
+
+  return { conditions, params };
+}
+
+export async function getLinksPage(opts: {
+  limit: number;
+  cursor?: LinksPageCursor | null;
+  filter?: LinksPageFilter;
+}): Promise<LinksPage> {
+  return withDb(async (db) => {
+    const { limit, cursor, filter } = opts;
+    const { conditions, params } = buildLinksFilterClause(filter);
+
+    if (cursor) {
+      conditions.push('(created_at < ? OR (created_at = ? AND id < ?))');
+      params.push(cursor.createdAt, cursor.createdAt, cursor.id);
+    }
+
+    const rows = await db.getAllAsync<Record<string, unknown>>(
+      `SELECT * FROM links WHERE ${conditions.join(' AND ')}
+       ORDER BY created_at DESC, id DESC
+       LIMIT ?`,
+      [...params, limit]
+    );
+    const links = rows.map(rowToLink);
+    const last = links[links.length - 1];
+    const nextCursor: LinksPageCursor | null =
+      links.length === limit && last ? { createdAt: last.createdAt, id: last.id } : null;
+    return { links, nextCursor };
+  });
+}
+
+/** Matches getLinksPage's filter for an accurate header count without
+ * loading any rows — a paginated list only has "how many have loaded so
+ * far" otherwise. */
+export async function getLinksCount(filter?: LinksPageFilter): Promise<number> {
+  return withDb(async (db) => {
+    const { conditions, params } = buildLinksFilterClause(filter);
+    const row = await db.getFirstAsync<{ c: number }>(
+      `SELECT COUNT(*) as c FROM links WHERE ${conditions.join(' AND ')}`,
+      params
+    );
+    return row?.c ?? 0;
+  });
+}
+
+/** Lightweight projection for the stale-link checker (plan §7.3) — it only
+ * ever reads id/url/status/lastCheckedAt/ignored, not the full row (title,
+ * description, tags, image, favicon, every resurface field, ...). */
+export interface LinkLivenessRow {
+  id: string;
+  url: string;
+  status: Link['status'];
+  lastCheckedAt?: string;
+  ignored?: boolean;
+}
+
+export async function getLinksForLivenessCheck(): Promise<LinkLivenessRow[]> {
+  return withDb(async (db) => {
+    const rows = await db.getAllAsync<{
+      id: string; url: string; status: string; last_checked_at: string | null; ignored: number | null;
+    }>('SELECT id, url, status, last_checked_at, ignored FROM links WHERE deleted_at IS NULL');
+    return rows.map((r) => ({
+      id: r.id,
+      url: r.url,
+      status: r.status as Link['status'],
+      lastCheckedAt: r.last_checked_at ?? undefined,
+      ignored: !!r.ignored,
+    }));
   });
 }
 
@@ -991,13 +1448,14 @@ export async function saveLink(link: Link): Promise<boolean> {
   return withDb(async (db) => {
   const result = await db.runAsync(
     `INSERT OR IGNORE INTO links
-      (id, url, original_url, status, error_detail, title, description, domain,
+      (id, url, url_key, original_url, status, error_detail, title, description, domain,
        platform, platform_icon, image, favicon, created_at, pinned, state, tags, author, ignored, collection_id,
        resurface_enabled, resurface_interval_idx, reminder_choice, next_resurface_at, skip_resurface, notification_id, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       link.id,
       link.url,
+      canonicalUrlKey(link.url),
       link.originalUrl ?? null,
       link.status,
       link.errorDetail ?? null,
@@ -1030,60 +1488,73 @@ export async function saveLink(link: Link): Promise<boolean> {
   });
 }
 
+/**
+ * Duplicate prevention here is now structural (plan §7.2), not advisory.
+ * The old implementation did a SELECT-then-INSERT inside a `withTransactionAsync`
+ * block — which sounds atomic but wasn't across two different SQLite
+ * *connections*: the Android share activity opens its own connection to the
+ * same db file (`useNewConnection: true`), so its deferred/read transaction
+ * could see "no existing row" from a snapshot taken before the main app's
+ * concurrent INSERT committed, and both would insert. A single
+ * `INSERT ... ON CONFLICT(url_key) WHERE deleted_at IS NULL DO NOTHING` is
+ * atomic at the SQLite engine level regardless of how many connections are
+ * racing it — `changes()` tells us which one actually won.
+ *
+ * Scope note: url_key is derived only from `link.url` (matching what the
+ * UNIQUE index enforces), not `link.originalUrl` — the old check also
+ * matched a new link's url against existing rows' original_url. That
+ * richer cross-field case (and any other pre-existing duplicate) is still
+ * caught, just not synchronously here — dedupeLinksByUrl() (plan §8.1)
+ * already runs after every sync pull that changes links and merges those.
+ */
 export async function saveLinkWithDuplicateCheck(link: Link): Promise<{ success: boolean; duplicate: boolean }> {
   log('[saveLinkWithDuplicateCheck] ▶ saving:', link.url, '| id:', link.id);
   return withDb(async (db) => {
-  let outcome: { success: boolean; duplicate: boolean } = { success: false, duplicate: false };
-  await db.withTransactionAsync(async () => {
-    const existing = await db.getFirstAsync<{ id: string }>(
-      'SELECT id FROM links WHERE (url = ? OR original_url = ?) AND deleted_at IS NULL',
-      [link.url, link.url]
-    );
-    if (existing) {
-      log('[saveLinkWithDuplicateCheck] ✗ duplicate found:', existing.id);
-      outcome = { success: false, duplicate: true };
-      return;
-    }
-    const result = await db.runAsync(
-      `INSERT INTO links
-        (id, url, original_url, status, error_detail, title, description, domain,
-         platform, platform_icon, image, favicon, created_at, pinned, state, tags, author, ignored, collection_id,
-         resurface_enabled, resurface_interval_idx, reminder_choice, next_resurface_at, skip_resurface, notification_id, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        link.id,
-        link.url,
-        link.originalUrl ?? null,
-        link.status,
-        link.errorDetail ?? null,
-        link.title,
-        link.description,
-        link.domain,
-        link.platform ?? null,
-        null,
-        link.image ?? null,
-        link.favicon ?? null,
-        link.createdAt,
-        link.pinned ? 1 : 0,
-        link.state ?? 'unread',
-        JSON.stringify(link.tags ?? []),
-        link.author ?? null,
-        link.ignored ? 1 : 0,
-        link.collectionId ?? null,
-        link.resurfaceEnabled ? 1 : 0,
-        link.resurfaceIntervalIdx ?? -1,
-        link.reminderChoice ?? null,
-        link.nextResurfaceAt ?? null,
-        link.skipResurface ? 1 : 0,
-        link.notificationId ?? null,
-        link.updatedAt ?? nowIso(),
-      ]
-    );
-    outcome = { success: (result.changes ?? 0) > 0, duplicate: false };
-    if (outcome.success) await enqueueOutbox(db, 'link', link.id);
-    log('[saveLinkWithDuplicateCheck] ✓ saved, changes:', result.changes);
-  });
-  return outcome;
+  const result = await db.runAsync(
+    `INSERT INTO links
+      (id, url, url_key, original_url, status, error_detail, title, description, domain,
+       platform, platform_icon, image, favicon, created_at, pinned, state, tags, author, ignored, collection_id,
+       resurface_enabled, resurface_interval_idx, reminder_choice, next_resurface_at, skip_resurface, notification_id, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(url_key) WHERE deleted_at IS NULL DO NOTHING`,
+    [
+      link.id,
+      link.url,
+      canonicalUrlKey(link.url),
+      link.originalUrl ?? null,
+      link.status,
+      link.errorDetail ?? null,
+      link.title,
+      link.description,
+      link.domain,
+      link.platform ?? null,
+      null,
+      link.image ?? null,
+      link.favicon ?? null,
+      link.createdAt,
+      link.pinned ? 1 : 0,
+      link.state ?? 'unread',
+      JSON.stringify(link.tags ?? []),
+      link.author ?? null,
+      link.ignored ? 1 : 0,
+      link.collectionId ?? null,
+      link.resurfaceEnabled ? 1 : 0,
+      link.resurfaceIntervalIdx ?? -1,
+      link.reminderChoice ?? null,
+      link.nextResurfaceAt ?? null,
+      link.skipResurface ? 1 : 0,
+      link.notificationId ?? null,
+      link.updatedAt ?? nowIso(),
+    ]
+  );
+  const success = (result.changes ?? 0) > 0;
+  if (!success) {
+    log('[saveLinkWithDuplicateCheck] ✗ duplicate (url_key conflict)');
+    return { success: false, duplicate: true };
+  }
+  await enqueueOutbox(db, 'link', link.id);
+  log('[saveLinkWithDuplicateCheck] ✓ saved, changes:', result.changes);
+  return { success: true, duplicate: false };
   });
 }
 
@@ -1138,19 +1609,39 @@ export async function updateLink(id: string, changes: Partial<Link>): Promise<vo
     }
   }
 
+  // No caller updates `url` today (confirmed by grep — the only thing that
+  // ever changes it is the sync layer, which goes through
+  // applyRemoteLink/writeRemoteLinkRaw instead, not updateLink). Kept as a
+  // safety net: if that ever changes, url_key silently going stale would
+  // break the plan §7.2 unique index's whole reason for existing.
+  if ('url' in changes && typeof changes.url === 'string') {
+    setClauses.push('url_key = ?');
+    values.push(canonicalUrlKey(changes.url));
+  }
+
   if (setClauses.length === 0) return;
-  // Stamp updated_at on every local mutation so the change is picked up by sync.
-  // The sync layer applying a remote row passes updatedAt explicitly (server
-  // value), in which case we don't override it.
-  if (!('updatedAt' in changes)) {
+  // lastCheckedAt is a liveness-probe timestamp (linkCheckerScheduler runs it
+  // on every stale link on every home-screen focus), not user-visible data —
+  // it must not by itself dirty the sync record, or every checked link
+  // re-uploads its entire JSON row to Supabase just to record that a probe
+  // ran. If some OTHER real field changed alongside it (e.g. `status` really
+  // did flip to 'dead'), that's genuine information worth syncing, so the
+  // stamp/outbox still fire in that case.
+  const SILENT_FIELDS = new Set(['updatedAt', 'lastCheckedAt']);
+  const hasSyncWorthyChange = Object.keys(changes).some((k) => !SILENT_FIELDS.has(k));
+  // Stamp updated_at on every local mutation worth syncing. The sync layer
+  // applying a remote row passes updatedAt explicitly (server value), in
+  // which case we don't override it.
+  if (!('updatedAt' in changes) && hasSyncWorthyChange) {
     setClauses.push('updated_at = ?');
     values.push(nowIso());
   }
   values.push(id);
   await db.runAsync(`UPDATE links SET ${setClauses.join(', ')} WHERE id = ?`, values);
   // Skip the outbox when the sync layer is applying a remote row (it passes
-  // updatedAt explicitly); only enqueue genuinely local edits.
-  if (!('updatedAt' in changes)) await enqueueOutbox(db, 'link', id);
+  // updatedAt explicitly), and when nothing sync-worthy changed; only
+  // enqueue genuinely local, sync-worthy edits.
+  if (!('updatedAt' in changes) && hasSyncWorthyChange) await enqueueOutbox(db, 'link', id);
   });
 }
 
@@ -1282,6 +1773,23 @@ export async function getDistinctTags(): Promise<string[]> {
   });
 }
 
+/**
+ * Turns free-typed search text into a safe FTS5 MATCH expression. Each
+ * whitespace-separated word becomes a quoted-literal prefix query
+ * (`"word"*`): quoting treats characters the user typed (`AND`, `OR`, `-`,
+ * `"`, column filters, etc.) as literal text instead of FTS5 query syntax,
+ * and the trailing `*` keeps "type-ahead" matching on a partial word working
+ * — multiple words implicitly AND together (every word's prefix must appear
+ * somewhere across the indexed columns).
+ */
+function toFtsPrefixQuery(raw: string): string {
+  return raw
+    .split(/\s+/)
+    .filter(Boolean)
+    .map(word => `"${word.replace(/"/g, '""')}"*`)
+    .join(' ');
+}
+
 export async function searchLinks(query: string): Promise<Link[]> {
   const trimmed = query.trim();
   if (!trimmed) return getLinks();
@@ -1293,16 +1801,27 @@ export async function searchLinks(query: string): Promise<Link[]> {
        INNER JOIN links_fts f ON f.rowid = l.rowid
        WHERE links_fts MATCH ? AND l.deleted_at IS NULL
        ORDER BY rank, l.created_at DESC`,
-      [trimmed]
+      [toFtsPrefixQuery(trimmed)]
     );
-    if (rows.length > 0) return rows.map(rowToLink);
+    // Trust FTS5's result even when empty — a real "no matches" result is
+    // not the same thing as FTS5 being unavailable, and treating it as such
+    // (the previous `if (rows.length > 0)` gate) silently masked the
+    // difference and gave a query FTS had already correctly resolved to
+    // zero a second, LIKE-based chance it shouldn't have gotten.
+    return rows.map(rowToLink);
   } catch {
-    // FTS5 not available, fall back to LIKE
+    // FTS5 not available (or a malformed MATCH expression slipped through
+    // toFtsPrefixQuery) — fall back to LIKE across the same fields the FTS
+    // index now covers.
   }
 
+  const like = `%${trimmed}%`;
   const rows = await db.getAllAsync<Record<string, unknown>>(
-    `SELECT * FROM links WHERE title LIKE ? AND deleted_at IS NULL ORDER BY created_at DESC`,
-    [`%${trimmed}%`]
+    `SELECT * FROM links
+     WHERE (title LIKE ? OR url LIKE ? OR domain LIKE ? OR tags LIKE ?)
+       AND deleted_at IS NULL
+     ORDER BY created_at DESC`,
+    [like, like, like, like]
   );
   return rows.map(rowToLink);
   });
@@ -1361,7 +1880,16 @@ export async function getLinksWithPendingResurface(now: string): Promise<Link[]>
 
 // --- Sync support ----------------------------------------------------------
 
-export interface OutboxEntry { id: string; kind: 'link' | 'collection'; }
+// `seq` is the row's SQLite `rowid` at read time — not a value we assign.
+// `INSERT OR REPLACE` (enqueueOutbox below) deletes-and-reinserts a row on
+// conflict, which SQLite always gives a fresh rowid distinct from whatever
+// the row had before (verified empirically: re-enqueuing the same (id,kind)
+// while an old rowid is held in memory produces a different rowid). That's
+// exactly the "has this entry been superseded by a newer edit since I
+// snapshotted it" signal plan §5.2 needs — removeOutboxEntries below deletes
+// by (id, kind, rowid), so a mid-flight re-enqueue's fresh rowid makes the
+// stale delete a no-op and the newer edit survives to the next push.
+export interface OutboxEntry { id: string; kind: 'link' | 'collection'; seq: number; }
 
 /**
  * Seed the outbox with EVERY existing local record (links + collections,
@@ -1376,108 +1904,167 @@ export async function seedOutboxFromLocal(): Promise<void> {
 }
 
 /**
- * Collapse duplicate live links that share a URL: keep the lexicographically
- * smallest id, soft-delete the rest (enqueued for upload). The rule is
- * deterministic, so every device picks the same survivor and they converge.
- * Run after a pull so cross-device duplicates are visible. Returns tombstoned ids.
+ * Collapse duplicate live links (same canonical URL) into one survivor chosen
+ * by the shared sync contract, merging the losers' tags/collection/reminder
+ * into it and tombstoning the losers (both enqueued for upload). The contract
+ * is identical on the extension, so every device picks the same survivor.
+ * Also backfills url_key for live rows missing it (remote rows parked with a
+ * NULL key by applyRemoteLinksBatch, anonymous-merge rows). Takes the handle
+ * directly so it is safe to call from migrations and the anonymous merge,
+ * which run while withDb() callers are parked. Returns tombstoned ids.
  */
-export async function dedupeLinksByUrl(): Promise<string[]> {
-  return withDb(async (db) => {
-    const dups = await db.getAllAsync<{ id: string }>(
-      `SELECT id FROM links
-       WHERE deleted_at IS NULL
-         AND id NOT IN (SELECT MIN(id) FROM links WHERE deleted_at IS NULL GROUP BY url)`
-    );
-    if (dups.length === 0) return [];
-    const ids = dups.map(r => r.id);
-    const ts = nowIso();
-    const ph = ids.map(() => '?').join(',');
-    await db.runAsync(`UPDATE links SET deleted_at = ?, updated_at = ? WHERE id IN (${ph})`, [ts, ts, ...ids]);
-    for (const id of ids) await enqueueOutbox(db, 'link', id);
-    return ids;
+async function dedupeLinksInDb(db: SQLite.SQLiteDatabase): Promise<string[]> {
+  const rows = await db.getAllAsync<Record<string, unknown>>(
+    'SELECT * FROM links WHERE deleted_at IS NULL'
+  );
+  const links = rows.map(rowToLink);
+  const removedIds: string[] = [];
+
+  const groups = planDedupe(links, (l) => {
+    const keys = [canonicalUrlKey(l.url)];
+    if (l.originalUrl) keys.push(canonicalUrlKey(l.originalUrl));
+    return keys;
   });
+
+  const ts = nowIso();
+  for (const { survivor, losers, changes } of groups) {
+    const loserIds = losers.map((l) => l.id);
+    const ph = loserIds.map(() => '?').join(',');
+    await db.runAsync(`UPDATE links SET deleted_at = ?, updated_at = ? WHERE id IN (${ph})`, [ts, ts, ...loserIds]);
+    for (const id of loserIds) await enqueueOutbox(db, 'link', id);
+
+    if (Object.keys(changes).length > 0) {
+      const sets: string[] = [];
+      const values: SQLiteBindValue[] = [];
+      if (changes.tags) { sets.push('tags = ?'); values.push(JSON.stringify(changes.tags)); }
+      if (changes.collectionId !== undefined) { sets.push('collection_id = ?'); values.push(changes.collectionId ?? null); }
+      if (changes.pinned) { sets.push('pinned = 1'); }
+      if (changes.resurfaceEnabled) {
+        sets.push('resurface_enabled = 1', 'resurface_interval_idx = ?', 'next_resurface_at = ?', 'reminder_choice = ?');
+        values.push(changes.resurfaceIntervalIdx ?? -1, changes.nextResurfaceAt ?? null, changes.reminderChoice ?? null);
+      }
+      sets.push('updated_at = ?');
+      values.push(ts, survivor.id);
+      await db.runAsync(`UPDATE links SET ${sets.join(', ')} WHERE id = ?`, values);
+      await enqueueOutbox(db, 'link', survivor.id);
+    }
+    removedIds.push(...loserIds);
+  }
+  if (removedIds.length > 0) breadcrumbDedupeMerge(groups.length, removedIds.length);
+
+  const missingKey = await db.getAllAsync<{ id: string; url: string }>(
+    'SELECT id, url FROM links WHERE deleted_at IS NULL AND url_key IS NULL'
+  );
+  for (const row of missingKey) {
+    await db.runAsync(
+      `UPDATE links SET url_key = ? WHERE id = ?
+         AND NOT EXISTS (SELECT 1 FROM links o WHERE o.url_key = ? AND o.deleted_at IS NULL AND o.id <> ?)`,
+      [canonicalUrlKey(row.url), row.id, canonicalUrlKey(row.url), row.id]
+    );
+  }
+  return removedIds;
+}
+
+export async function dedupeLinksByUrl(): Promise<string[]> {
+  return withDb((db) => dedupeLinksInDb(db));
 }
 
 /** Pending locally-originated changes awaiting upload. */
 export async function getOutboxEntries(): Promise<OutboxEntry[]> {
   return withDb(async (db) => {
-  const rows = await db.getAllAsync<{ id: string; kind: string }>(
-    'SELECT id, kind FROM sync_outbox'
+  const rows = await db.getAllAsync<{ id: string; kind: string; seq: number }>(
+    'SELECT id, kind, rowid AS seq FROM sync_outbox'
   );
-  return rows.map(r => ({ id: r.id, kind: r.kind as 'link' | 'collection' }));
+  return rows.map(r => ({ id: r.id, kind: r.kind as 'link' | 'collection', seq: r.seq }));
   });
 }
 
-/** Remove entries from the outbox after a successful push. */
+/** Remove entries from the outbox after a successful push. Guards on `seq`
+ * (the rowid snapshotted by getOutboxEntries): if the same (id, kind) was
+ * re-enqueued after that snapshot — a mid-flight edit landing between the
+ * push's read and this removal — its row now has a different rowid, so this
+ * delete simply won't match it, and the newer edit stays queued. See
+ * OutboxEntry's doc comment and plan §5.2. */
 export async function removeOutboxEntries(entries: OutboxEntry[]): Promise<void> {
   if (entries.length === 0) return;
   return withDb(async (db) => {
   await db.withTransactionAsync(async () => {
     for (const e of entries) {
-      await db.runAsync('DELETE FROM sync_outbox WHERE id = ? AND kind = ?', [e.id, e.kind]);
+      await db.runAsync('DELETE FROM sync_outbox WHERE id = ? AND kind = ? AND rowid = ?', [e.id, e.kind, e.seq]);
     }
   });
   });
 }
 
-/**
- * Read a link by id INCLUDING tombstones (deleted_at set) — used by the sync
- * push so deletions are uploaded. Returns null only if the row truly doesn't exist.
- */
-export async function getLinkByIdIncludingDeleted(id: string): Promise<Link | null> {
-  return withDb(async (db) => {
+async function readLinkRaw(db: SQLite.SQLiteDatabase, id: string): Promise<Link | null> {
   const row = await db.getFirstAsync<Record<string, unknown>>('SELECT * FROM links WHERE id = ?', [id]);
   return row ? rowToLink(row) : null;
-  });
 }
 
-export async function getCollectionByIdIncludingDeleted(id: string): Promise<Collection | null> {
-  return withDb(async (db) => {
+async function readCollectionRaw(db: SQLite.SQLiteDatabase, id: string): Promise<Collection | null> {
   const row = await db.getFirstAsync<Record<string, unknown>>('SELECT * FROM collections WHERE id = ?', [id]);
   return row ? rowToCollection(row) : null;
-  });
 }
 
-/**
- * Upsert a link received from the cloud. Does NOT touch the outbox, so pulled
- * rows are never echoed back. The caller (sync engine) has already decided this
- * row wins by LWW. updated_at/deleted_at are the server-authoritative values.
- */
-export async function applyRemoteLink(link: Link): Promise<void> {
-  return withDb(async (db) => {
+async function writeRemoteLinkRaw(db: SQLite.SQLiteDatabase, link: Link, parkUrlKey = false): Promise<void> {
+  // notification_id is deliberately excluded from the ON CONFLICT SET
+  // clause (though still bound as NULL for a brand-new row's INSERT): it's
+  // an OS-local scheduled-notification identifier, meaningless on any
+  // device other than the one that scheduled it. A remote row's value
+  // refers to nothing here — same class of mistake as lastCheckedAt (plan
+  // §7.6) but worse, since overwriting it here would actively orphan
+  // whatever notification THIS device already has scheduled for this link.
+  //
+  // Two chained ON CONFLICT clauses (plan §7.2's url_key unique index):
+  // the first handles the normal case (this id already exists locally —
+  // update it). The second guards a real cross-device edge case the plan
+  // doesn't call out explicitly: two devices independently save the same
+  // URL while both offline (different ids, no server-side url_key
+  // constraint), each pushes fine, then each pulls the OTHER's row —
+  // without this second clause that INSERT/UPDATE would violate the LOCAL
+  // partial unique index and throw, breaking sync entirely over one
+  // duplicate. DO NOTHING here is the safe, conservative choice: no data is
+  // deleted anywhere (both rows still exist server-side), this device just
+  // keeps whichever row it already has for that URL instead of crashing.
+  // Verified empirically that SQLite resolves chained ON CONFLICT targets
+  // in sequence, including when the first clause's UPDATE is what creates
+  // the second conflict.
+  // parkUrlKey: store with a NULL url_key (outside the unique index) because a
+  // different live local row already holds this key. dedupeLinksInDb resolves
+  // the pair and restores the key on the survivor.
+  const urlKey = parkUrlKey ? null : canonicalUrlKey(link.url);
   await db.runAsync(
     `INSERT INTO links
-      (id, url, original_url, status, error_detail, title, description, domain,
+      (id, url, url_key, original_url, status, error_detail, title, description, domain,
        platform, platform_icon, image, favicon, created_at, last_checked_at, pinned, state, tags, author,
        ignored, collection_id, resurface_enabled, resurface_interval_idx, last_surfaced_at,
        next_resurface_at, reminder_choice, read_at, skip_resurface, notification_id, updated_at, deleted_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET
-       url=excluded.url, original_url=excluded.original_url, status=excluded.status, error_detail=excluded.error_detail,
-       title=excluded.title, description=excluded.description, domain=excluded.domain, platform=excluded.platform,
-       platform_icon=excluded.platform_icon, image=excluded.image, favicon=excluded.favicon, created_at=excluded.created_at,
-       last_checked_at=excluded.last_checked_at, pinned=excluded.pinned, state=excluded.state, tags=excluded.tags,
-       author=excluded.author, ignored=excluded.ignored, collection_id=excluded.collection_id,
-       resurface_enabled=excluded.resurface_enabled, resurface_interval_idx=excluded.resurface_interval_idx,
-       last_surfaced_at=excluded.last_surfaced_at, next_resurface_at=excluded.next_resurface_at,
-       reminder_choice=excluded.reminder_choice, read_at=excluded.read_at, skip_resurface=excluded.skip_resurface,
-       notification_id=excluded.notification_id, updated_at=excluded.updated_at, deleted_at=excluded.deleted_at`,
+       url=excluded.url, url_key=excluded.url_key, original_url=excluded.original_url, status=excluded.status,
+       error_detail=excluded.error_detail, title=excluded.title, description=excluded.description, domain=excluded.domain,
+       platform=excluded.platform, platform_icon=excluded.platform_icon, image=excluded.image, favicon=excluded.favicon,
+       created_at=excluded.created_at, last_checked_at=excluded.last_checked_at, pinned=excluded.pinned,
+       state=excluded.state, tags=excluded.tags, author=excluded.author, ignored=excluded.ignored,
+       collection_id=excluded.collection_id, resurface_enabled=excluded.resurface_enabled,
+       resurface_interval_idx=excluded.resurface_interval_idx, last_surfaced_at=excluded.last_surfaced_at,
+       next_resurface_at=excluded.next_resurface_at, reminder_choice=excluded.reminder_choice,
+       read_at=excluded.read_at, skip_resurface=excluded.skip_resurface,
+       updated_at=excluded.updated_at, deleted_at=excluded.deleted_at
+     ON CONFLICT(url_key) WHERE deleted_at IS NULL DO NOTHING`,
     [
-      link.id, link.url, link.originalUrl ?? null, link.status, link.errorDetail ?? null, link.title,
+      link.id, link.url, urlKey, link.originalUrl ?? null, link.status, link.errorDetail ?? null, link.title,
       link.description, link.domain, link.platform ?? null, null, link.image ?? null, link.favicon ?? null,
       link.createdAt, link.lastCheckedAt ?? null, link.pinned ? 1 : 0, link.state ?? 'unread',
       JSON.stringify(link.tags ?? []), link.author ?? null, link.ignored ? 1 : 0, link.collectionId ?? null,
       link.resurfaceEnabled ? 1 : 0, link.resurfaceIntervalIdx ?? -1, link.lastSurfacedAt ?? null,
       link.nextResurfaceAt ?? null, link.reminderChoice ?? null, link.readAt ?? null, link.skipResurface ? 1 : 0,
-      link.notificationId ?? null, link.updatedAt ?? nowIso(), link.deletedAt ?? null,
+      null, link.updatedAt ?? nowIso(), link.deletedAt ?? null,
     ]
   );
-  });
 }
 
-/** Upsert a collection received from the cloud. Does NOT touch the outbox. */
-export async function applyRemoteCollection(col: Collection): Promise<void> {
-  return withDb(async (db) => {
+async function writeRemoteCollectionRaw(db: SQLite.SQLiteDatabase, col: Collection): Promise<void> {
   await db.runAsync(
     `INSERT INTO collections (id, name, color, sort_order, created_at, updated_at, deleted_at)
      VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -1489,6 +2076,145 @@ export async function applyRemoteCollection(col: Collection): Promise<void> {
       col.createdAt, col.updatedAt ?? nowIso(), col.deletedAt ?? null,
     ]
   );
+}
+
+/**
+ * Seed the shared starter collections into a signed-in account that has none
+ * (not even tombstones — deleting every collection must stick). Called by the
+ * sync engine only after a successful full pull, so the account's real state
+ * is known first. The rows carry an EPOCH edit time, so any server-side
+ * version always wins over them. Returns true if it seeded.
+ */
+export async function seedDefaultCollectionsIfEmpty(): Promise<boolean> {
+  return withDb(async (db) => {
+    const count = await db.getFirstAsync<{ c: number }>('SELECT COUNT(*) as c FROM collections');
+    if ((count?.c ?? 0) > 0) return false;
+    await db.withTransactionAsync(async () => {
+      for (const d of defaultCollectionRecords()) {
+        await db.runAsync(
+          'INSERT OR IGNORE INTO collections (id, name, color, sort_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+          [d.id, d.name, d.color, d.sortOrder, d.createdAt, d.editedAt]
+        );
+        await enqueueOutbox(db, 'collection', d.id);
+      }
+    });
+    return true;
+  });
+}
+
+/**
+ * Read a link by id INCLUDING tombstones (deleted_at set) — used by the sync
+ * push so deletions are uploaded. Returns null only if the row truly doesn't exist.
+ */
+export async function getLinkByIdIncludingDeleted(id: string): Promise<Link | null> {
+  return withDb((db) => readLinkRaw(db, id));
+}
+
+export async function getCollectionByIdIncludingDeleted(id: string): Promise<Collection | null> {
+  return withDb((db) => readCollectionRaw(db, id));
+}
+
+const BATCH_READ_CHUNK = 500;
+
+/**
+ * Batched counterpart to getLinkByIdIncludingDeleted — one `WHERE id IN (...)`
+ * query per ~500 ids instead of one query per id. Used by the sync push
+ * (plan §8.2) to snapshot the whole outbox without N sequential round trips.
+ */
+export async function getLinksByIdsIncludingDeleted(ids: string[]): Promise<Map<string, Link>> {
+  if (ids.length === 0) return new Map();
+  return withDb(async (db) => {
+    const out = new Map<string, Link>();
+    for (let i = 0; i < ids.length; i += BATCH_READ_CHUNK) {
+      const chunk = ids.slice(i, i + BATCH_READ_CHUNK);
+      const ph = chunk.map(() => '?').join(',');
+      const rows = await db.getAllAsync<Record<string, unknown>>(`SELECT * FROM links WHERE id IN (${ph})`, chunk);
+      for (const row of rows) {
+        const link = rowToLink(row);
+        out.set(link.id, link);
+      }
+    }
+    return out;
+  });
+}
+
+export async function getCollectionsByIdsIncludingDeleted(ids: string[]): Promise<Map<string, Collection>> {
+  if (ids.length === 0) return new Map();
+  return withDb(async (db) => {
+    const out = new Map<string, Collection>();
+    for (let i = 0; i < ids.length; i += BATCH_READ_CHUNK) {
+      const chunk = ids.slice(i, i + BATCH_READ_CHUNK);
+      const ph = chunk.map(() => '?').join(',');
+      const rows = await db.getAllAsync<Record<string, unknown>>(`SELECT * FROM collections WHERE id IN (${ph})`, chunk);
+      for (const row of rows) {
+        const col = rowToCollection(row);
+        out.set(col.id, col);
+      }
+    }
+    return out;
+  });
+}
+
+/**
+ * Upsert a link received from the cloud. Does NOT touch the outbox, so pulled
+ * rows are never echoed back. The caller (sync engine) has already decided this
+ * row wins by LWW. updated_at/deleted_at are the server-authoritative values.
+ */
+export async function applyRemoteLink(link: Link): Promise<void> {
+  return withDb((db) => writeRemoteLinkRaw(db, link));
+}
+
+/** Upsert a collection received from the cloud. Does NOT touch the outbox. */
+export async function applyRemoteCollection(col: Collection): Promise<void> {
+  return withDb((db) => writeRemoteCollectionRaw(db, col));
+}
+
+/**
+ * Batched counterpart to applying rows one at a time via applyRemoteLink —
+ * one transaction for the whole batch instead of one getLinkById +
+ * applyRemoteLink round trip per row (plan §8.2). Still LWW-guarded per row,
+ * same rule as syncEngine.ts's applyRow: a row only overwrites the local
+ * copy when it's at least as new. Returns the ids that were actually
+ * applied (skipped ids had a newer local copy).
+ */
+export async function applyRemoteLinksBatch(links: Link[]): Promise<string[]> {
+  if (links.length === 0) return [];
+  return withDb(async (db) => {
+    const applied: string[] = [];
+    await db.withTransactionAsync(async () => {
+      for (const link of links) {
+        const local = await readLinkRaw(db, link.id);
+        if (!remoteWins(link, local)) continue;
+        let park = false;
+        if (!link.deletedAt) {
+          const clash = await db.getFirstAsync<{ id: string }>(
+            'SELECT id FROM links WHERE url_key = ? AND deleted_at IS NULL AND id <> ?',
+            [canonicalUrlKey(link.url), link.id]
+          );
+          park = !!clash;
+        }
+        await writeRemoteLinkRaw(db, link, park);
+        applied.push(link.id);
+      }
+    });
+    return applied;
+  });
+}
+
+export async function applyRemoteCollectionsBatch(cols: Collection[]): Promise<string[]> {
+  if (cols.length === 0) return [];
+  return withDb(async (db) => {
+    const applied: string[] = [];
+    await db.withTransactionAsync(async () => {
+      for (const col of cols) {
+        const local = await readCollectionRaw(db, col.id);
+        if (remoteWins(col, local)) {
+          await writeRemoteCollectionRaw(db, col);
+          applied.push(col.id);
+        }
+      }
+    });
+    return applied;
   });
 }
 

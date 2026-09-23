@@ -18,7 +18,7 @@ export default function SearchPill({ value, onChangeText, onCancel, onSubmitEdit
     <View
       style={{
         marginHorizontal: 16,
-        marginBottom: 16,
+        marginBottom: 8,
         flexDirection: 'row',
         alignItems: 'center',
         gap: 10,

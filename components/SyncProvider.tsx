@@ -12,30 +12,52 @@ import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 import { REALTIME_SUBSCRIBE_STATES, type RealtimePostgresChangesPayload } from '@supabase/supabase-js';
 import { supabase } from '../utils/supabase';
-import { runSync, applyRealtimeRow, type Table } from '../utils/sync/syncEngine';
+import { runSync, applyRealtimeRow, getRetryDelayMs, type Table } from '../utils/sync/syncEngine';
+import { setOutboxPushHandler } from '../utils/db';
 
-// Realtime + app-foreground + reconnect cover the real gaps (see below), so
-// this is a rare safety net only — not the primary sync path.
-const SYNC_INTERVAL_MS = 10 * 60_000;
+// Safety-net timer, not the primary sync path: realtime, foreground and
+// reconnect cover the real gaps. While the realtime channel is healthy it only
+// needs to catch a silently stalled stream; while it's down it is the only
+// catch-up, so it runs often. Never sooner than the failure backoff.
+const SAFETY_NET_REALTIME_UP_MS = 5 * 60_000;
+const SAFETY_NET_REALTIME_DOWN_MS = 45_000;
 
 export function SyncProvider() {
   const userIdRef = useRef<string | null>(null);
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const realtimeUpRef = useRef(false);
 
   useEffect(() => {
+    // Push local edits/deletes promptly. db.ts enqueues them to the outbox and
+    // calls this (debounced); we run a full sync for the current user so the
+    // change reaches other devices in ~1s instead of waiting on the interval.
+    setOutboxPushHandler(() => {
+      const uid = userIdRef.current;
+      if (uid) runSync(uid).catch(() => {});
+    });
+
     const stopLoop = () => {
-      if (intervalRef.current) {
-        clearInterval(intervalRef.current);
-        intervalRef.current = null;
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
       }
+    };
+
+    const scheduleNext = (uid: string) => {
+      stopLoop();
+      // Channel teardown on sign-out reports CLOSED; don't revive a loop for a
+      // user who is no longer signed in.
+      if (userIdRef.current !== uid) return;
+      const base = realtimeUpRef.current ? SAFETY_NET_REALTIME_UP_MS : SAFETY_NET_REALTIME_DOWN_MS;
+      timerRef.current = setTimeout(() => {
+        runSync(uid).catch(() => {}).finally(() => scheduleNext(uid));
+      }, Math.max(base, getRetryDelayMs()));
     };
 
     const startLoop = (uid: string) => {
       stopLoop();
       runSync(uid).catch(() => {});
-      intervalRef.current = setInterval(() => {
-        runSync(uid).catch(() => {});
-      }, SYNC_INTERVAL_MS);
+      scheduleNext(uid);
     };
 
     let channel: ReturnType<typeof supabase.channel> | null = null;
@@ -66,7 +88,7 @@ export function SyncProvider() {
           fullResync();
           return;
         }
-        const row = payload.new as { id: string; data: unknown; updated_at: string; deleted_at: string | null };
+        const row = payload.new as { id: string; data: unknown; updated_at: string; deleted_at: string | null; edited_at?: string | null };
         applyRealtimeRow(table, row).catch(fullResync);
       };
 
@@ -95,7 +117,11 @@ export function SyncProvider() {
             status === REALTIME_SUBSCRIBE_STATES.CLOSED
           ) {
             hadDrop = true;
-          } else if (status === REALTIME_SUBSCRIBE_STATES.SUBSCRIBED && hadDrop) {
+            realtimeUpRef.current = false;
+            scheduleNext(uid);
+          } else if (status === REALTIME_SUBSCRIBE_STATES.SUBSCRIBED) {
+            realtimeUpRef.current = true;
+            if (!hadDrop) return;
             // Reconnected after a drop — catch up on whatever we missed
             // while disconnected, right away instead of waiting on the
             // safety-net timer.
@@ -116,8 +142,21 @@ export function SyncProvider() {
       }
     };
 
-    supabase.auth.getSession().then(({ data }) => onUser(data.session?.user?.id ?? null));
+    // Authorize the Realtime socket with the user's access token. Without this,
+    // the socket connects as the anon role and RLS-filtered postgres_changes can
+    // be dropped or lag; with it, foreground realtime is delivered promptly so
+    // two open devices update near-instantly (and we never need a push wake for
+    // the both-foreground case). Re-applied on every token refresh.
+    const applyRealtimeAuth = (token: string | null) => {
+      supabase.realtime.setAuth(token ?? undefined);
+    };
+
+    supabase.auth.getSession().then(({ data }) => {
+      applyRealtimeAuth(data.session?.access_token ?? null);
+      onUser(data.session?.user?.id ?? null);
+    });
     const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
+      applyRealtimeAuth(session?.access_token ?? null);
       onUser(session?.user?.id ?? null);
     });
 
@@ -127,6 +166,7 @@ export function SyncProvider() {
     });
 
     return () => {
+      setOutboxPushHandler(null);
       sub.subscription.unsubscribe();
       appStateSub.remove();
       teardownChannel();

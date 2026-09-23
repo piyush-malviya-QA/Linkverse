@@ -9,6 +9,7 @@ import {
   getNavigationHeaders,
 } from './userAgentManager';
 import { assertSafeUrl, UnsafeUrlError } from './urlSafety';
+import { recordRequest } from './perf';
 import { log } from './sentry';
 
 export interface BrowserFetchOptions {
@@ -70,6 +71,7 @@ export async function browserFetch(
       followRedirects: opts.followRedirects ?? true,
     };
     const result = await BrowserFetchNative.fetch(nativeOpts);
+    recordRequest(result.body.length);
     log('[browserFetch] protocol:', result.negotiatedProtocol, 'url:', url);
     return result;
   }
@@ -83,6 +85,17 @@ export function preConnect(url: string): void {
     BrowserFetchNative.preConnect(url).catch(() => {});
   }
   // Node/test fallback: no-op
+}
+
+/** Fire-and-forget: touches the lazily-built Cronet engine so its
+ * construction cost is paid at app/share-activity startup instead of in
+ * front of the first real save. Safe to call multiple times — the engine is
+ * `by lazy` on the native side, so every call after the first is a no-op. */
+export function warmUpFetchEngine(): void {
+  if (NATIVE_AVAILABLE && BrowserFetchNative && typeof BrowserFetchNative.warmUp === 'function') {
+    BrowserFetchNative.warmUp().catch(() => {});
+  }
+  // Node/test fallback, and iOS (no module yet): no-op
 }
 
 // ── Node / fallback adapter ─────────────────────────────────────────────────
@@ -137,12 +150,17 @@ async function nodeFetchAdapter(
       try { reader.releaseLock(); } catch { /* already aborted */ }
     }
 
+    recordRequest(body.length);
     return {
       status: response.status,
       finalUrl: response.url || url,
       headers: respHeaders,
       body,
       negotiatedProtocol: '',
+      // TextDecoder above always decodes as UTF-8 — this adapter is Node/test
+      // only (see the module doc comment), so it never sees the charset bug
+      // the native Kotlin path fixes.
+      charset: 'UTF-8',
     };
   } finally {
     clearTimeout(timer);

@@ -3,6 +3,7 @@ import { saveLinkWithDuplicateCheck, getDistinctTags, getCollectionById, findByU
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Clipboard from 'expo-clipboard';
 import { scheduleLinkReminder } from '../utils/notificationScheduler';
+import { syncNow } from '../utils/sync/syncEngine';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -330,6 +331,8 @@ export default function AddLink() {
       if (globalRemindersEnabled !== 'false' && resurfaceEnabled && linkToSave.resurfaceEnabled && linkToSave.nextResurfaceAt) {
         scheduleLinkReminder(linkToSave).catch(() => {});
       }
+      syncNow().catch(() => {});
+      AsyncStorage.setItem('lv:pending_share_sync', '1').catch(() => {});
       clearAll();
       router.back();
     } catch (err) {

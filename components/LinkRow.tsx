@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { memo, useRef, useState } from 'react';
 import { Dimensions, View, Text, TouchableOpacity } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
@@ -32,7 +32,7 @@ interface Props {
   selected?: boolean;
 }
 
-export default function LinkRow({
+function LinkRow({
   link, onPress, onOpen, onPin, onArchive, onShare, onDelete,
   onMarkDone, onReplay, onSnooze, isPinned, selected,
 }: Props) {
@@ -77,12 +77,22 @@ export default function LinkRow({
       setMenuOpen(false);
       return;
     }
+    // Always open the menu. Positioning (up/down) is a secondary refinement
+    // that must never block the menu from appearing at all — if measureInWindow
+    // never calls back (ref not ready, timing edge case, etc.) the menu should
+    // still show using the default downward placement instead of doing nothing.
+    setMenuOpen(true);
     dotsRef.current?.measureInWindow((_x, y, _width, height) => {
       const screenHeight = Dimensions.get('window').height;
       const menuHeight = actions.length * MENU_ITEM_HEIGHT + 2;
-      const spaceBelow = screenHeight - insets.bottom - TAB_BAR_HEIGHT - (y + height);
+      // Note: TAB_BAR_HEIGHT is subtracted unconditionally even on screens
+      // that don't render the tab bar (e.g. resurface.tsx, a stack-pushed
+      // screen). That can under-estimate space and pick "openUpward" when
+      // it isn't needed. Not fixed here — flooring at 0 just guards against
+      // a negative comparison value; a real fix needs a prop telling this
+      // component whether the tab bar is present on the current screen.
+      const spaceBelow = Math.max(0, screenHeight - insets.bottom - TAB_BAR_HEIGHT - (y + height));
       setOpenUpward(spaceBelow < menuHeight);
-      setMenuOpen(true);
     });
   }
 
@@ -134,6 +144,7 @@ export default function LinkRow({
         }}>
           <Image
             source={imageSource(faviconUri!)}
+            recyclingKey={link.id}
             style={{ width: 26, height: 26 }}
             contentFit="contain"
             onError={() => setFaviconError(true)}
@@ -198,3 +209,23 @@ export default function LinkRow({
     </TouchableOpacity>
   );
 }
+
+// Every caller (index.tsx, search.tsx, resurface.tsx, collection/[id].tsx,
+// LinkCard.tsx) passes freshly-created onPress/onPin/onArchive/etc. closures
+// on every render — a plain React.memo's default shallow-prop comparison
+// would see those as "changed" every time regardless and re-render anyway.
+// Those callbacks are behaviorally equivalent across renders (they all
+// resolve to "call the handler for this link.id" through a stable ref in
+// every caller), so this comparator deliberately ignores them and only
+// compares what actually changes this row's rendered output: `link` itself
+// — callers only ever give a link a new object identity when one of its
+// fields actually changed (see index.tsx/search.tsx's setLinks/setFiltered
+// updaters, which reuse the same reference for every unaffected row) — plus
+// the two other props read directly for rendering.
+function propsAreEqual(prev: Props, next: Props): boolean {
+  return prev.link === next.link
+    && prev.isPinned === next.isPinned
+    && prev.selected === next.selected;
+}
+
+export default memo(LinkRow, propsAreEqual);

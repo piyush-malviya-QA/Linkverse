@@ -20,13 +20,6 @@ export default function ProfileCard({ name, email, badge }: Props) {
 
   return (
     <View style={{ paddingHorizontal: 16, paddingVertical: 20, overflow: 'hidden' }}>
-      {/* Violet glow blob behind avatar */}
-      <View style={{
-        position: 'absolute', top: 6, left: 16, width: 80, height: 80,
-        backgroundColor: 'rgba(124,58,237,0.18)',
-        borderRadius: 40,
-      }} />
-
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
         <LinearGradient
           colors={['#7C3AED', '#A855F7']}

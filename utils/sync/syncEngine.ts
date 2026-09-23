@@ -1,31 +1,55 @@
-// Mobile sync engine — local-first, server-readable rows, per-record LWW.
+// Mobile sync engine: local-first, server-readable rows, per-record LWW.
 //
 // runSync(userId): pull remote changes since the last cursor, then push the
-// local outbox. Each record is stored as a plaintext JSON blob in the server's
-// `data` column; the Supabase database (RLS + row ownership) is what keeps a
-// user's rows private. Conflict resolution is Last-Write-Wins on the
-// server-stamped `updated_at`.
+// local outbox, via the sync_pull / sync_push RPCs. Records are plaintext JSON
+// in the server's `data` column; RLS keeps a user's rows private.
+//
+// Two clocks:
+//   * server updated_at: stamped on every real server write; only the pull
+//     cursor. Never compared across devices.
+//   * edited_at: when the record was last edited on some device (skew-
+//     corrected). The conflict clock, enforced server-side by sync_push and
+//     locally by contract.remoteWins. Locally it lives in the `updated_at`
+//     column, which every local writer already stamps with the edit time;
+//     remote applies store the row's edited_at there too.
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { supabase } from '../supabase';
+import { Platform } from 'react-native';
+import * as Device from 'expo-device';
+import { supabase, setDeviceIdHeader } from '../supabase';
 import { getAppId } from '../idGenerator';
+import { setClockSkewMs } from '../clockSkew';
+import { capture } from '../sentry';
 import {
   getOutboxEntries,
   removeOutboxEntries,
-  getLinkByIdIncludingDeleted,
-  getCollectionByIdIncludingDeleted,
-  applyRemoteLink,
-  applyRemoteCollection,
+  getLinksByIdsIncludingDeleted,
+  getCollectionsByIdsIncludingDeleted,
+  applyRemoteLinksBatch,
+  applyRemoteCollectionsBatch,
   seedOutboxFromLocal,
+  seedDefaultCollectionsIfEmpty,
   dedupeLinksByUrl,
   type OutboxEntry,
 } from '../db';
 import type { Link, Collection } from '../../interfaces/interfaces';
+import {
+  SYNC_PAGE,
+  advanceCursor,
+  backoffMs,
+  chunk,
+  parseCursor,
+  type Cursor,
+} from './contract';
 
-const PAGE = 200;
-const EPOCH = '1970-01-01T00:00:00.000Z';
-const cursorKey = (userId: string, table: string) => `lv-pullcursor-${userId}-${table}`;
+const HEARTBEAT_INTERVAL_MS = 10 * 60_000;
+
+const cursorKey = (userId: string, table: Table) => `lv-pullcursor-${userId}-${table}`;
 const migratedKey = (userId: string) => `lv-migrated-${userId}`;
+const defaultsKey = (userId: string) => `lv-defaults-checked-${userId}`;
+// One-time full re-pull for devices that hit the old strict-`>` cursor tie bug
+// (rows sharing one updated_at past the first page were skipped forever).
+const repullKey = (userId: string) => `lv-cursor-repull-v1-${userId}`;
 
 export type Table = 'links' | 'collections';
 
@@ -34,65 +58,122 @@ interface RemoteRow {
   data: Link | Collection;
   updated_at: string;
   deleted_at: string | null;
+  edited_at?: string | null;
 }
 
-interface UploadRow {
-  id: string;
-  user_id: string;
-  data: Link | Collection;
-  deleted_at: string | null;
+interface PullResponse {
+  links: RemoteRow[];
+  collections: RemoteRow[];
+  limit: number;
+  server_now: string;
 }
 
+// ── Observable sync status ──────────────────────────────────────────────────
+// 'synced' is the resting "up to date" state; 'idle' means "hasn't run yet".
+export type SyncState = 'idle' | 'syncing' | 'synced' | 'error';
+let syncState: SyncState = 'idle';
+const syncStateListeners = new Set<(s: SyncState) => void>();
+
+function setSyncState(next: SyncState): void {
+  if (next === syncState) return;
+  syncState = next;
+  syncStateListeners.forEach((fn) => fn(next));
+}
+
+export function getSyncState(): SyncState {
+  return syncState;
+}
+
+/** Subscribe to sync-state changes. Returns an unsubscribe function. */
+export function subscribeSyncState(fn: (s: SyncState) => void): () => void {
+  syncStateListeners.add(fn);
+  return () => {
+    syncStateListeners.delete(fn);
+  };
+}
+
+// ── Scheduling state ────────────────────────────────────────────────────────
 let syncing = false;
+let rerunRequested = false;
+let consecutiveFailures = 0;
+let lastHeartbeatAt = 0;
 
-const ms = (iso: string | undefined): number => {
-  if (!iso) return 0;
-  const t = Date.parse(iso);
-  return isNaN(t) ? 0 : t;
-};
+// Rows this device just pushed come straight back on the next pull (their
+// server updated_at is past our cursor). They are already applied from the
+// push response, so the pull skips exact echoes instead of re-writing them,
+// re-running dedup and sending a heartbeat for nothing.
+const recentEchoes = new Set<string>();
+const echoKey = (table: Table, r: RemoteRow) => `${table}|${r.id}|${r.edited_at ?? ''}|${r.deleted_at ?? ''}`;
+const MAX_ECHOES = 5_000;
 
-/** Pull-then-push one full cycle for the given user. */
-export async function runSync(userId: string): Promise<{ ok: boolean; reason?: string }> {
-  if (syncing) return { ok: false, reason: 'busy' };
-  syncing = true;
-  try {
-    // First sync for this user: seed the outbox with all pre-existing local
-    // records so a library that predates sync gets uploaded.
-    if (!(await AsyncStorage.getItem(migratedKey(userId)))) {
-      await seedOutboxFromLocal();
-      await AsyncStorage.setItem(migratedKey(userId), '1');
-    }
-    const linksChanged = await pullTable('links', userId);
-    await pullTable('collections', userId);
-    // Dedup is a full-table scan — only worth running when a link actually
-    // came in. Most cycles pull zero rows, so this skips it most of the time.
-    if (linksChanged) await dedupeLinksByUrl();
-    await pushOutbox(userId);
-    await reportDeviceSynced(userId);
-    return { ok: true };
-  } catch (e) {
-    return { ok: false, reason: (e as Error).message };
-  } finally {
-    syncing = false;
-  }
+/** How long timer-driven retries should wait (0 when healthy). User-driven
+ * triggers (foreground, edits, realtime reconnect) ignore this. */
+export function getRetryDelayMs(): number {
+  return backoffMs(consecutiveFailures);
 }
 
 /**
- * Best-effort heartbeat: record that this device is caught up as of now, so
- * other devices (or a settings screen) can tell if everyone is in sync.
- * Never throws — a failed heartbeat write must not fail the sync itself.
+ * Pull-then-push for the given user. A call that arrives while a cycle is in
+ * flight is not dropped: it marks a re-run, and the in-flight call runs one
+ * more cycle before returning, so an edit made mid-sync goes out right away.
  */
-async function reportDeviceSynced(userId: string): Promise<void> {
+export async function runSync(userId: string): Promise<{ ok: boolean; reason?: string }> {
+  if (syncing) {
+    rerunRequested = true;
+    return { ok: true, reason: 'queued' };
+  }
+  syncing = true;
+  setSyncState('syncing');
+  let result: { ok: boolean; reason?: string } = { ok: true };
   try {
-    const deviceId = await getAppId();
-    await supabase
-      .from('device_sync_state')
-      .upsert(
-        { user_id: userId, device_id: deviceId, last_synced_at: new Date().toISOString() },
-        { onConflict: 'user_id,device_id' },
-      );
-  } catch {
-    // Non-fatal — sync itself already succeeded by the time this runs.
+    do {
+      rerunRequested = false;
+      try {
+        await runCycle(userId);
+        consecutiveFailures = 0;
+        result = { ok: true };
+      } catch (e) {
+        consecutiveFailures++;
+        result = { ok: false, reason: (e as Error).message };
+        capture(e, { domain: 'sync', extra: { failures: consecutiveFailures } });
+        break;
+      }
+    } while (rerunRequested);
+  } finally {
+    syncing = false;
+  }
+  setSyncState(result.ok ? 'synced' : 'error');
+  return result;
+}
+
+async function runCycle(userId: string): Promise<void> {
+  setDeviceIdHeader(await getAppId());
+
+  // First sync for this user: queue every pre-existing local record so a
+  // library that predates sync gets uploaded.
+  if (!(await AsyncStorage.getItem(migratedKey(userId)))) {
+    await seedOutboxFromLocal();
+    await AsyncStorage.setItem(migratedKey(userId), '1');
+  }
+  if (!(await AsyncStorage.getItem(repullKey(userId)))) {
+    await AsyncStorage.multiRemove([cursorKey(userId, 'links'), cursorKey(userId, 'collections')]);
+    await AsyncStorage.setItem(repullKey(userId), '1');
+  }
+
+  const pulled = await pull(userId);
+  if (pulled.linksApplied) await dedupeLinksByUrl();
+
+  // The account's real state is known only after a complete pull; seed the
+  // starter collections then, and only for an account that has none.
+  if (!(await AsyncStorage.getItem(defaultsKey(userId)))) {
+    await seedDefaultCollectionsIfEmpty();
+    await AsyncStorage.setItem(defaultsKey(userId), '1');
+  }
+
+  const pushed = await pushOutbox();
+
+  if (pulled.rows + pushed > 0 || Date.now() - lastHeartbeatAt > HEARTBEAT_INTERVAL_MS) {
+    await reportDeviceSynced(userId);
   }
 }
 
@@ -104,118 +185,185 @@ export async function syncNow(): Promise<{ ok: boolean; reason?: string }> {
   return runSync(userId);
 }
 
-/** Returns true if at least one row was actually applied (used to decide whether dedup is worth running). */
-async function pullTable(table: Table, userId: string): Promise<boolean> {
-  let cursor = (await AsyncStorage.getItem(cursorKey(userId, table))) || EPOCH;
-  let appliedAny = false;
-  for (;;) {
-    const { data, error } = await supabase
-      .from(table)
-      .select('id, data, updated_at, deleted_at')
-      .eq('user_id', userId)
-      .gt('updated_at', cursor)
-      .order('updated_at', { ascending: true })
-      .limit(PAGE);
-    if (error) throw error;
-    const rows = (data ?? []) as RemoteRow[];
-    for (const row of rows) {
-      if (await applyRow(table, row)) appliedAny = true;
-      if (ms(row.updated_at) > ms(cursor)) cursor = row.updated_at;
-    }
-    await AsyncStorage.setItem(cursorKey(userId, table), cursor);
-    if (rows.length < PAGE) break;
-  }
-  return appliedAny;
+// ── Pull ────────────────────────────────────────────────────────────────────
+
+async function loadCursor(userId: string, table: Table): Promise<Cursor> {
+  return parseCursor(await AsyncStorage.getItem(cursorKey(userId, table)));
 }
 
-/** Returns true if the row was actually written locally (false if skipped: malformed, or local copy already newer). */
-async function applyRow(table: Table, row: RemoteRow): Promise<boolean> {
-  const record = row.data;
-  if (!record || typeof record !== 'object') {
-    // Malformed / empty payload — skip, don't fail the sync.
-    return false;
-  }
-  // Server columns are authoritative for the sync metadata.
-  record.updatedAt = row.updated_at;
-  record.deletedAt = row.deleted_at ?? undefined;
+async function pull(userId: string): Promise<{ rows: number; linksApplied: boolean }> {
+  let links = await loadCursor(userId, 'links');
+  let collections = await loadCursor(userId, 'collections');
+  let rows = 0;
+  let linksApplied = false;
+  let skewMeasured = false;
 
-  if (table === 'links') {
-    const local = await getLinkByIdIncludingDeleted(record.id);
-    if (!local || ms(row.updated_at) >= ms(local.updatedAt ?? local.createdAt)) {
-      await applyRemoteLink(record as Link);
-      return true;
+  for (;;) {
+    const t0 = Date.now();
+    const { data, error } = await supabase.rpc('sync_pull', {
+      p_cursor: { links, collections },
+      p_limit: SYNC_PAGE,
+    });
+    const t1 = Date.now();
+    if (error) throw error;
+    const page = data as PullResponse;
+
+    if (!skewMeasured) {
+      // server_now is the transaction time, so compare it with the request
+      // midpoint: error is bounded by about half the round trip.
+      const serverMs = Date.parse(page.server_now);
+      if (!isNaN(serverMs)) await setClockSkewMs(serverMs - (t0 + t1) / 2);
+      skewMeasured = true;
     }
-    return false;
-  } else {
-    const local = await getCollectionByIdIncludingDeleted(record.id);
-    if (!local || ms(row.updated_at) >= ms(local.updatedAt ?? local.createdAt)) {
-      await applyRemoteCollection(record as Collection);
-      return true;
-    }
-    return false;
+
+    // Collections before links: a link may reference a collection that
+    // arrives in the same page.
+    const freshCols = dropEchoes('collections', page.collections);
+    const freshLinks = dropEchoes('links', page.links);
+    await applyRows('collections', freshCols);
+    if (await applyRows('links', freshLinks)) linksApplied = true;
+    rows += freshLinks.length + freshCols.length;
+
+    // The cursor is persisted only after the rows are committed locally, so a
+    // crash between the two re-fetches a page instead of skipping one.
+    links = advanceCursor(links, page.links);
+    collections = advanceCursor(collections, page.collections);
+    await AsyncStorage.multiSet([
+      [cursorKey(userId, 'links'), JSON.stringify(links)],
+      [cursorKey(userId, 'collections'), JSON.stringify(collections)],
+    ]);
+
+    if (page.links.length < page.limit && page.collections.length < page.limit) break;
   }
+  return { rows, linksApplied };
+}
+
+function dropEchoes(table: Table, rows: RemoteRow[]): RemoteRow[] {
+  if (recentEchoes.size === 0) return rows;
+  return rows.filter((r) => !recentEchoes.delete(echoKey(table, r)));
+}
+
+/** Server row → local record. edited_at becomes the local updatedAt (the
+ * conflict clock); server columns are authoritative for sync metadata. */
+function toRecord(row: RemoteRow): (Link | Collection) | null {
+  const record = row.data;
+  if (!record || typeof record !== 'object') return null;
+  record.updatedAt = row.edited_at ?? row.updated_at;
+  record.deletedAt = row.deleted_at ?? undefined;
+  return record;
+}
+
+/** Applies server rows (LWW-guarded per row). True if any row was written. */
+async function applyRows(table: Table, rows: RemoteRow[]): Promise<boolean> {
+  const records = rows.map(toRecord).filter((r): r is Link | Collection => r !== null);
+  if (records.length === 0) return false;
+  const applied = table === 'links'
+    ? await applyRemoteLinksBatch(records as Link[])
+    : await applyRemoteCollectionsBatch(records as Collection[]);
+  return applied.length > 0;
 }
 
 /**
- * Apply a single row handed to us directly by the realtime channel's event
- * payload (INSERT/UPDATE carry the full new row). Skips the network round
- * trip a full pullTable() would need. Safe to call even if the row was
- * already applied elsewhere — applyRow() is idempotent (LWW-checked).
+ * Apply a single row delivered by the realtime channel (INSERT/UPDATE carry
+ * the full new row), skipping a network round trip. Idempotent and
+ * LWW-guarded, so it is safe if the same row also arrives via a pull.
  */
 export async function applyRealtimeRow(
   table: Table,
-  row: { id: string; data: unknown; updated_at: string; deleted_at: string | null },
+  row: { id: string; data: unknown; updated_at: string; deleted_at: string | null; edited_at?: string | null },
 ): Promise<boolean> {
-  return applyRow(table, row as RemoteRow);
+  return applyRows(table, [row as RemoteRow]);
 }
 
-async function pushOutbox(userId: string): Promise<void> {
+// ── Push ────────────────────────────────────────────────────────────────────
+
+async function pushOutbox(): Promise<number> {
   const entries = await getOutboxEntries();
-  if (entries.length === 0) return;
-  await pushKind('links', entries.filter(e => e.kind === 'link'), userId, getLinkByIdIncludingDeleted);
-  await pushKind('collections', entries.filter(e => e.kind === 'collection'), userId, getCollectionByIdIncludingDeleted);
+  if (entries.length === 0) return 0;
+  // Collections first: sync_push drops a link's collectionId when that
+  // collection doesn't exist server-side yet.
+  const cols = await pushKind('collections', entries.filter((e) => e.kind === 'collection'), getCollectionsByIdsIncludingDeleted);
+  const links = await pushKind('links', entries.filter((e) => e.kind === 'link'), getLinksByIdsIncludingDeleted);
+  return cols + links;
 }
 
 async function pushKind(
   table: Table,
   entries: OutboxEntry[],
-  userId: string,
-  read: (id: string) => Promise<Link | Collection | null>,
-): Promise<void> {
-  if (entries.length === 0) return;
+  readBatch: (ids: string[]) => Promise<Map<string, Link | Collection>>,
+): Promise<number> {
+  if (entries.length === 0) return 0;
+  const records = await readBatch(entries.map((e) => e.id));
 
-  const payload: UploadRow[] = [];
-  const present: OutboxEntry[] = [];
-  const missing: OutboxEntry[] = [];
-
-  for (const e of entries) {
-    const rec = await read(e.id);
-    if (!rec) {
-      missing.push(e);
-      continue;
-    }
-    payload.push({
-      id: rec.id,
-      user_id: userId,
-      data: rec,
-      deleted_at: rec.deletedAt ?? null,
-    });
-    present.push(e);
-  }
-
+  const missing = entries.filter((e) => !records.has(e.id));
   if (missing.length) await removeOutboxEntries(missing);
-  if (payload.length === 0) return;
 
-  const { data, error } = await supabase
-    .from(table)
-    .upsert(payload, { onConflict: 'user_id,id' })
-    .select('id, data, updated_at, deleted_at');
-  if (error) throw error;
-
-  // Reflect the server-stamped updated_at back into local rows so they're no
-  // longer considered dirty, then clear them from the outbox.
-  for (const row of (data ?? []) as RemoteRow[]) {
-    await applyRow(table, row);
+  let pushed = 0;
+  // Each chunk is committed (server rows applied locally, outbox entries
+  // cleared) before the next is sent, so a failure part-way loses nothing
+  // that already reached the server.
+  for (const batch of chunk(entries.filter((e) => records.has(e.id)), SYNC_PAGE)) {
+    const payload = batch.map((e) => {
+      const rec = records.get(e.id)!;
+      // notificationId is an OS-local scheduled-notification id: meaningless
+      // on any other device, so it never leaves this one.
+      const data = 'notificationId' in rec ? { ...rec, notificationId: undefined } : rec;
+      return {
+        id: rec.id,
+        data,
+        deleted_at: rec.deletedAt ?? null,
+        edited_at: rec.updatedAt ?? rec.createdAt,
+      };
+    });
+    const { data, error } = await supabase.rpc('sync_push', { p_table: table, p_rows: payload });
+    if (error) throw error;
+    // The server returns its current row for every id sent, whether ours won
+    // or not; adopting it converges this device. A local edit made after the
+    // snapshot above is newer, so remoteWins keeps it, and the outbox seq
+    // guard keeps its entry queued.
+    const serverRows = (data ?? []) as RemoteRow[];
+    await applyRows(table, serverRows);
+    if (recentEchoes.size > MAX_ECHOES) recentEchoes.clear();
+    for (const r of serverRows) recentEchoes.add(echoKey(table, r));
+    await removeOutboxEntries(batch);
+    pushed += batch.length;
   }
-  await removeOutboxEntries(present);
+  return pushed;
+}
+
+// ── Heartbeat ───────────────────────────────────────────────────────────────
+
+/**
+ * Best-effort: record that this device is caught up, for the sync-status
+ * screen. Throttled by the caller. Never throws.
+ */
+async function reportDeviceSynced(userId: string): Promise<void> {
+  try {
+    const deviceId = await getAppId();
+    const { error } = await supabase
+      .from('device_sync_state')
+      .upsert(
+        {
+          user_id: userId,
+          device_id: deviceId,
+          device_name: deviceLabel(),
+          last_synced_at: new Date().toISOString(),
+        },
+        { onConflict: 'user_id,device_id' },
+      );
+    if (!error) lastHeartbeatAt = Date.now();
+  } catch {
+    // Non-fatal: the sync itself already succeeded.
+  }
+}
+
+/** Human-readable device name for the heartbeat: the OS-assigned name when
+ * available, else model + platform. */
+function deviceLabel(): string {
+  const os = Platform.OS === 'ios' ? 'iOS' : Platform.OS === 'android' ? 'Android' : Platform.OS;
+  const name = Device.deviceName?.trim();
+  if (name) return name;
+  const model = Device.modelName?.trim();
+  if (model) return `${model} · ${os}`;
+  return `Linkverse app · ${os}`;
 }

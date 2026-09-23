@@ -6,12 +6,14 @@
 // "Caught up" is a freshness check, not a strict timestamp comparison: we
 // deliberately avoid comparing this device's clock to the server's clock for
 // equality (clock skew makes that unreliable). Instead, a device counts as
-// up to date if it has reported within FRESH_WINDOW_MS. The background
-// safety-net poll runs every 10 minutes (see SyncProvider.tsx), so the
-// window is set a little past that to give it room to land.
+// up to date if it has reported within FRESH_WINDOW_MS. A foregrounded device
+// heartbeats often (realtime + a ~45s safety-net poll, see SyncProvider.tsx),
+// but a backgrounded/closed one doesn't heartbeat at all, so the window is
+// kept generous to avoid flagging a device that was simply put away.
 
 import { useCallback, useEffect, useState } from 'react';
 import { View, Text, ActivityIndicator, TouchableOpacity } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../hooks/useTheme';
 import { supabase } from '../utils/supabase';
@@ -20,11 +22,21 @@ import SettingsCard from './SettingsCard';
 
 interface DeviceSyncRow {
   device_id: string;
+  device_name: string | null;
   last_synced_at: string;
 }
 
 const FRESH_WINDOW_MS = 15 * 60_000;
 const UP_TO_DATE_COLOR = '#10B981';
+
+// Phone vs. desktop glyph, inferred from the stored device name. Mobile app
+// heartbeats carry an OS device name ("… iPhone") or "Linkverse app · iOS/Android";
+// the extension carries "<browser> · <os>". Anything unrecognised falls back to
+// a generic desktop icon.
+function iconForDeviceName(name: string | null): keyof typeof Ionicons.glyphMap {
+  if (name && /iphone|ipad|android|linkverse app|phone/i.test(name)) return 'phone-portrait-outline';
+  return 'desktop-outline';
+}
 
 function relativeTime(iso: string): string {
   const then = new Date(iso).getTime();
@@ -53,7 +65,7 @@ export default function SyncStatus() {
     // RLS already scopes this to the signed-in user's own rows.
     const { data, error } = await supabase
       .from('device_sync_state')
-      .select('device_id, last_synced_at')
+      .select('device_id, device_name, last_synced_at')
       .order('last_synced_at', { ascending: false });
     if (error) {
       setPhase('error');
@@ -92,6 +104,8 @@ export default function SyncStatus() {
         rows.map((r, idx) => {
           const isCurrent = r.device_id === thisDeviceId;
           const fresh = Date.now() - new Date(r.last_synced_at).getTime() < FRESH_WINDOW_MS;
+          const name = r.device_name?.trim()
+            || (isCurrent ? t('profile.syncStatus.thisDevice') : t('profile.syncStatus.otherDevice'));
           return (
             <View
               key={r.device_id}
@@ -107,24 +121,56 @@ export default function SyncStatus() {
             >
               <View
                 style={{
-                  width: 8,
-                  height: 8,
-                  borderRadius: 4,
-                  backgroundColor: fresh ? UP_TO_DATE_COLOR : T.ink3,
+                  width: 32,
+                  height: 32,
+                  borderRadius: 9,
+                  backgroundColor: isCurrent ? T.violet : T.surface2,
+                  alignItems: 'center',
+                  justifyContent: 'center',
                 }}
-              />
+              >
+                <Ionicons
+                  name={iconForDeviceName(r.device_name)}
+                  size={17}
+                  color={isCurrent ? '#fff' : T.ink3}
+                />
+              </View>
 
               <View style={{ flex: 1, minWidth: 0 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Text style={{ fontSize: 14, fontWeight: '500', color: T.ink }}>
-                    {isCurrent ? t('profile.syncStatus.thisDevice') : t('profile.syncStatus.otherDevice')}
+                  <Text style={{ fontSize: 14, fontWeight: '500', color: T.ink }} numberOfLines={1}>
+                    {name}
+                  </Text>
+                  {isCurrent && (
+                    <View
+                      style={{
+                        paddingHorizontal: 6,
+                        paddingVertical: 2,
+                        borderRadius: 5,
+                        backgroundColor: 'rgba(139,92,246,0.18)',
+                      }}
+                    >
+                      <Text style={{ fontSize: 10, fontWeight: '700', color: T.violetBright }}>
+                        {t('profile.syncStatus.thisDevice')}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 1 }}>
+                  <View
+                    style={{
+                      width: 6,
+                      height: 6,
+                      borderRadius: 3,
+                      backgroundColor: fresh ? UP_TO_DATE_COLOR : T.ink3,
+                    }}
+                  />
+                  <Text style={{ fontSize: 12, color: T.ink3 }}>
+                    {fresh ? t('profile.syncStatus.upToDate') : t('profile.syncStatus.stale')}
+                    {' · '}
+                    {t('profile.syncStatus.synced', { time: relativeTime(r.last_synced_at) })}
                   </Text>
                 </View>
-                <Text style={{ fontSize: 12, color: T.ink3, marginTop: 1 }}>
-                  {fresh ? t('profile.syncStatus.upToDate') : t('profile.syncStatus.stale')}
-                  {' · '}
-                  {t('profile.syncStatus.synced', { time: relativeTime(r.last_synced_at) })}
-                </Text>
               </View>
             </View>
           );

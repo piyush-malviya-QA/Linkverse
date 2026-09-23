@@ -23,6 +23,7 @@
   "exclude": [
     "node_modules",
     "extension",
-    "supabase/functions"
+    "supabase/functions",
+    "test"
   ]
 }

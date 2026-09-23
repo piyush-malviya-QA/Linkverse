@@ -102,3 +102,30 @@ export function cleanUrl(url: string, options?: { preserveScheme?: boolean }): s
         return url;
     }
 }
+
+/**
+ * A second, stricter normalization used ONLY for cache lookups and duplicate
+ * detection — never for the stored/opened URL. cleanUrl() above deliberately
+ * keeps `www.` and trailing slashes so the link a user opens is exactly the
+ * link they saved; that means `example.com/a`, `www.example.com/a`,
+ * `example.com/a/` and `?b=1&a=2` vs `?a=2&b=1` are, today, four distinct
+ * cache keys / four distinct rows for what is really one page. This
+ * function strips www, drops the trailing slash, sorts query params,
+ * lowercases the host, and drops the fragment, so all four collapse to one
+ * key. Plan §7.2 will consume this for a real `url_key` duplicate-detection
+ * column; for now it backs the metadata/oEmbed cache key (§4.4/§3.3).
+ */
+export function canonicalUrlKey(url: string): string {
+    try {
+        const upgraded = /^http:\/\//i.test(url) ? 'https://' + url.slice(7) : url;
+        return normalizeUrl(upgraded, {
+            stripWWW: true,
+            removeTrailingSlash: true,
+            sortQueryParameters: true,
+            stripHash: true,
+        });
+    } catch (e) {
+        console.warn('[canonicalUrlKey] ✗ failed to parse URL, returning original:', e);
+        return url;
+    }
+}

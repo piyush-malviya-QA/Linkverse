@@ -11,6 +11,7 @@ import org.chromium.net.CronetException
 import org.chromium.net.UrlRequest
 import org.chromium.net.UrlResponseInfo
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.nio.ByteBuffer
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
@@ -21,6 +22,16 @@ private const val TAG = "BrowserFetch"
 private const val DEFAULT_TIMEOUT_MS = 10_000L
 private const val DEFAULT_MAX_BYTES = 256 * 1024  // 256 KB
 private const val READ_BUFFER_BYTES = 16 * 1024   // 16 KB per read
+private const val CHARSET_SNIFF_BYTES = 2048       // how far into the body to look for <meta charset>
+private const val HTTP_CACHE_MAX_BYTES = 10L * 1024 * 1024  // 10 MB on-disk Cronet HTTP cache
+
+// Matches both <meta charset="..."> and the legacy
+// <meta http-equiv="Content-Type" content="text/html; charset=..."> form —
+// charset name is always ASCII regardless of the document's real encoding,
+// so sniffing this over raw ISO-8859-1-decoded bytes is safe before we know
+// the real charset (that's the whole point of sniffing it).
+private val META_CHARSET_RE = Regex("""<meta[^>]+charset\s*=\s*["']?([a-zA-Z0-9_\-]+)""", RegexOption.IGNORE_CASE)
+private val HEADER_CHARSET_RE = Regex("""charset\s*=\s*["']?([a-zA-Z0-9_\-]+)""", RegexOption.IGNORE_CASE)
 
 class BrowserFetchOptions : Record {
   @Field var url: String = ""
@@ -59,6 +70,20 @@ class BrowserFetchModule : Module() {
         // Pre-connect is best-effort — never throw to JS
       }
     }
+
+    // The engine is `by lazy`, so whichever caller first touches it pays
+    // construction cost — normally the first real fetch, directly in front
+    // of the user on the share sheet. JS calls this once, fire-and-forget,
+    // at app and share-activity startup (plan §6.3) so that cost lands
+    // earlier and off the critical path instead. AsyncFunction already runs
+    // off the JS thread, so simply referencing `engine` here is enough.
+    AsyncFunction("warmUp") {
+      try {
+        engine
+      } catch (_: Throwable) {
+        // Best-effort — never throw to JS.
+      }
+    }
   }
 
   // Cronet engine is expensive to build and intended to be reused across
@@ -66,10 +91,17 @@ class BrowserFetchModule : Module() {
   private val engine: CronetEngine by lazy {
     val ctx = appContext.reactContext
       ?: throw IllegalStateException("BrowserFetch: no react context to build CronetEngine")
+    // Real ETag/Last-Modified revalidation underneath the app-level caches
+    // (utils/db.ts's metadata_cache, in-memory TTLCache) — they compose
+    // rather than overlap, since this caches raw HTTP responses and those
+    // cache parsed metadata.
+    val cacheDir = File(ctx.cacheDir, "cronet_http_cache").apply { mkdirs() }
     CronetEngine.Builder(ctx)
       .enableHttp2(true)
       .enableQuic(true)
       .enableBrotli(true)
+      .setStoragePath(cacheDir.absolutePath)
+      .enableHttpCache(CronetEngine.Builder.HTTP_CACHE_DISK, HTTP_CACHE_MAX_BYTES)
       .setUserAgent("Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36")
       .addQuicHint("youtube.com", 443, 443)
       .addQuicHint("youtu.be", 443, 443)
@@ -145,6 +177,10 @@ class BrowserFetchModule : Module() {
     var timeoutFuture: java.util.concurrent.ScheduledFuture<*>? = null
     private val buffer = ByteArrayOutputStream()
     private val aborted = AtomicBoolean(false)
+    // Tail carried from the end of the previous chunk, so a stopMarker split
+    // across a chunk boundary is still found without re-scanning everything
+    // read so far. Always at most (stopMarker.length - 1) bytes.
+    private var scanCarry: ByteArray = ByteArray(0)
 
     override fun onRedirectReceived(
       request: UrlRequest,
@@ -178,18 +214,22 @@ class BrowserFetchModule : Module() {
       buffer.write(bytes)
 
       if (stopMarker != null) {
-        // Cheap-ish: only scan the latest window (marker + new chunk) instead
-        // of the whole buffer. The marker is typically </head> (~7 bytes), so
-        // we only need to look at the last (chunk + marker.length) bytes.
-        val all = buffer.toByteArray()
-        val scanStart = (all.size - len - stopMarker.length).coerceAtLeast(0)
-        val tail = String(all, scanStart, all.size - scanStart, Charsets.UTF_8)
-        if (tail.contains(stopMarker)) {
+        // Scan only (carry from the previous chunk) + (this chunk) — NOT
+        // buffer.toByteArray(), which copies the whole accumulated buffer on
+        // every 16KB read (quadratic in body size: ~32 copies totalling
+        // ~8MB of memcpy for a 512KB head, worst exactly on the biggest
+        // pages). The carry is capped at stopMarker.length - 1 bytes, the
+        // most that could be sitting at the end of a chunk as a not-yet-
+        // complete marker prefix.
+        val window = scanCarry + bytes
+        if (String(window, Charsets.UTF_8).contains(stopMarker)) {
           aborted.set(true)
           finish(info)
           request.cancel()
           return
         }
+        val carryLen = (stopMarker.length - 1).coerceAtMost(window.size)
+        scanCarry = window.copyOfRange(window.size - carryLen, window.size)
       }
 
       if (buffer.size() >= maxBytes) {
@@ -228,7 +268,16 @@ class BrowserFetchModule : Module() {
       if (!resolved.compareAndSet(false, true)) return
       timeoutFuture?.cancel(false)
 
-      val body = buffer.toString(Charsets.UTF_8)
+      val rawBytes = buffer.toByteArray()
+      val charset = resolveCharset(info, rawBytes)
+      val body = try {
+        String(rawBytes, charset)
+      } catch (t: Throwable) {
+        // A malformed/unrecognized charset name from either signal — decode
+        // as UTF-8 rather than fail the whole fetch over a bad label.
+        if (BuildConfig.DEBUG) Log.w(TAG, "decode with resolved charset failed, falling back to UTF-8", t)
+        String(rawBytes, Charsets.UTF_8)
+      }
       val headersMap = mutableMapOf<String, String>()
       for ((k, vs) in info.allHeaders) {
         if (vs.isNotEmpty()) headersMap[k] = vs.joinToString(", ")
@@ -240,9 +289,60 @@ class BrowserFetchModule : Module() {
         "headers" to headersMap,
         "body" to body,
         "negotiatedProtocol" to (info.negotiatedProtocol ?: ""),
+        "charset" to charset.name(),
       )
       promise.resolve(result)
     }
+  }
+}
+
+/**
+ * Resolves the response body's real charset instead of assuming UTF-8, which
+ * previously produced mojibake titles (and mojibake cached + synced to every
+ * device) for any ISO-8859-1/Windows-1252/Shift_JIS/GB2312 page. Priority:
+ * (1) `charset=` on the response's own Content-Type header, (2) a
+ * `<meta charset>` / `<meta http-equiv=Content-Type>` sniff over the first
+ * ~2KB of the body (where the doctype/head charset declaration always is —
+ * no need to scan the whole buffer), (3) UTF-8 default, matching prior
+ * behaviour when neither signal is present.
+ */
+private fun resolveCharset(info: UrlResponseInfo, rawBytes: ByteArray): java.nio.charset.Charset {
+  extractHeaderCharset(info)?.let { normalizeCharsetName(it)?.let { cs -> return cs } }
+
+  val sniffLen = minOf(rawBytes.size, CHARSET_SNIFF_BYTES)
+  // Charset *names* are always ASCII, so decoding this window as ISO-8859-1
+  // (a lossless 1-byte-per-char mapping) is safe to search regardless of
+  // what the real body encoding turns out to be — we haven't determined
+  // that yet, which is the whole reason we're sniffing.
+  val sniffText = String(rawBytes, 0, sniffLen, Charsets.ISO_8859_1)
+  META_CHARSET_RE.find(sniffText)?.groupValues?.get(1)?.let {
+    normalizeCharsetName(it)?.let { cs -> return cs }
+  }
+
+  return Charsets.UTF_8
+}
+
+private fun extractHeaderCharset(info: UrlResponseInfo): String? {
+  for ((k, vs) in info.allHeaders) {
+    if (!k.equals("Content-Type", ignoreCase = true)) continue
+    val value = vs.firstOrNull() ?: continue
+    HEADER_CHARSET_RE.find(value)?.groupValues?.get(1)?.let { return it }
+  }
+  return null
+}
+
+/** Charset names in the wild are messy ("utf8", "UTF-8\"", "iso8859-1", a
+ * trailing quote from a sloppy regex match elsewhere) — trim stray quote
+ * characters and let Charset.forName do the real validation, returning null
+ * (never throwing) for anything it doesn't recognize so callers can fall
+ * through to the next signal instead of crashing the fetch. */
+private fun normalizeCharsetName(name: String): java.nio.charset.Charset? {
+  val cleaned = name.trim().trim('"', '\'')
+  if (cleaned.isEmpty()) return null
+  return try {
+    java.nio.charset.Charset.forName(cleaned)
+  } catch (_: Throwable) {
+    null
   }
 }
 

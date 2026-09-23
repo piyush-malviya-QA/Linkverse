@@ -1,15 +1,17 @@
 import { Parser, DomHandler } from 'htmlparser2';
 import { findAll, getElementsByTagName, getAttributeValue, textContent } from 'domutils';
-import normalizeUrl from 'normalize-url';
 import { decodeHtmlEntities } from './decodeHtmlEntities';
-import { TTLCache } from './cache';
+import { TTLCache, PersistentTTLCache, metadataCacheKey } from './cache';
 import { browserFetch, getCoherentNavigationHeaders } from './browserFetch';
 import { getDomain } from './urlUtils';
+import { span, spanSync, note } from './perf';
+import { isTimeoutError } from './urlResolver';
 import i18n from '../locales';
 import { log, captureLinkFetch } from './sentry';
 
 const BUFFER_LIMIT = 524288; // 512KB — sites with massive inline CSS (Flipkart 260KB+ head) need headroom
 const FETCH_TIMEOUT = 10000; // 10s
+const RETRY_TIMEOUT = 4000; // 4s — shorter than the first attempt; see fetchHeadOnly's retry gate
 
 // ── Unfurl UA policy ────────────────────────────────────────────────────────
 // Some platforms gate SSR metadata on User-Agent: real browser UAs get an
@@ -74,7 +76,14 @@ export function pickUnfurlBotUA(url: string): string | null {
 
 // ── Cache ───────────────────────────────────────────────────────────────────
 
-const cache = new TTLCache<LinkPreviewResult>(3_600_000, 500); // 1h TTL, max 500 entries
+const cache = new PersistentTTLCache<LinkPreviewResult>(3_600_000, 500, 'html'); // 1h memory TTL, max 500 entries, +24h disk layer
+// Failures only — a fetch that timed out or came back non-2xx/3xx. Kept
+// separate from `cache` (and never written to disk) so a transient failure
+// can't get promoted to a 1h/24h "known good" result: see plan §3.1. Short
+// TTL exists only to dedup an identical retry within the same session, not
+// to stand in for a real result — callers treat a negative-cache hit exactly
+// like a fresh failure (httpStatus 0/4xx/5xx, no title).
+const negativeCache = new TTLCache<LinkPreviewResult>(90_000, 200);
 const inFlight = new Map<string, Promise<LinkPreviewResult>>();
 
 // ── Types ───────────────────────────────────────────────────────────────────
@@ -90,7 +99,7 @@ export interface LinkPreviewResult {
 }
 
 /** Internal type used by HTML parsing helpers before network metadata is attached. */
-type ParsedHead = Pick<LinkPreviewResult, 'title' | 'description' | 'images' | 'favicons' | 'author'>;
+export type ParsedHead = Pick<LinkPreviewResult, 'title' | 'description' | 'images' | 'favicons' | 'author'>;
 
 // ── Regex helpers ───────────────────────────────────────────────────────────
 // Each metaRe covers both attribute orderings: property/name before content, and content before property/name.
@@ -119,6 +128,11 @@ const OG_ARTICLE_AUTH_RE = metaRe('og:article:author');
 const META_DESC_RE       = metaRe('description');
 const META_AUTHOR_RE     = metaRe('author');
 const TITLE_TAG_RE       = /<title[^>]*>([\s\S]*?)<\/title>/i;
+// A page can redirect relative-URL resolution away from its own address with
+// <base href>. Without honouring it, a relative og:image/favicon on such a
+// page resolves against the wrong origin and 404s. Only the first <base> is
+// meaningful per the HTML spec.
+const BASE_HREF_RE       = /<base\b[^>]*\bhref=["']([^"']+)["'][^>]*>/i;
 // Favicon parsing is handled by extractFaviconCandidates() below — it scans
 // all <link> tags, filters by rel tokens (multi-token aware), and ranks by
 // resolution. The old single-regex approach picked the first match (often a
@@ -142,6 +156,31 @@ interface JsonLdData {
   description: string;
   image: string;
   author: string;
+}
+
+/**
+ * schema.org `image` is polymorphic: a URL string, an ImageObject, or an array
+ * of either. The previous inline handling passed non-strings straight to
+ * `new URL()`, so an array of ImageObjects — the shape most CMSes emit —
+ * produced the literal image URL "[object Object]".
+ */
+function jsonLdImageUrl(image: unknown): string {
+  if (typeof image === 'string') return image;
+  if (Array.isArray(image)) {
+    for (const entry of image) {
+      const url = jsonLdImageUrl(entry);
+      if (url) return url;
+    }
+    return '';
+  }
+  if (image && typeof image === 'object') {
+    const url = (image as Record<string, unknown>).url;
+    if (typeof url === 'string') return url;
+    // Some publishers nest it one level further: {"@type":"ImageObject","contentUrl":"..."}
+    const contentUrl = (image as Record<string, unknown>).contentUrl;
+    if (typeof contentUrl === 'string') return contentUrl;
+  }
+  return '';
 }
 
 function extractFromJsonLd(head: string, url: string): Partial<JsonLdData> {
@@ -170,10 +209,7 @@ function extractFromJsonLd(head: string, url: string): Partial<JsonLdData> {
         result.description = String(item.description || '');
       }
       if (!result.image) {
-        const rawImg = typeof item.image === 'string'
-          ? item.image
-          : ((item.image as Record<string, unknown>)?.url
-            ?? (Array.isArray(item.image) ? String(item.image[0]) : ''));
+        const rawImg = jsonLdImageUrl(item.image);
         if (rawImg) {
           try { result.image = new URL(rawImg, url).href; } catch { result.image = rawImg; }
         }
@@ -199,30 +235,50 @@ async function fetchHeadOnly(url: string): Promise<{ body: string; status: numbe
 
   const botUA = pickUnfurlBotUA(url);
 
+  // No Accept-Encoding override here: Cronet is built with .enableBrotli(true)
+  // (BrowserFetchModule.kt) and decompresses transparently before bytes reach
+  // JS, so forcing 'identity' only cost bytes on the wire — 3-5x more for a
+  // typical HTML head — for zero benefit, and made requests look less like a
+  // real browser (relevant to bot-detection). See plan §6.1; the stop-marker
+  // scan in BrowserFetchModule.kt runs on already-decompressed bytes, so it
+  // is unaffected by this.
   const headers: Record<string, string> = botUA
     ? {
         'User-Agent': botUA,
         'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
         'Accept-Language': 'en-US,en;q=0.9',
-        'Accept-Encoding': 'identity',
       }
-    : getCoherentNavigationHeaders({ 'Accept-Encoding': 'identity' });
+    : getCoherentNavigationHeaders();
 
-  const makeRequest = () => browserFetch(url, {
+  const makeRequest = (timeoutMs: number) => browserFetch(url, {
     method: 'GET',
-    timeoutMs: FETCH_TIMEOUT,
+    timeoutMs,
     headers,
     maxBytes: BUFFER_LIMIT,
     stopMarker: '</head>',
   });
 
+  note('html.ua', botUA ? 'bot' : 'browser');
+
   let result;
   try {
-    result = await makeRequest();
+    result = await span('html.fetch', () => makeRequest(FETCH_TIMEOUT));
   } catch (e) {
+    // Retry only a transient failure (DNS, connection reset — a fresh
+    // attempt has a real chance of succeeding) with a shorter 4s timeout.
+    // A timeout means the host took the full 10s and didn't answer; retrying
+    // with the SAME 10s budget (the previous behaviour) bought 20s of
+    // blocked UI for zero new information on a host that just isn't
+    // answering.
+    if (isTimeoutError(e)) {
+      note('html.retried', false);
+      if (__DEV__) log('[fetchHeadOnly] timed out, not retrying:', e);
+      return { body: '', status: 0, finalUrl: url };
+    }
     if (__DEV__) log('[fetchHeadOnly] first attempt failed, retrying:', e);
+    note('html.retried', true);
     try {
-      result = await makeRequest();
+      result = await span('html.fetch.retry', () => makeRequest(RETRY_TIMEOUT));
     } catch {
       return { body: '', status: 0, finalUrl: url };
     }
@@ -240,6 +296,15 @@ function resolveUrlRelative(relative: string, baseUrl: string): string {
   } catch {
     return relative;
   }
+}
+
+/** Resolves the effective base for every relative URL on the page: the
+ * page's own address, unless it declares <base href> — in which case that
+ * (itself resolved against the page URL, in case it's also relative) wins. */
+function resolveEffectiveBase(head: string, url: string): string {
+  const m = head.match(BASE_HREF_RE);
+  const href = m?.[1]?.trim();
+  return href ? resolveUrlRelative(decodeHtmlEntities(href), url) : url;
 }
 
 // ── Favicon candidate scan ──────────────────────────────────────────────────
@@ -393,11 +458,17 @@ function extractWithHtmlParser(head: string, url: string): ParsedHead {
 
 // ── Parse pipeline ──────────────────────────────────────────────────────────
 
-function parseHead(head: string, url: string): ParsedHead {
+/**
+ * Extract metadata from a page's <head>. Exported so the offline parser suite
+ * can assert extraction against fixture HTML without a network round trip —
+ * the SSRF guard blocks loopback, so a local fixture server is not an option.
+ */
+export function parseHead(head: string, url: string): ParsedHead {
   log('[parseHead] head length:', head.length);
 
-  const regexResult = extractWithRegex(head, url);
-  const jsonLd = extractFromJsonLd(head, url);
+  const baseUrl = resolveEffectiveBase(head, url);
+  const regexResult = extractWithRegex(head, baseUrl);
+  const jsonLd = extractFromJsonLd(head, baseUrl);
 
   // Merge JSON-LD into any gaps left by regex
   const merged: ParsedHead = {
@@ -412,11 +483,13 @@ function parseHead(head: string, url: string): ParsedHead {
 
   if (merged.title && merged.favicons.length > 0) {
     log('[parseHead] using regex+jsonld path, title:', merged.title);
+    note('parse.path', 'regex');
     return merged;
   }
 
+  note('parse.path', 'htmlparser2');
   log('[parseHead] regex missing title or favicon, falling back to htmlparser2');
-  const cheerioResult = extractWithHtmlParser(head, url);
+  const cheerioResult = extractWithHtmlParser(head, baseUrl);
   return {
     title: merged.title || cheerioResult.title,
     description: merged.description || cheerioResult.description,
@@ -434,7 +507,7 @@ async function _fetchLinkMetadata(url: string, cacheKey: string): Promise<LinkPr
     fetchResult = await fetchHeadOnly(url);
   } catch (e) {
     captureLinkFetch(e, url);
-    return {
+    const failed: LinkPreviewResult = {
       title: i18n.t('notifications.fallbackTitle'),
       description: '',
       images: [],
@@ -442,9 +515,12 @@ async function _fetchLinkMetadata(url: string, cacheKey: string): Promise<LinkPr
       resolvedUrl: url,
       httpStatus: 0,
     };
+    negativeCache.set(cacheKey, failed);
+    return failed;
   }
 
-  const result = parseHead(fetchResult.body, url);
+  note('html.bodyBytes', fetchResult.body.length);
+  const result = spanSync('html.parse', () => parseHead(fetchResult.body, url));
   const full: LinkPreviewResult = {
     ...result,
     resolvedUrl: fetchResult.finalUrl,
@@ -452,28 +528,48 @@ async function _fetchLinkMetadata(url: string, cacheKey: string): Promise<LinkPr
   };
 
   log('[fetchLinkMetadata] ◀ title:', full.title, '| resolvedUrl:', full.resolvedUrl, '| httpStatus:', full.httpStatus);
-  cache.set(cacheKey, full);
+
+  // Only a genuine 2xx/3xx response is worth remembering for an hour (memory)
+  // or a day (disk) — a timed-out or blocked fetch (httpStatus 0, or the
+  // soft-failure shape fetchHeadOnly returns after its own retry gives up)
+  // would otherwise get pinned as "the" result for every save/edit of this
+  // URL until the TTL expires. See plan §3.1.
+  if (full.httpStatus >= 200 && full.httpStatus < 400) {
+    await cache.setAsync(cacheKey, full);
+  } else {
+    negativeCache.set(cacheKey, full);
+  }
   return full;
 }
 
 export async function fetchLinkMetadata(url: string): Promise<LinkPreviewResult> {
   log('[fetchLinkMetadata] ▶ URL:', url);
 
-  let cacheKey = url;
-  try { cacheKey = normalizeUrl(url, { stripWWW: false, removeTrailingSlash: false }); } catch {}
+  const cacheKey = metadataCacheKey(url);
 
-  const cached = cache.get(cacheKey);
+  const cached = await cache.getAsync(cacheKey);
   if (cached) {
+    note('html.cache', 'hit');
     log('[fetchLinkMetadata] cache hit');
     return cached;
+  }
+
+  const negCached = negativeCache.get(cacheKey);
+  if (negCached) {
+    note('html.cache', 'negative-hit');
+    log('[fetchLinkMetadata] negative-cache hit, not re-fetching yet');
+    return negCached;
   }
 
   // Dedup: return existing in-flight promise for the same URL
   const existing = inFlight.get(cacheKey);
   if (existing) {
+    note('html.cache', 'inflight');
     log('[fetchLinkMetadata] dedup: joining in-flight request');
     return existing;
   }
+
+  note('html.cache', 'miss');
 
   const promise = _fetchLinkMetadata(url, cacheKey);
   inFlight.set(cacheKey, promise);

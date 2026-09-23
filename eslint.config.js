@@ -5,7 +5,9 @@ const expoConfig = require('eslint-config-expo/flat');
 module.exports = defineConfig([
   expoConfig,
   {
-    ignores: ['dist/*', 'components/*', 'scripts/*'],
+    // test/ is Node CLI tooling (the accuracy/perf harness), same category
+    // as scripts/* - console output is its actual job, not app code.
+    ignores: ['dist/*', 'components/*', 'scripts/*', 'test/*'],
   },
   {
     files: ['**/*.{ts,tsx}'],

@@ -17,13 +17,14 @@ interface FilterBarProps {
   onCollectionChange: (id: string | null) => void;
   onDomainChange: (domain: string | null) => void;
   onClearAll: () => void;
+  leftSlot?: React.ReactNode;
 }
 
 export function FilterBar({
   tags, collections, domains,
   selectedTag, selectedCollectionId, selectedDomain,
   onTagChange, onCollectionChange, onDomainChange,
-  onClearAll,
+  onClearAll, leftSlot,
 }: FilterBarProps) {
   const { t } = useTranslation();
   const T = useTheme();
@@ -37,9 +38,13 @@ export function FilterBar({
   const domainOptions = useMemo(() => domains.map(d => ({ id: d, label: d })), [domains]);
 
   const styles = useMemo(() => StyleSheet.create({
-    container: { paddingHorizontal: 16, paddingVertical: 6, gap: 10 },
-    row: { flexDirection: 'row', gap: 10 },
+    container: { paddingHorizontal: 16, paddingVertical: 2, gap: 8 },
+    row: { flexDirection: 'row', gap: 8 },
     pill: { flex: 1 },
+    footerRow: {
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+      marginTop: 2,
+    },
     clearAllBtn: {
       flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start',
       paddingHorizontal: 8, paddingVertical: 4, borderRadius: 4,
@@ -57,29 +62,34 @@ export function FilterBar({
       <View style={styles.row}>
         <View style={styles.pill}>
           <FilterDropdown
-            label={t('components.filterBar.tag')} icon="pricetag-outline"
+            label={t('components.filterBar.tag')}
             options={tagOptions} selectedId={selectedTag} onSelect={onTagChange}
           />
         </View>
         <View style={styles.pill}>
           <FilterDropdown
-            label={t('components.filterBar.collection')} icon="grid-outline"
+            label={t('components.filterBar.collection')}
             options={collectionOptions} selectedId={selectedCollectionId} onSelect={onCollectionChange}
           />
         </View>
         <View style={styles.pill}>
           <FilterDropdown
-            label={t('components.filterBar.domain')} icon="globe-outline"
+            label={t('components.filterBar.domain')}
             options={domainOptions} selectedId={selectedDomain} onSelect={onDomainChange}
           />
         </View>
       </View>
 
-      {hasActiveFilter && (
-        <TouchableOpacity onPress={onClearAll} activeOpacity={0.6} style={styles.clearAllBtn}>
-          <Ionicons name="close-circle-outline" size={16} color={T.dead} />
-          <Text style={styles.clearAllText}>{t('components.filterBar.clear')}</Text>
-        </TouchableOpacity>
+      {(leftSlot || hasActiveFilter) && (
+        <View style={styles.footerRow}>
+          {leftSlot ?? <View />}
+          {hasActiveFilter && (
+            <TouchableOpacity onPress={onClearAll} activeOpacity={0.6} style={styles.clearAllBtn}>
+              <Ionicons name="close-circle-outline" size={16} color={T.dead} />
+              <Text style={styles.clearAllText}>{t('components.filterBar.clear')}</Text>
+            </TouchableOpacity>
+          )}
+        </View>
       )}
     </View>
   );
