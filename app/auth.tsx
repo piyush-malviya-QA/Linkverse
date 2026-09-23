@@ -15,6 +15,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useTheme } from '../hooks/useTheme';
 import { supabase } from '../utils/supabase';
+import { EMAIL_CONFIRMED_URL, openPasswordReset } from '../utils/websiteUrls';
 import { registerPushToken } from '../utils/pushTokens';
 import { validatePassword } from '../utils/passwordStrength';
 
@@ -43,7 +44,7 @@ export default function AuthScreen() {
         const { data, error } = await supabase.auth.signUp({
           email: trimmed,
           password,
-          options: { emailRedirectTo: 'https://wiydzctrxqkwasmbouzt.supabase.co/functions/v1/auth-callback' },
+          options: { emailRedirectTo: EMAIL_CONFIRMED_URL },
         });
         if (error) throw error;
         // Empty identities array => the email is already registered (anti-enumeration).
@@ -172,7 +173,7 @@ export default function AuthScreen() {
               paddingVertical: 14,
               fontSize: 16,
               color: T.ink,
-              marginBottom: isSignUp ? 8 : 24,
+              marginBottom: isSignUp ? 8 : 10,
             }}
           />
 
@@ -191,6 +192,16 @@ export default function AuthScreen() {
                 {pwCheck.hasDigit ? '\u2713' : '\u25CB'} At least one digit
               </Text>
             </View>
+          )}
+
+          {!isSignUp && (
+            <TouchableOpacity
+              onPress={() => openPasswordReset().catch(() => {})}
+              disabled={loading}
+              style={{ alignSelf: 'flex-end', paddingVertical: 4, marginBottom: 14 }}
+            >
+              <Text style={{ fontSize: 13, color: T.violetBright, fontWeight: '600' }}>Forgot password?</Text>
+            </TouchableOpacity>
           )}
 
           <TouchableOpacity

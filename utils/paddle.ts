@@ -15,11 +15,10 @@
 
 import * as WebBrowser from "expo-web-browser";
 import { supabase } from "./supabase";
+import { WEBSITE_URL } from "./websiteUrls";
 
 const CREATE_HANDOFF_URL =
   "https://wiydzctrxqkwasmbouzt.supabase.co/functions/v1/create-handoff";
-const WEBSITE_URL =
-  process.env.EXPO_PUBLIC_WEBSITE_URL ?? "https://geassforge.com";
 
 export type OpenGetProResult =
   | { status: "opened" }
