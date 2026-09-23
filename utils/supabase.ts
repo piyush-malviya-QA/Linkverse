@@ -13,7 +13,26 @@ export const SUPABASE_ANON_KEY =
   process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ??
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndpeWR6Y3RyeHFrd2FzbWJvdXp0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzc5NjgsImV4cCI6MjA5NzcxMzk2OH0.8BvDffiLMzp8OMlhP7y1ERmWUhQBA6upFmBcGeMzmjc';
 
+// Sent on every request so server-side triggers can tell which device made a
+// change (the sync-notify trigger skips waking the device that sent it).
+let deviceIdHeader: string | null = null;
+export function setDeviceIdHeader(id: string | null): void {
+  deviceIdHeader = id;
+}
+
+// Transport for supabase-js's own requests to SUPABASE_URL, never a
+// user-supplied URL, so the SSRF-guarded browserFetch() doesn't apply.
+const fetchWithDeviceId: typeof fetch = (input, init) => {
+  // eslint-disable-next-line no-restricted-syntax
+  if (!deviceIdHeader) return fetch(input, init);
+  const headers = new Headers(init?.headers);
+  headers.set('x-device-id', deviceIdHeader);
+  // eslint-disable-next-line no-restricted-syntax
+  return fetch(input, { ...init, headers });
+};
+
 export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  global: { fetch: fetchWithDeviceId },
   auth: {
     storage: secureStorageAdapter,
     storageKey: 'sb-linkverse-auth',

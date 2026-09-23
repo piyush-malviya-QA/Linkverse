@@ -8,6 +8,7 @@ import { Link, Collection } from '../interfaces/interfaces';
 import { getDomain } from './urlUtils';
 import { getFallbackThumbnail } from './imageValidator';
 import { canonicalUrlKey } from './urlCleaner';
+import { defaultCollectionRecords, planDedupe, remoteWins } from './sync/contract';
 import { getClockSkewMs } from './clockSkew';
 import { log, capture, captureDbInit, captureMigration, breadcrumbDedupeMerge } from './sentry';
 
@@ -288,16 +289,29 @@ async function mergeAnonymousIntoUser(): Promise<void> {
         'notification_id', 'error_detail', 'was_http', 'updated_at', 'deleted_at',
       ].join(', ');
       // Collections first (links reference collection_id), best-effort.
+      let newCollectionIds: string[] = [];
       try {
+        newCollectionIds = (await db.getAllAsync<{ id: string }>(
+          'SELECT id FROM anon.collections WHERE id NOT IN (SELECT id FROM main.collections)'
+        )).map((r) => r.id);
         await db.execAsync(
           `INSERT OR IGNORE INTO collections (${COLLECTION_COLS}) SELECT ${COLLECTION_COLS} FROM anon.collections`
         );
       } catch { /* anon may predate collections table */ }
       // Links: skip any URL the account already has, so a re-saved URL doesn't
       // become a duplicate (id collisions are handled by INSERT OR IGNORE).
+      const newLinkIds = (await db.getAllAsync<{ id: string }>(
+        'SELECT id FROM anon.links WHERE url NOT IN (SELECT url FROM main.links) AND id NOT IN (SELECT id FROM main.links)'
+      )).map((r) => r.id);
       await db.execAsync(
         `INSERT OR IGNORE INTO links (${LINK_COLS}) SELECT ${LINK_COLS} FROM anon.links WHERE url NOT IN (SELECT url FROM main.links)`
       );
+      // The merged rows are local edits the account has never seen: queue them
+      // for upload (seedOutboxFromLocal only runs on a user's first sync), then
+      // give them url_keys via the dedupe pass.
+      for (const id of newCollectionIds) await enqueueOutbox(db, 'collection', id);
+      for (const id of newLinkIds) await enqueueOutbox(db, 'link', id);
+      await dedupeLinksInDb(db);
       mergedLinks = true;
     } catch (err) {
       console.warn('[Linkverse] anon merge failed:', err);
@@ -597,20 +611,18 @@ async function runMigrationV6(db: SQLite.SQLiteDatabase): Promise<void> {
   if (await isMigrationDone(db, 'v6')) return;
   try {
     await db.withTransactionAsync(async () => {
-      const count = await db.getFirstAsync<{ c: number }>('SELECT COUNT(*) as c FROM collections');
-      if ((count?.c ?? 0) === 0) {
-        const defaults = [
-          { id: 'col_default_reading', name: 'Reading queue', icon: '📚', color: '#2563eb', sort: 0 },
-          { id: 'col_default_research', name: 'Research vault', icon: '🧪', color: '#059669', sort: 1 },
-          { id: 'col_default_design', name: 'Design files', icon: '🎨', color: '#7c3aed', sort: 2 },
-          { id: 'col_default_inbox', name: 'Inbox', icon: '📥', color: '#ea580c', sort: 3 },
-        ];
-        const now = new Date().toISOString();
-        for (const d of defaults) {
-          await db.runAsync(
-            'INSERT OR IGNORE INTO collections (id, name, color, sort_order, created_at) VALUES (?, ?, ?, ?, ?)',
-            [d.id, d.name, d.color, d.sort, now]
-          );
+      // Only the anonymous DB seeds here. A signed-in account seeds after its
+      // first successful pull (seedDefaultCollectionsIfEmpty), so a device that
+      // joins an existing account doesn't push starter collections over it.
+      if (_activeUserId === null) {
+        const count = await db.getFirstAsync<{ c: number }>('SELECT COUNT(*) as c FROM collections');
+        if ((count?.c ?? 0) === 0) {
+          for (const d of defaultCollectionRecords()) {
+            await db.runAsync(
+              'INSERT OR IGNORE INTO collections (id, name, color, sort_order, created_at) VALUES (?, ?, ?, ?, ?)',
+              [d.id, d.name, d.color, d.sortOrder, d.createdAt]
+            );
+          }
         }
       }
       await markMigrationDone(db, 'v6');
@@ -1124,7 +1136,7 @@ async function runMigrationV20(db: SQLite.SQLiteDatabase): Promise<void> {
         // Column already exists — safe to ignore
       }
 
-      await dedupeLinksByUrl();
+      await dedupeLinksInDb(db);
 
       const rows = await db.getAllAsync<{ id: string; url: string }>(
         'SELECT id, url FROM links WHERE deleted_at IS NULL'
@@ -1892,148 +1904,69 @@ export async function seedOutboxFromLocal(): Promise<void> {
 }
 
 /**
- * Collapse duplicate live links that share a URL: keep the lexicographically
- * smallest id, soft-delete the rest (enqueued for upload). The rule is
- * deterministic, so every device picks the same survivor and they converge.
- * Run after a pull so cross-device duplicates are visible. Returns tombstoned ids.
+ * Collapse duplicate live links (same canonical URL) into one survivor chosen
+ * by the shared sync contract, merging the losers' tags/collection/reminder
+ * into it and tombstoning the losers (both enqueued for upload). The contract
+ * is identical on the extension, so every device picks the same survivor.
+ * Also backfills url_key for live rows missing it (remote rows parked with a
+ * NULL key by applyRemoteLinksBatch, anonymous-merge rows). Takes the handle
+ * directly so it is safe to call from migrations and the anonymous merge,
+ * which run while withDb() callers are parked. Returns tombstoned ids.
  */
-// Minimal union-find: groups links whose *url or original_url* (canonicalized)
-// overlap in any way, so a shortened link and its already-expanded canonical
-// form are recognized as the same page even though their `url` columns
-// differ. The previous implementation grouped on raw `url` only.
-class UnionFind {
-  private parent = new Map<string, string>();
-  private root(x: string): string {
-    if (!this.parent.has(x)) this.parent.set(x, x);
-    let r = x;
-    while (this.parent.get(r) !== r) r = this.parent.get(r)!;
-    let cur = x;
-    while (this.parent.get(cur) !== r) {
-      const next = this.parent.get(cur)!;
-      this.parent.set(cur, r);
-      cur = next;
-    }
-    return r;
-  }
-  union(a: string, b: string): void {
-    const ra = this.root(a);
-    const rb = this.root(b);
-    if (ra !== rb) this.parent.set(ra, rb);
-  }
-  find(x: string): string {
-    return this.root(x);
-  }
-}
+async function dedupeLinksInDb(db: SQLite.SQLiteDatabase): Promise<string[]> {
+  const rows = await db.getAllAsync<Record<string, unknown>>(
+    'SELECT * FROM links WHERE deleted_at IS NULL'
+  );
+  const links = rows.map(rowToLink);
+  const removedIds: string[] = [];
 
-function canonicalKeysFor(link: Link): string[] {
-  const keys = new Set<string>();
-  if (link.url) keys.add(canonicalUrlKey(link.url));
-  if (link.originalUrl) keys.add(canonicalUrlKey(link.originalUrl));
-  return [...keys];
-}
-
-/**
- * Picks which row in a duplicate group survives. The old rule was
- * `MIN(id)` — ids are `lv_<installTime36>_<rand>...`, so "smallest" tracked
- * install age, not which copy actually carried the user's data; it could
- * silently soft-delete the copy with the user's tags/collection/reminder.
- * Richest wins instead: has a collection, then has tags, then has a
- * reminder set, then (only as a final tiebreak) earliest createdAt.
- */
-function pickSurvivor(group: Link[]): { survivor: Link; losers: Link[] } {
-  const richness = (l: Link): number => {
-    let score = 0;
-    if (l.collectionId) score += 4;
-    if (l.tags && l.tags.length > 0) score += 2;
-    if (l.resurfaceEnabled) score += 1;
-    return score;
-  };
-  const sorted = [...group].sort((a, b) => {
-    const byRichness = richness(b) - richness(a);
-    if (byRichness !== 0) return byRichness;
-    return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+  const groups = planDedupe(links, (l) => {
+    const keys = [canonicalUrlKey(l.url)];
+    if (l.originalUrl) keys.push(canonicalUrlKey(l.originalUrl));
+    return keys;
   });
-  return { survivor: sorted[0], losers: sorted.slice(1) };
+
+  const ts = nowIso();
+  for (const { survivor, losers, changes } of groups) {
+    const loserIds = losers.map((l) => l.id);
+    const ph = loserIds.map(() => '?').join(',');
+    await db.runAsync(`UPDATE links SET deleted_at = ?, updated_at = ? WHERE id IN (${ph})`, [ts, ts, ...loserIds]);
+    for (const id of loserIds) await enqueueOutbox(db, 'link', id);
+
+    if (Object.keys(changes).length > 0) {
+      const sets: string[] = [];
+      const values: SQLiteBindValue[] = [];
+      if (changes.tags) { sets.push('tags = ?'); values.push(JSON.stringify(changes.tags)); }
+      if (changes.collectionId !== undefined) { sets.push('collection_id = ?'); values.push(changes.collectionId ?? null); }
+      if (changes.pinned) { sets.push('pinned = 1'); }
+      if (changes.resurfaceEnabled) {
+        sets.push('resurface_enabled = 1', 'resurface_interval_idx = ?', 'next_resurface_at = ?', 'reminder_choice = ?');
+        values.push(changes.resurfaceIntervalIdx ?? -1, changes.nextResurfaceAt ?? null, changes.reminderChoice ?? null);
+      }
+      sets.push('updated_at = ?');
+      values.push(ts, survivor.id);
+      await db.runAsync(`UPDATE links SET ${sets.join(', ')} WHERE id = ?`, values);
+      await enqueueOutbox(db, 'link', survivor.id);
+    }
+    removedIds.push(...loserIds);
+  }
+  if (removedIds.length > 0) breadcrumbDedupeMerge(groups.length, removedIds.length);
+
+  const missingKey = await db.getAllAsync<{ id: string; url: string }>(
+    'SELECT id, url FROM links WHERE deleted_at IS NULL AND url_key IS NULL'
+  );
+  for (const row of missingKey) {
+    await db.runAsync(
+      `UPDATE links SET url_key = ? WHERE id = ?
+         AND NOT EXISTS (SELECT 1 FROM links o WHERE o.url_key = ? AND o.deleted_at IS NULL AND o.id <> ?)`,
+      [canonicalUrlKey(row.url), row.id, canonicalUrlKey(row.url), row.id]
+    );
+  }
+  return removedIds;
 }
 
 export async function dedupeLinksByUrl(): Promise<string[]> {
-  return withDb(async (db) => {
-    const rows = await db.getAllAsync<Record<string, unknown>>(
-      'SELECT * FROM links WHERE deleted_at IS NULL'
-    );
-    const links = rows.map(rowToLink);
-    if (links.length < 2) return [];
-
-    const uf = new UnionFind();
-    for (const link of links) {
-      const keys = canonicalKeysFor(link);
-      for (const key of keys) uf.union(link.id, key);
-    }
-
-    const groups = new Map<string, Link[]>();
-    for (const link of links) {
-      const root = uf.find(link.id);
-      const g = groups.get(root);
-      if (g) g.push(link); else groups.set(root, [link]);
-    }
-
-    const removedIds: string[] = [];
-    let mergedCount = 0;
-    let groupsWithDupes = 0;
-    const ts = nowIso();
-
-    for (const group of groups.values()) {
-      if (group.length < 2) continue;
-      groupsWithDupes++;
-      const { survivor, losers } = pickSurvivor(group);
-
-      // Merge the losers' data into the survivor before tombstoning them —
-      // union tags, and adopt collection/resurface settings only where the
-      // survivor doesn't already have its own.
-      const mergedTags = new Set(survivor.tags ?? []);
-      let collectionId = survivor.collectionId;
-      let resurfaceEnabled = survivor.resurfaceEnabled;
-      let resurfaceIntervalIdx = survivor.resurfaceIntervalIdx;
-      let nextResurfaceAt = survivor.nextResurfaceAt;
-      let reminderChoice = survivor.reminderChoice;
-
-      for (const loser of losers) {
-        for (const tag of loser.tags ?? []) mergedTags.add(tag);
-        if (!collectionId && loser.collectionId) collectionId = loser.collectionId;
-        if (!resurfaceEnabled && loser.resurfaceEnabled) {
-          resurfaceEnabled = loser.resurfaceEnabled;
-          resurfaceIntervalIdx = loser.resurfaceIntervalIdx;
-          nextResurfaceAt = loser.nextResurfaceAt;
-          reminderChoice = loser.reminderChoice;
-        }
-      }
-
-      const changes: Partial<Link> = {};
-      const nextTags = [...mergedTags];
-      if (nextTags.length !== (survivor.tags ?? []).length) changes.tags = nextTags;
-      if (collectionId !== survivor.collectionId) changes.collectionId = collectionId;
-      if (resurfaceEnabled !== survivor.resurfaceEnabled) {
-        changes.resurfaceEnabled = resurfaceEnabled;
-        changes.resurfaceIntervalIdx = resurfaceIntervalIdx;
-        changes.nextResurfaceAt = nextResurfaceAt;
-        changes.reminderChoice = reminderChoice;
-      }
-      if (Object.keys(changes).length > 0) {
-        await updateLink(survivor.id, changes);
-      }
-
-      const loserIds = losers.map(l => l.id);
-      const ph = loserIds.map(() => '?').join(',');
-      await db.runAsync(`UPDATE links SET deleted_at = ?, updated_at = ? WHERE id IN (${ph})`, [ts, ts, ...loserIds]);
-      for (const id of loserIds) await enqueueOutbox(db, 'link', id);
-
-      removedIds.push(...loserIds);
-      mergedCount += loserIds.length;
-    }
-
-    if (mergedCount > 0) breadcrumbDedupeMerge(groupsWithDupes, mergedCount);
-    return removedIds;
-  });
+  return withDb((db) => dedupeLinksInDb(db));
 }
 
 /** Pending locally-originated changes awaiting upload. */
@@ -2073,7 +2006,7 @@ async function readCollectionRaw(db: SQLite.SQLiteDatabase, id: string): Promise
   return row ? rowToCollection(row) : null;
 }
 
-async function writeRemoteLinkRaw(db: SQLite.SQLiteDatabase, link: Link): Promise<void> {
+async function writeRemoteLinkRaw(db: SQLite.SQLiteDatabase, link: Link, parkUrlKey = false): Promise<void> {
   // notification_id is deliberately excluded from the ON CONFLICT SET
   // clause (though still bound as NULL for a brand-new row's INSERT): it's
   // an OS-local scheduled-notification identifier, meaningless on any
@@ -2096,7 +2029,10 @@ async function writeRemoteLinkRaw(db: SQLite.SQLiteDatabase, link: Link): Promis
   // Verified empirically that SQLite resolves chained ON CONFLICT targets
   // in sequence, including when the first clause's UPDATE is what creates
   // the second conflict.
-  const urlKey = canonicalUrlKey(link.url);
+  // parkUrlKey: store with a NULL url_key (outside the unique index) because a
+  // different live local row already holds this key. dedupeLinksInDb resolves
+  // the pair and restores the key on the survivor.
+  const urlKey = parkUrlKey ? null : canonicalUrlKey(link.url);
   await db.runAsync(
     `INSERT INTO links
       (id, url, url_key, original_url, status, error_detail, title, description, domain,
@@ -2142,11 +2078,29 @@ async function writeRemoteCollectionRaw(db: SQLite.SQLiteDatabase, col: Collecti
   );
 }
 
-const msOf = (iso: string | undefined): number => {
-  if (!iso) return 0;
-  const t = Date.parse(iso);
-  return isNaN(t) ? 0 : t;
-};
+/**
+ * Seed the shared starter collections into a signed-in account that has none
+ * (not even tombstones — deleting every collection must stick). Called by the
+ * sync engine only after a successful full pull, so the account's real state
+ * is known first. The rows carry an EPOCH edit time, so any server-side
+ * version always wins over them. Returns true if it seeded.
+ */
+export async function seedDefaultCollectionsIfEmpty(): Promise<boolean> {
+  return withDb(async (db) => {
+    const count = await db.getFirstAsync<{ c: number }>('SELECT COUNT(*) as c FROM collections');
+    if ((count?.c ?? 0) > 0) return false;
+    await db.withTransactionAsync(async () => {
+      for (const d of defaultCollectionRecords()) {
+        await db.runAsync(
+          'INSERT OR IGNORE INTO collections (id, name, color, sort_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+          [d.id, d.name, d.color, d.sortOrder, d.createdAt, d.editedAt]
+        );
+        await enqueueOutbox(db, 'collection', d.id);
+      }
+    });
+    return true;
+  });
+}
 
 /**
  * Read a link by id INCLUDING tombstones (deleted_at set) — used by the sync
@@ -2230,10 +2184,17 @@ export async function applyRemoteLinksBatch(links: Link[]): Promise<string[]> {
     await db.withTransactionAsync(async () => {
       for (const link of links) {
         const local = await readLinkRaw(db, link.id);
-        if (!local || msOf(link.updatedAt) >= msOf(local.updatedAt ?? local.createdAt)) {
-          await writeRemoteLinkRaw(db, link);
-          applied.push(link.id);
+        if (!remoteWins(link, local)) continue;
+        let park = false;
+        if (!link.deletedAt) {
+          const clash = await db.getFirstAsync<{ id: string }>(
+            'SELECT id FROM links WHERE url_key = ? AND deleted_at IS NULL AND id <> ?',
+            [canonicalUrlKey(link.url), link.id]
+          );
+          park = !!clash;
         }
+        await writeRemoteLinkRaw(db, link, park);
+        applied.push(link.id);
       }
     });
     return applied;
@@ -2247,7 +2208,7 @@ export async function applyRemoteCollectionsBatch(cols: Collection[]): Promise<s
     await db.withTransactionAsync(async () => {
       for (const col of cols) {
         const local = await readCollectionRaw(db, col.id);
-        if (!local || msOf(col.updatedAt) >= msOf(local.updatedAt ?? local.createdAt)) {
+        if (remoteWins(col, local)) {
           await writeRemoteCollectionRaw(db, col);
           applied.push(col.id);
         }

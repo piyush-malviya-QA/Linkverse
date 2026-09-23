@@ -12,19 +12,20 @@ import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 import { REALTIME_SUBSCRIBE_STATES, type RealtimePostgresChangesPayload } from '@supabase/supabase-js';
 import { supabase } from '../utils/supabase';
-import { runSync, applyRealtimeRow, type Table } from '../utils/sync/syncEngine';
+import { runSync, applyRealtimeRow, getRetryDelayMs, type Table } from '../utils/sync/syncEngine';
 import { setOutboxPushHandler } from '../utils/db';
 
-// Realtime + app-foreground + reconnect cover the real gaps (see below), so
-// this is only a foreground safety net — not the primary sync path. It runs
-// on a short interval so that even if realtime silently stalls, an app that's
-// left open never sits on stale data for more than ~45s. (Backgrounded apps
-// don't fire the timer at all; foreground/realtime/reconnect handle those.)
-const SYNC_INTERVAL_MS = 45_000;
+// Safety-net timer, not the primary sync path: realtime, foreground and
+// reconnect cover the real gaps. While the realtime channel is healthy it only
+// needs to catch a silently stalled stream; while it's down it is the only
+// catch-up, so it runs often. Never sooner than the failure backoff.
+const SAFETY_NET_REALTIME_UP_MS = 5 * 60_000;
+const SAFETY_NET_REALTIME_DOWN_MS = 45_000;
 
 export function SyncProvider() {
   const userIdRef = useRef<string | null>(null);
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const realtimeUpRef = useRef(false);
 
   useEffect(() => {
     // Push local edits/deletes promptly. db.ts enqueues them to the outbox and
@@ -36,18 +37,27 @@ export function SyncProvider() {
     });
 
     const stopLoop = () => {
-      if (intervalRef.current) {
-        clearInterval(intervalRef.current);
-        intervalRef.current = null;
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
       }
+    };
+
+    const scheduleNext = (uid: string) => {
+      stopLoop();
+      // Channel teardown on sign-out reports CLOSED; don't revive a loop for a
+      // user who is no longer signed in.
+      if (userIdRef.current !== uid) return;
+      const base = realtimeUpRef.current ? SAFETY_NET_REALTIME_UP_MS : SAFETY_NET_REALTIME_DOWN_MS;
+      timerRef.current = setTimeout(() => {
+        runSync(uid).catch(() => {}).finally(() => scheduleNext(uid));
+      }, Math.max(base, getRetryDelayMs()));
     };
 
     const startLoop = (uid: string) => {
       stopLoop();
       runSync(uid).catch(() => {});
-      intervalRef.current = setInterval(() => {
-        runSync(uid).catch(() => {});
-      }, SYNC_INTERVAL_MS);
+      scheduleNext(uid);
     };
 
     let channel: ReturnType<typeof supabase.channel> | null = null;
@@ -78,7 +88,7 @@ export function SyncProvider() {
           fullResync();
           return;
         }
-        const row = payload.new as { id: string; data: unknown; updated_at: string; deleted_at: string | null };
+        const row = payload.new as { id: string; data: unknown; updated_at: string; deleted_at: string | null; edited_at?: string | null };
         applyRealtimeRow(table, row).catch(fullResync);
       };
 
@@ -107,7 +117,11 @@ export function SyncProvider() {
             status === REALTIME_SUBSCRIBE_STATES.CLOSED
           ) {
             hadDrop = true;
-          } else if (status === REALTIME_SUBSCRIBE_STATES.SUBSCRIBED && hadDrop) {
+            realtimeUpRef.current = false;
+            scheduleNext(uid);
+          } else if (status === REALTIME_SUBSCRIBE_STATES.SUBSCRIBED) {
+            realtimeUpRef.current = true;
+            if (!hadDrop) return;
             // Reconnected after a drop — catch up on whatever we missed
             // while disconnected, right away instead of waiting on the
             // safety-net timer.
