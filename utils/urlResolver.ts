@@ -123,10 +123,13 @@ function bodyLooksLikeHtml(body: string): boolean {
 }
 
 async function directGet(url: string, timeoutMs: number): Promise<{ status: number; responseURL: string }> {
+    // No 'identity' override — see the plan §6.1 comment in linkPreview.ts's
+    // fetchHeadOnly. Cronet decompresses before these bytes reach JS, so
+    // maxBytes here still bounds decompressed body bytes as intended.
     const response = await browserFetch(url, {
         method: 'GET',
         timeoutMs,
-        headers: getCoherentNavigationHeaders({ 'Accept-Encoding': 'identity' }),
+        headers: getCoherentNavigationHeaders(),
         maxBytes: 1024,
     });
     return { status: response.status, responseURL: response.finalUrl || url };
@@ -143,7 +146,7 @@ async function doFetch(url: string, timeoutMs: number): Promise<{ status: number
         const getResponse = await browserFetch(url, {
             method: 'GET',
             timeoutMs,
-            headers: getCoherentNavigationHeaders({ 'Accept-Encoding': 'identity' }),
+            headers: getCoherentNavigationHeaders(),
             maxBytes: BODY_CHECK_MAX_BYTES,
         });
 

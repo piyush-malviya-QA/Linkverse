@@ -1,4 +1,4 @@
-import { TTLCache } from './cache';
+import { PersistentTTLCache, metadataCacheKey } from './cache';
 import { fetchWithTimeout } from './fetchUtils';
 import { matchesDomain } from './urlUtils';
 import { span, note, recordRequest } from './perf';
@@ -13,11 +13,14 @@ export interface OEmbedResult {
     provider: string;
 }
 
-// 1h TTL, max 300 entries
-const cache = new TTLCache<OEmbedResult>(3_600_000, 300);
+// 1h memory TTL, max 300 entries, +24h disk layer. Keyed with the same
+// metadataCacheKey() linkPreview.ts uses (plan §3.3) — previously this cache
+// keyed on the raw URL while linkPreview keyed on a normalized form, so the
+// two never shared a cache entry for what was really the same URL.
+const cache = new PersistentTTLCache<OEmbedResult>(3_600_000, 300, 'oembed');
 const inFlight = new Map<string, Promise<OEmbedResult | null>>();
 
-async function _fetchOEmbed(url: string, platform: NonNullable<ReturnType<typeof PLATFORMS.find>>): Promise<OEmbedResult | null> {
+async function _fetchOEmbed(url: string, cacheKey: string, platform: NonNullable<ReturnType<typeof PLATFORMS.find>>): Promise<OEmbedResult | null> {
     const endpointUrl = platform.oEmbedEndpoint!(url);
     note('oEmbed.provider', platform.name);
     try {
@@ -68,7 +71,7 @@ async function _fetchOEmbed(url: string, platform: NonNullable<ReturnType<typeof
             return null;
         }
 
-        cache.set(url, result);
+        await cache.setAsync(cacheKey, result);
         log('[fetchOEmbed] returned:', JSON.stringify(result));
         return result;
     } catch (e) {
@@ -77,14 +80,16 @@ async function _fetchOEmbed(url: string, platform: NonNullable<ReturnType<typeof
     }
 }
 
-export function fetchOEmbed(url: string): Promise<OEmbedResult | null> {
-    const cached = cache.get(url);
+export async function fetchOEmbed(url: string): Promise<OEmbedResult | null> {
+    const cacheKey = metadataCacheKey(url);
+
+    const cached = await cache.getAsync(cacheKey);
     if (cached) {
         log('[fetchOEmbed] returned (cached):', JSON.stringify(cached));
-        return Promise.resolve(cached);
+        return cached;
     }
 
-    const existing = inFlight.get(url);
+    const existing = inFlight.get(cacheKey);
     if (existing) return existing;
 
     const platform = PLATFORMS.find(p => p.oEmbedEndpoint && matchesDomain(url, p.domains));
@@ -93,8 +98,8 @@ export function fetchOEmbed(url: string): Promise<OEmbedResult | null> {
         return Promise.resolve(null);
     }
 
-    const promise = _fetchOEmbed(url, platform);
-    inFlight.set(url, promise);
-    promise.finally(() => inFlight.delete(url));
+    const promise = _fetchOEmbed(url, cacheKey, platform);
+    inFlight.set(cacheKey, promise);
+    promise.finally(() => inFlight.delete(cacheKey));
     return promise;
 }

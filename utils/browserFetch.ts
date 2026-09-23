@@ -87,6 +87,17 @@ export function preConnect(url: string): void {
   // Node/test fallback: no-op
 }
 
+/** Fire-and-forget: touches the lazily-built Cronet engine so its
+ * construction cost is paid at app/share-activity startup instead of in
+ * front of the first real save. Safe to call multiple times — the engine is
+ * `by lazy` on the native side, so every call after the first is a no-op. */
+export function warmUpFetchEngine(): void {
+  if (NATIVE_AVAILABLE && BrowserFetchNative && typeof BrowserFetchNative.warmUp === 'function') {
+    BrowserFetchNative.warmUp().catch(() => {});
+  }
+  // Node/test fallback, and iOS (no module yet): no-op
+}
+
 // ── Node / fallback adapter ─────────────────────────────────────────────────
 // Used when the native module isn't loaded: test harness (Node), Expo Go
 // without the dev client, or platforms we haven't shipped a binary for. The
@@ -146,6 +157,10 @@ async function nodeFetchAdapter(
       headers: respHeaders,
       body,
       negotiatedProtocol: '',
+      // TextDecoder above always decodes as UTF-8 — this adapter is Node/test
+      // only (see the module doc comment), so it never sees the charset bug
+      // the native Kotlin path fixes.
+      charset: 'UTF-8',
     };
   } finally {
     clearTimeout(timer);

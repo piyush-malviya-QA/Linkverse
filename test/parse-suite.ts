@@ -103,7 +103,6 @@ const CASES: Case[] = [
       images: ['https://cdn.example.org/assets/hero-from-base.png'],
       faviconsStartWith: ['https://cdn.example.org/assets/icon-from-base.png'],
     },
-    pending: 'plan §3.6 — <base href> is not parsed yet; URLs resolve against the document URL',
   },
 ];
 

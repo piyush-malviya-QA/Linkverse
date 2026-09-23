@@ -20,6 +20,7 @@ import './quicksaveEntry';
 import { useThemeSetup } from '../hooks/useTheme';
 import { setupDeepLinking, setupShareIntents } from '../utils/shareHandler';
 import { initDb, getLinksWithPendingResurface, setActiveDbUser } from '../utils/db';
+import { warmUpFetchEngine } from '../utils/browserFetch';
 import { isWebUrl } from '../utils/urlSafety';
 import { supabase } from '../utils/supabase';
 import { registerPushToken } from '../utils/pushTokens';
@@ -109,6 +110,7 @@ export default Sentry.wrap(function RootLayout() {
   useEffect(() => {
     initLanguage().catch(() => {});
     refreshSentryOptOut().catch(() => {});
+    warmUpFetchEngine();
     initDb().then(async (justRanV8) => {
       if (justRanV8) {
         try {

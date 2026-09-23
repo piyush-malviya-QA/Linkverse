@@ -1,8 +1,7 @@
 import { Parser, DomHandler } from 'htmlparser2';
 import { findAll, getElementsByTagName, getAttributeValue, textContent } from 'domutils';
-import normalizeUrl from 'normalize-url';
 import { decodeHtmlEntities } from './decodeHtmlEntities';
-import { TTLCache } from './cache';
+import { TTLCache, PersistentTTLCache, metadataCacheKey } from './cache';
 import { browserFetch, getCoherentNavigationHeaders } from './browserFetch';
 import { getDomain } from './urlUtils';
 import { span, spanSync, note } from './perf';
@@ -77,7 +76,14 @@ export function pickUnfurlBotUA(url: string): string | null {
 
 // ── Cache ───────────────────────────────────────────────────────────────────
 
-const cache = new TTLCache<LinkPreviewResult>(3_600_000, 500); // 1h TTL, max 500 entries
+const cache = new PersistentTTLCache<LinkPreviewResult>(3_600_000, 500, 'html'); // 1h memory TTL, max 500 entries, +24h disk layer
+// Failures only — a fetch that timed out or came back non-2xx/3xx. Kept
+// separate from `cache` (and never written to disk) so a transient failure
+// can't get promoted to a 1h/24h "known good" result: see plan §3.1. Short
+// TTL exists only to dedup an identical retry within the same session, not
+// to stand in for a real result — callers treat a negative-cache hit exactly
+// like a fresh failure (httpStatus 0/4xx/5xx, no title).
+const negativeCache = new TTLCache<LinkPreviewResult>(90_000, 200);
 const inFlight = new Map<string, Promise<LinkPreviewResult>>();
 
 // ── Types ───────────────────────────────────────────────────────────────────
@@ -122,6 +128,11 @@ const OG_ARTICLE_AUTH_RE = metaRe('og:article:author');
 const META_DESC_RE       = metaRe('description');
 const META_AUTHOR_RE     = metaRe('author');
 const TITLE_TAG_RE       = /<title[^>]*>([\s\S]*?)<\/title>/i;
+// A page can redirect relative-URL resolution away from its own address with
+// <base href>. Without honouring it, a relative og:image/favicon on such a
+// page resolves against the wrong origin and 404s. Only the first <base> is
+// meaningful per the HTML spec.
+const BASE_HREF_RE       = /<base\b[^>]*\bhref=["']([^"']+)["'][^>]*>/i;
 // Favicon parsing is handled by extractFaviconCandidates() below — it scans
 // all <link> tags, filters by rel tokens (multi-token aware), and ranks by
 // resolution. The old single-regex approach picked the first match (often a
@@ -224,14 +235,20 @@ async function fetchHeadOnly(url: string): Promise<{ body: string; status: numbe
 
   const botUA = pickUnfurlBotUA(url);
 
+  // No Accept-Encoding override here: Cronet is built with .enableBrotli(true)
+  // (BrowserFetchModule.kt) and decompresses transparently before bytes reach
+  // JS, so forcing 'identity' only cost bytes on the wire — 3-5x more for a
+  // typical HTML head — for zero benefit, and made requests look less like a
+  // real browser (relevant to bot-detection). See plan §6.1; the stop-marker
+  // scan in BrowserFetchModule.kt runs on already-decompressed bytes, so it
+  // is unaffected by this.
   const headers: Record<string, string> = botUA
     ? {
         'User-Agent': botUA,
         'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
         'Accept-Language': 'en-US,en;q=0.9',
-        'Accept-Encoding': 'identity',
       }
-    : getCoherentNavigationHeaders({ 'Accept-Encoding': 'identity' });
+    : getCoherentNavigationHeaders();
 
   const makeRequest = (timeoutMs: number) => browserFetch(url, {
     method: 'GET',
@@ -279,6 +296,15 @@ function resolveUrlRelative(relative: string, baseUrl: string): string {
   } catch {
     return relative;
   }
+}
+
+/** Resolves the effective base for every relative URL on the page: the
+ * page's own address, unless it declares <base href> — in which case that
+ * (itself resolved against the page URL, in case it's also relative) wins. */
+function resolveEffectiveBase(head: string, url: string): string {
+  const m = head.match(BASE_HREF_RE);
+  const href = m?.[1]?.trim();
+  return href ? resolveUrlRelative(decodeHtmlEntities(href), url) : url;
 }
 
 // ── Favicon candidate scan ──────────────────────────────────────────────────
@@ -440,8 +466,9 @@ function extractWithHtmlParser(head: string, url: string): ParsedHead {
 export function parseHead(head: string, url: string): ParsedHead {
   log('[parseHead] head length:', head.length);
 
-  const regexResult = extractWithRegex(head, url);
-  const jsonLd = extractFromJsonLd(head, url);
+  const baseUrl = resolveEffectiveBase(head, url);
+  const regexResult = extractWithRegex(head, baseUrl);
+  const jsonLd = extractFromJsonLd(head, baseUrl);
 
   // Merge JSON-LD into any gaps left by regex
   const merged: ParsedHead = {
@@ -462,7 +489,7 @@ export function parseHead(head: string, url: string): ParsedHead {
 
   note('parse.path', 'htmlparser2');
   log('[parseHead] regex missing title or favicon, falling back to htmlparser2');
-  const cheerioResult = extractWithHtmlParser(head, url);
+  const cheerioResult = extractWithHtmlParser(head, baseUrl);
   return {
     title: merged.title || cheerioResult.title,
     description: merged.description || cheerioResult.description,
@@ -480,7 +507,7 @@ async function _fetchLinkMetadata(url: string, cacheKey: string): Promise<LinkPr
     fetchResult = await fetchHeadOnly(url);
   } catch (e) {
     captureLinkFetch(e, url);
-    return {
+    const failed: LinkPreviewResult = {
       title: i18n.t('notifications.fallbackTitle'),
       description: '',
       images: [],
@@ -488,6 +515,8 @@ async function _fetchLinkMetadata(url: string, cacheKey: string): Promise<LinkPr
       resolvedUrl: url,
       httpStatus: 0,
     };
+    negativeCache.set(cacheKey, failed);
+    return failed;
   }
 
   note('html.bodyBytes', fetchResult.body.length);
@@ -499,21 +528,37 @@ async function _fetchLinkMetadata(url: string, cacheKey: string): Promise<LinkPr
   };
 
   log('[fetchLinkMetadata] ◀ title:', full.title, '| resolvedUrl:', full.resolvedUrl, '| httpStatus:', full.httpStatus);
-  cache.set(cacheKey, full);
+
+  // Only a genuine 2xx/3xx response is worth remembering for an hour (memory)
+  // or a day (disk) — a timed-out or blocked fetch (httpStatus 0, or the
+  // soft-failure shape fetchHeadOnly returns after its own retry gives up)
+  // would otherwise get pinned as "the" result for every save/edit of this
+  // URL until the TTL expires. See plan §3.1.
+  if (full.httpStatus >= 200 && full.httpStatus < 400) {
+    await cache.setAsync(cacheKey, full);
+  } else {
+    negativeCache.set(cacheKey, full);
+  }
   return full;
 }
 
 export async function fetchLinkMetadata(url: string): Promise<LinkPreviewResult> {
   log('[fetchLinkMetadata] ▶ URL:', url);
 
-  let cacheKey = url;
-  try { cacheKey = normalizeUrl(url, { stripWWW: false, removeTrailingSlash: false }); } catch {}
+  const cacheKey = metadataCacheKey(url);
 
-  const cached = cache.get(cacheKey);
+  const cached = await cache.getAsync(cacheKey);
   if (cached) {
     note('html.cache', 'hit');
     log('[fetchLinkMetadata] cache hit');
     return cached;
+  }
+
+  const negCached = negativeCache.get(cacheKey);
+  if (negCached) {
+    note('html.cache', 'negative-hit');
+    log('[fetchLinkMetadata] negative-cache hit, not re-fetching yet');
+    return negCached;
   }
 
   // Dedup: return existing in-flight promise for the same URL

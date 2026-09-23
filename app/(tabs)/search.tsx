@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { FlatList, ScrollView, Text, View, Linking, Share, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { getLinks, updateLink, deleteLink, getCollections, getDistinctTags, getDistinctDomains } from '../../utils/db';
+import { getLinks, searchLinks, updateLink, deleteLink, getCollections, getDistinctTags, getDistinctDomains } from '../../utils/db';
 import { Link, Collection } from '../../interfaces/interfaces';
 import { MONO } from '../../constants/theme';
 import { useTheme } from '../../hooks/useTheme';
@@ -23,7 +23,6 @@ export default function SearchTabScreen() {
   const T = useTheme();
   const { t } = useTranslation();
   const [query, setQuery] = useState('');
-  const [allLinks, setAllLinks] = useState<Link[]>([]);
   const [filtered, setFiltered] = useState<Link[]>([]);
   const [collections, setCollections] = useState<Collection[]>([]);
   const [tags, setTags] = useState<string[]>([]);
@@ -35,12 +34,10 @@ export default function SearchTabScreen() {
 
   useEffect(() => {
     Promise.all([
-      getLinks(),
       getCollections(),
       getDistinctTags(),
       getDistinctDomains(),
-    ]).then(([links, cols, tagList, domainList]) => {
-      setAllLinks(links);
+    ]).then(([cols, tagList, domainList]) => {
       setCollections(cols);
       setTags(tagList);
       setDomains(domainList);
@@ -66,8 +63,15 @@ export default function SearchTabScreen() {
     AsyncStorage.removeItem(RECENT_SEARCHES_KEY).catch(() => {});
   };
 
+  // Text search now runs as a real FTS5 query (searchLinks()) instead of
+  // filtering the entire library loaded into JS on every keystroke. The tag/
+  // collection/domain chips are exact-match filters (not text search), so
+  // they're still applied client-side over whichever result set searchLinks
+  // /getLinks returned — small (search results) except in the filter-only,
+  // no-query case, which still loads the full list; that residual cost is
+  // plan §7.3's pagination work, not this fix's scope.
   useEffect(() => {
-    const q = query.toLowerCase().trim();
+    const q = query.trim();
     const hasFilter = selectedTag !== null || selectedCollectionId !== null || selectedDomain !== null;
 
     if (!q && !hasFilter) {
@@ -75,30 +79,33 @@ export default function SearchTabScreen() {
       return;
     }
 
-    const results = allLinks.filter((link) => {
-      if (q) {
-        const matchesText =
-          (link.title || '').toLowerCase().includes(q) ||
-          (link.url || '').toLowerCase().includes(q) ||
-          (link.domain || '').toLowerCase().includes(q) ||
-          (link.tags || []).some(t => t.toLowerCase().includes(q));
-        if (!matchesText) return false;
-      }
-      if (selectedTag && !(link.tags || []).includes(selectedTag)) return false;
-      if (selectedCollectionId !== null && link.collectionId !== selectedCollectionId) return false;
-      if (selectedDomain && link.domain !== selectedDomain) return false;
-      return true;
-    });
-    setFiltered(results);
-  }, [query, allLinks, selectedTag, selectedCollectionId, selectedDomain]);
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      const fetchLinks = q ? searchLinks(q) : getLinks();
+      fetchLinks.then((links) => {
+        if (cancelled) return;
+        const results = links.filter((link) => {
+          if (selectedTag && !(link.tags || []).includes(selectedTag)) return false;
+          if (selectedCollectionId !== null && link.collectionId !== selectedCollectionId) return false;
+          if (selectedDomain && link.domain !== selectedDomain) return false;
+          return true;
+        });
+        setFiltered(results);
+      }).catch(() => {});
+    }, 200);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [query, selectedTag, selectedCollectionId, selectedDomain]);
 
   const handleTogglePin = async (id: string) => {
     try {
-      const link = allLinks.find(l => l.id === id);
+      const link = filtered.find(l => l.id === id);
       if (!link) return;
       const pinned = !link.pinned;
       await updateLink(id, { pinned });
-      setAllLinks(prev => prev.map(l => l.id === id ? { ...l, pinned } : l));
       setFiltered(prev => prev.map(l => l.id === id ? { ...l, pinned } : l));
     } catch {
       Alert.alert(t('common.error'), t('errors.failedUpdate'));
@@ -108,7 +115,6 @@ export default function SearchTabScreen() {
   const handleArchiveLink = async (id: string) => {
     try {
       await updateLink(id, { state: 'archived' });
-      setAllLinks(prev => prev.filter(l => l.id !== id));
       setFiltered(prev => prev.filter(l => l.id !== id));
     } catch {
       Alert.alert(t('common.error'), t('errors.failedArchive'));
@@ -135,7 +141,6 @@ export default function SearchTabScreen() {
           onPress: async () => {
             try {
               await deleteLink(id);
-              setAllLinks(prev => prev.filter(l => l.id !== id));
               setFiltered(prev => prev.filter(l => l.id !== id));
             } catch {
               Alert.alert(t('common.error'), t('errors.failedDelete'));

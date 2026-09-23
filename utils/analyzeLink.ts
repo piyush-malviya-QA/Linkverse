@@ -8,6 +8,7 @@ import type { LinkPreviewResult } from './linkPreview';
 import { getPlatform } from './getPlatform';
 import { getValidThumbnail, getFallbackThumbnail } from './imageValidator';
 import { getDomain, matchesDomain } from './urlUtils';
+import { assertSafeUrl } from './urlSafety';
 import i18n from '../locales';
 import { PLATFORMS } from './platformRegistry';
 import { isPlaceholderTitle } from './placeholderTitles';
@@ -263,7 +264,17 @@ export async function analyzeLink(rawUrl: string, deps: AnalyzeLinkDeps = {}): P
 
   const image = getValidThumbnail(rawImage, domain);
 
-  const favicon = getFallbackThumbnail(domain);
+  // Prefer a favicon the page itself declared (already extracted and ranked
+  // by extractFaviconCandidates — apple-touch-icon-precomposed down to a
+  // bare shortcut icon) over Google's s2 re-render, which is capped at
+  // 128px and costs one more third-party request per row. Falls back to the
+  // Google service — same as before — when the page had none, or when its
+  // declared favicon fails the SSRF check every image URL already goes
+  // through via getValidThumbnail.
+  const rawFavicon = metadata?.favicons?.[0];
+  const favicon = (rawFavicon && assertSafeUrl(rawFavicon).ok)
+    ? rawFavicon
+    : getFallbackThumbnail(domain);
 
   return {
     cleanedUrl,

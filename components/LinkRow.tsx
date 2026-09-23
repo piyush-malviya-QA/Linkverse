@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { memo, useRef, useState } from 'react';
 import { Dimensions, View, Text, TouchableOpacity } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
@@ -32,7 +32,7 @@ interface Props {
   selected?: boolean;
 }
 
-export default function LinkRow({
+function LinkRow({
   link, onPress, onOpen, onPin, onArchive, onShare, onDelete,
   onMarkDone, onReplay, onSnooze, isPinned, selected,
 }: Props) {
@@ -144,6 +144,7 @@ export default function LinkRow({
         }}>
           <Image
             source={imageSource(faviconUri!)}
+            recyclingKey={link.id}
             style={{ width: 26, height: 26 }}
             contentFit="contain"
             onError={() => setFaviconError(true)}
@@ -208,3 +209,23 @@ export default function LinkRow({
     </TouchableOpacity>
   );
 }
+
+// Every caller (index.tsx, search.tsx, resurface.tsx, collection/[id].tsx,
+// LinkCard.tsx) passes freshly-created onPress/onPin/onArchive/etc. closures
+// on every render — a plain React.memo's default shallow-prop comparison
+// would see those as "changed" every time regardless and re-render anyway.
+// Those callbacks are behaviorally equivalent across renders (they all
+// resolve to "call the handler for this link.id" through a stable ref in
+// every caller), so this comparator deliberately ignores them and only
+// compares what actually changes this row's rendered output: `link` itself
+// — callers only ever give a link a new object identity when one of its
+// fields actually changed (see index.tsx/search.tsx's setLinks/setFiltered
+// updaters, which reuse the same reference for every unaffected row) — plus
+// the two other props read directly for rendering.
+function propsAreEqual(prev: Props, next: Props): boolean {
+  return prev.link === next.link
+    && prev.isPinned === next.isPinned
+    && prev.selected === next.selected;
+}
+
+export default memo(LinkRow, propsAreEqual);

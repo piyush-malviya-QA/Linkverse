@@ -1,7 +1,8 @@
-import { getLinks, updateLink } from './db';
+import { getLinksForLivenessCheck, updateLink } from './db';
 import { checkUrlStatus } from './urlResolver';
 import { assertSafeUrl } from './urlSafety';
-import { Link } from '../interfaces/interfaces';
+import type { LinkLivenessRow } from './db';
+import type { Link } from '../interfaces/interfaces';
 import i18n from '../locales';
 
 let Notifications: typeof import('expo-notifications') | null = null;
@@ -24,7 +25,7 @@ export async function checkStaleLinks(options: {
 }): Promise<{ deadCount: number; totalChecked: number }> {
   const { now, deadlineMs, notifyOnDead } = options;
 
-  const links = await getLinks();
+  const links = await getLinksForLivenessCheck();
   const deadline = now.getTime() + deadlineMs;
 
   const stale = links.filter(link => {
