@@ -3,13 +3,13 @@
 //
 // It used to render its own HTML page, but supabase.co serves edge-function
 // HTML as text/plain, so users saw raw markup. It now forwards to the
-// website's /auth/confirmed page. The browser carries the URL fragment
+// website's /linkverse/auth/confirmed page. The browser carries the URL fragment
 // (#access_token=… / #error=…, the implicit-flow result) across the redirect,
 // so that page can still read it.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const CONFIRMED_URL =
-  (Deno.env.get("WEBSITE_URL") ?? "https://geassforge.com") + "/auth/confirmed";
+  (Deno.env.get("WEBSITE_URL") ?? "https://geassforge.com") + "/linkverse/auth/confirmed";
 
 const supabase = createClient(
   Deno.env.get("SUPABASE_URL") ?? "",

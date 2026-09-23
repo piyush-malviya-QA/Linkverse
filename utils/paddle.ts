@@ -46,9 +46,9 @@ export async function openGetPro(): Promise<OpenGetProResult> {
     }
     const { token_hash } = (await resp.json()) as { token_hash: string };
 
-    const url = new URL(`${WEBSITE_URL}/auth/handoff`);
+    const url = new URL(`${WEBSITE_URL}/linkverse/auth/handoff`);
     url.searchParams.set("token_hash", token_hash);
-    url.searchParams.set("next", "/pricing");
+    url.searchParams.set("next", "/linkverse/pricing");
 
     await WebBrowser.openBrowserAsync(url.toString());
     return { status: "opened" };
