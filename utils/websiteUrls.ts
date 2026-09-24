@@ -9,3 +9,10 @@ export const EMAIL_CONFIRMED_URL = `${WEBSITE_URL}/linkverse/auth/confirmed`;
 export function openPasswordReset(): Promise<unknown> {
   return WebBrowser.openBrowserAsync(`${WEBSITE_URL}/linkverse/reset-password`);
 }
+
+export type FeedbackType = 'feature' | 'idea' | 'complaint';
+
+/** Opens the website's Get-in-touch form, prefilled for LinkVerse and the chosen category. */
+export function openFeedback(type: FeedbackType): Promise<unknown> {
+  return WebBrowser.openBrowserAsync(`${WEBSITE_URL}/contact?app=linkverse&type=${type}&from=app`);
+}
