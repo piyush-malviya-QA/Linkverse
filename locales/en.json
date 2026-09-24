@@ -117,7 +117,8 @@
       "monitoring": "Monitoring",
       "sessions": "Active sessions",
       "syncStatus": "Sync status",
-      "data": "Data"
+      "data": "Data",
+      "feedback": "Help & feedback"
     },
     "sessions": {
       "thisDevice": "This device",
@@ -154,7 +155,15 @@
     "crashReporting": "Anonymous crash reports",
     "crashReportingDescription": "Help us fix bugs by sending anonymous crash data. No link content or personal info is included.",
     "exportData": "Export data",
-    "importData": "Import data"
+    "importData": "Import data",
+    "feedback": {
+      "requestFeature": "Request a feature",
+      "requestFeatureDesc": "Something LinkVerse should do",
+      "shareIdea": "Share an idea",
+      "shareIdeaDesc": "A problem a new tool could solve",
+      "reportProblem": "Report a problem",
+      "reportProblemDesc": "Something broke or felt wrong"
+    }
   },
   "settings": {
     "title": "Settings",
