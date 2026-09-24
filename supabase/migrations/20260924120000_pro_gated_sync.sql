@@ -292,7 +292,7 @@ grant execute on function public.sync_pull(jsonb, int) to authenticated;
 -- ── legacy data from before sync was Pro-only ───────────────────────────────
 -- Accounts that never had a Paddle subscription but have rows from the
 -- pre-Pro test builds. Not scheduled: run by hand, as service_role, once the
--- affected testers have had the notice period (see docs/PRO_SYNC_MIGRATION.md).
+-- affected testers have had the notice period (see supabase/PRO_SYNC_MIGRATION.md).
 -- Accounts that were Pro at some point are left alone: the privacy policy
 -- keeps their server copy until they ask for it to be deleted.
 create or replace function public.purge_never_pro_cloud_data(p_dry_run boolean default true)
