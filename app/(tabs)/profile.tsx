@@ -20,6 +20,7 @@ import { LanguagePicker } from '../../components/LanguagePicker';
 import { DefaultCollectionSheet } from '../../components/DefaultCollectionSheet';
 import ActiveSessions from '../../components/ActiveSessions';
 import SyncStatus from '../../components/SyncStatus';
+import ProLockedRow from '../../components/ProLockedRow';
 import { registerBackgroundTask, unregisterBackgroundTask } from '../../utils/backgroundLinkChecker';
 import { cancelAllReminders, scheduleCatchupForExistingLinks } from '../../utils/notificationScheduler';
 import { getLinksWithPendingResurface, getCollectionById } from '../../utils/db';
@@ -30,7 +31,6 @@ import { useSubscription, useSyncAccess } from '../../components/SubscriptionPro
 import { confirmBeforeCheckout, confirmDeleteCloudCopy } from '../../components/SyncConsentGate';
 import { enableSync } from '../../utils/sync/syncEngine';
 import { openFeedback } from '../../utils/websiteUrls';
-import { useSubscription } from '../../components/SubscriptionProvider';
 
 const REMINDER_OPTIONS = [
   { key: 'tomorrow', emoji: '☀️', labelKey: 'tomorrow' as const },
@@ -303,36 +303,48 @@ export default function ProfileScreen() {
         </SettingsCard>
 
         <SettingsCard title={t('profile.sections.monitoring')}>
-          <SettingsRow
-            icon="pulse-outline"
-            iconBg={T.alive}
-            iconColor="#fff"
-            title={t('profile.healthChecks')}
-            description={t('settings.backgroundLinkChecks.description')}
-            right="toggle"
-            toggleValue={healthChecks}
-            onToggleChange={handleHealthChecksToggle}
-          />
-          <SettingsRow
-            icon="skull-outline"
-            iconBg={T.dead}
-            iconColor="#fff"
-            title={t('profile.deadLinkAlerts')}
-            description={t('settings.deadLinkNotifications.description')}
-            right="toggle"
-            toggleValue={deadLinkAlerts}
-            onToggleChange={handleDeadLinkAlertsToggle}
-          />
-          <SettingsRow
-            icon="time-outline"
-            iconBg={'#0EA5E9'}
-            iconColor="#fff"
-            title={t('profile.resurfaceReminders')}
-            description={t('settings.resurfaceReminders.description')}
-            right="toggle"
-            toggleValue={resurfaceReminders}
-            onToggleChange={handleResurfaceToggle}
-          />
+          {isPro ? (
+            <SettingsRow
+              icon="pulse-outline"
+              iconBg={T.alive}
+              iconColor="#fff"
+              title={t('profile.healthChecks')}
+              description={t('settings.backgroundLinkChecks.description')}
+              right="toggle"
+              toggleValue={healthChecks}
+              onToggleChange={handleHealthChecksToggle}
+            />
+          ) : (
+            <ProLockedRow icon="pulse-outline" title={t('profile.healthChecks')} description={t('settings.backgroundLinkChecks.description')} />
+          )}
+          {isPro ? (
+            <SettingsRow
+              icon="skull-outline"
+              iconBg={T.dead}
+              iconColor="#fff"
+              title={t('profile.deadLinkAlerts')}
+              description={t('settings.deadLinkNotifications.description')}
+              right="toggle"
+              toggleValue={deadLinkAlerts}
+              onToggleChange={handleDeadLinkAlertsToggle}
+            />
+          ) : (
+            <ProLockedRow icon="skull-outline" title={t('profile.deadLinkAlerts')} description={t('settings.deadLinkNotifications.description')} />
+          )}
+          {isPro ? (
+            <SettingsRow
+              icon="time-outline"
+              iconBg={'#0EA5E9'}
+              iconColor="#fff"
+              title={t('profile.resurfaceReminders')}
+              description={t('settings.resurfaceReminders.description')}
+              right="toggle"
+              toggleValue={resurfaceReminders}
+              onToggleChange={handleResurfaceToggle}
+            />
+          ) : (
+            <ProLockedRow icon="time-outline" title={t('profile.resurfaceReminders')} description={t('settings.resurfaceReminders.description')} />
+          )}
           <SettingsRow
             icon="shield-outline"
             iconBg={'#6366F1'}
@@ -374,7 +386,11 @@ export default function ProfileScreen() {
 
         <SettingsCard title={t('profile.sections.data')}>
           <SettingsRow icon="download-outline" iconBg={T.ink3} iconColor="#fff" title={t('profile.exportData')} right="chevron" onPress={handleExportData} />
-          <SettingsRow icon={"upload-outline" as any} iconBg={'#F97316'} iconColor="#fff" title={t('profile.importData')} right="chevron" onPress={() => router.push('/import')} />
+          {isPro ? (
+            <SettingsRow icon={"upload-outline" as any} iconBg={'#F97316'} iconColor="#fff" title={t('profile.importData')} right="chevron" onPress={() => router.push('/import')} />
+          ) : (
+            <ProLockedRow icon={"upload-outline" as any} title={t('profile.importData')} />
+          )}
         </SettingsCard>
 
         <SettingsCard title={t('sync.settings.section')}>
@@ -418,7 +434,6 @@ export default function ProfileScreen() {
           )}
         </SettingsCard>
 
-        <SettingsCard title={t('sync.billing.section')}>
         <SettingsCard title={t('profile.sections.feedback')}>
           <SettingsRow
             icon="bulb-outline"
@@ -449,7 +464,7 @@ export default function ProfileScreen() {
           />
         </SettingsCard>
 
-        <SettingsCard title="Billing">
+        <SettingsCard title={t('sync.billing.section')}>
           {isPro ? (
             <SettingsRow
               icon="checkmark-circle-outline"

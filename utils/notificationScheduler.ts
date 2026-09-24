@@ -3,10 +3,15 @@ import { Link } from '../interfaces/interfaces';
 import { updateLink } from './db';
 import i18n from '../locales';
 import { log } from './sentry';
+import { getCachedIsPro } from '../components/SubscriptionProvider';
 
 const MAX_PENDING = 60;
 
 export async function scheduleLinkReminder(link: Link): Promise<string | null> {
+  // Resurface reminders are Pro-only. Checked here so every call site
+  // (quicksave, addlink, catch-up scheduling) is covered without editing each
+  // one individually.
+  if (!getCachedIsPro()) return null;
   if (!link.nextResurfaceAt) return null;
 
   try {

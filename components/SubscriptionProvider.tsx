@@ -31,6 +31,15 @@ const SubscriptionContext = createContext<SubscriptionState>({ isPro: false, sta
 const PRO_STATUSES = new Set(['active', 'trialing']);
 const FOREGROUND_RECHECK_MS = 5 * 60_000;
 
+// Mirrors the context's `isPro` for call sites that aren't React components
+// (background task, notification scheduler, sync engine) and so can't use
+// useSubscription()/useContext.
+let cachedIsPro = false;
+
+export function getCachedIsPro(): boolean {
+  return cachedIsPro;
+}
+
 async function fetchStatus(): Promise<string | null> {
   const { data, error } = await supabase.rpc('get_my_subscription');
   if (error || !data || data.length === 0) return null;
@@ -52,7 +61,9 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
       fetchStatus()
         .then((status) => {
           if (userIdRef.current !== uid) return;
-          setState({ isPro: status != null && PRO_STATUSES.has(status), status });
+          const next = { isPro: status != null && PRO_STATUSES.has(status), status };
+          cachedIsPro = next.isPro;
+          setState(next);
         })
         .catch(() => {});
       refreshSyncAccess(uid).catch(() => {});
@@ -76,6 +87,7 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
         channel = null;
       }
       clearSyncAccess();
+      cachedIsPro = false;
       setState({ isPro: false, status: null });
       if (uid) {
         refresh();

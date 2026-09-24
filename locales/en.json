@@ -156,6 +156,7 @@
     "crashReportingDescription": "Help us fix bugs by sending anonymous crash data. No link content or personal info is included.",
     "exportData": "Export data",
     "importData": "Import data",
+    "proLocked": "Pro",
     "feedback": {
       "requestFeature": "Request a feature",
       "requestFeatureDesc": "Something LinkVerse should do",
@@ -164,6 +165,37 @@
       "reportProblem": "Report a problem",
       "reportProblemDesc": "Something broke or felt wrong"
     }
+  },
+  "pro": {
+    "title": "LinkVerse Pro",
+    "subtitle": "Unlock sync and monitoring across every device.",
+    "cta": "Get Pro",
+    "ctaBusy": "Opening…",
+    "benefits": {
+      "sync": {
+        "title": "Real-time sync",
+        "description": "Keep the extension, Android app, and web library in sync automatically."
+      },
+      "deadLinks": {
+        "title": "Dead-link monitoring",
+        "description": "Get notified when a saved link stops working."
+      },
+      "resurface": {
+        "title": "Resurface reminders",
+        "description": "Rediscover old saves with timely nudges."
+      },
+      "import": {
+        "title": "Import from other browsers",
+        "description": "Bring in bookmarks from Chrome, Firefox, and Safari."
+      },
+      "devices": {
+        "title": "Device management",
+        "description": "See and sign out your devices from anywhere."
+      }
+    },
+    "signInRequired": "Sign in required",
+    "signInRequiredMessage": "Sign in to upgrade to LinkVerse Pro.",
+    "checkoutErrorTitle": "Could not open checkout"
   },
   "settings": {
     "title": "Settings",

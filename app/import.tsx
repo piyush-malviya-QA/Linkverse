@@ -11,6 +11,7 @@ import NavBar from '../components/NavBar';
 import { Button } from '../components/Button';
 import { CollectionPicker } from '../components/CollectionPicker';
 import { useTheme } from '../hooks/useTheme';
+import { useSubscription } from '../components/SubscriptionProvider';
 import { parseBookmarkHtml, ParsedBookmark } from '../utils/bookmarkParser';
 import { importBookmarks, summarizeForPreview, ImportProgress, ImportSummary } from '../utils/importLinks';
 
@@ -36,6 +37,7 @@ function estimateMinutesLabel(total: number): string {
 export default function ImportScreen() {
   const { t } = useTranslation();
   const T = useTheme();
+  const { isPro } = useSubscription();
 
   const [phase, setPhase] = useState<Phase>('pick');
   const [bookmarks, setBookmarks] = useState<ParsedBookmark[]>([]);
@@ -105,6 +107,29 @@ export default function ImportScreen() {
 
   const dateLabel = (iso: string) =>
     new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+
+  if (!isPro) {
+    return (
+      <SafeAreaView style={[styles.screen, { backgroundColor: T.canvas }]} edges={['top']}>
+        <NavBar title={t('import.title')} onBack={() => router.back()} />
+        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+          <View style={styles.centerBlock}>
+            <Ionicons name="lock-closed-outline" size={48} color={T.violetBright} style={{ marginBottom: 16 }} />
+            <Text style={[styles.title, { color: T.ink }]}>{t('pro.benefits.import.title')}</Text>
+            <Text style={{ fontSize: 14, color: T.ink3, textAlign: 'center', marginTop: 8 }}>
+              {t('pro.benefits.import.description')}
+            </Text>
+            <Button
+              label={t('pro.cta')}
+              variant="primary"
+              onPress={() => router.push('/pro' as any)}
+              style={{ marginTop: 20 }}
+            />
+          </View>
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: T.canvas }]} edges={['top']}>
