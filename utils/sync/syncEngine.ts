@@ -1,7 +1,11 @@
 // Mobile sync engine: local-first, server-readable rows, per-record LWW.
 //
 // runSync(userId): pull remote changes since the last cursor, then push the
-// local outbox, via the sync_pull / sync_push RPCs. Records are plaintext JSON
+// local outbox, via the sync_pull / sync_push RPCs.
+//
+// Sync is Pro-only and needs the user's storage consent: runSync checks
+// ./syncAccess before touching the network and does nothing for a Free or
+// not-yet-consented account. The server enforces the same rule. Records are plaintext JSON
 // in the server's `data` column; RLS keeps a user's rows private.
 //
 // Two clocks:
@@ -32,6 +36,14 @@ import {
   dedupeLinksByUrl,
   type OutboxEntry,
 } from '../db';
+import {
+  acceptSyncConsent,
+  ensureSyncAccess,
+  isSyncAllowed,
+  isSyncNotAllowedError,
+  refreshSyncAccess,
+  storeSyncAccess,
+} from './syncAccess';
 import type { Link, Collection } from '../../interfaces/interfaces';
 import {
   SYNC_PAGE,
@@ -69,8 +81,9 @@ interface PullResponse {
 }
 
 // ── Observable sync status ──────────────────────────────────────────────────
-// 'synced' is the resting "up to date" state; 'idle' means "hasn't run yet".
-export type SyncState = 'idle' | 'syncing' | 'synced' | 'error';
+// 'synced' is the resting "up to date" state; 'idle' means "hasn't run yet";
+// 'off' means this account doesn't sync (Free, or Pro without consent).
+export type SyncState = 'idle' | 'syncing' | 'synced' | 'error' | 'off';
 let syncState: SyncState = 'idle';
 const syncStateListeners = new Set<(s: SyncState) => void>();
 
@@ -123,27 +136,80 @@ export async function runSync(userId: string): Promise<{ ok: boolean; reason?: s
     return { ok: true, reason: 'queued' };
   }
   syncing = true;
-  setSyncState('syncing');
+  // Cleared here, not per iteration: a call that arrives while the access
+  // check below is in flight still gets its own cycle.
+  rerunRequested = false;
   let result: { ok: boolean; reason?: string } = { ok: true };
   try {
-    do {
+    // The gate: no pull, push or heartbeat unless this account is Pro and
+    // has accepted the storage notice.
+    const access = await ensureSyncAccess(userId);
+    if (!access?.entitled || !access.consented) {
       rerunRequested = false;
+      setSyncState('off');
+      return SYNC_OFF;
+    }
+    setSyncState('syncing');
+    for (;;) {
+      if (!isSyncAllowed(userId)) {
+        result = SYNC_OFF;
+        break;
+      }
       try {
         await runCycle(userId);
         consecutiveFailures = 0;
         result = { ok: true };
       } catch (e) {
+        if (isSyncNotAllowedError(e)) {
+          // Pro lapsed or consent was withdrawn on another device.
+          await refreshSyncAccess(userId).catch(() => null);
+          result = SYNC_OFF;
+          break;
+        }
         consecutiveFailures++;
         result = { ok: false, reason: (e as Error).message };
         capture(e, { domain: 'sync', extra: { failures: consecutiveFailures } });
         break;
       }
-    } while (rerunRequested);
+      if (!rerunRequested) break;
+      rerunRequested = false;
+    }
   } finally {
     syncing = false;
   }
-  setSyncState(result.ok ? 'synced' : 'error');
+  setSyncState(result === SYNC_OFF ? 'off' : result.ok ? 'synced' : 'error');
   return result;
+}
+
+const SYNC_OFF = { ok: false, reason: 'sync-off' } as const;
+
+/**
+ * The user accepted the storage notice: record consent, then upload the whole
+ * local library (including links saved before upgrading) and pull everything
+ * the account already has.
+ */
+export async function enableSync(userId: string): Promise<{ ok: boolean; reason?: string }> {
+  const access = await acceptSyncConsent(userId);
+  // Reset before publishing: publishing starts SyncProvider's loop, and its
+  // first cycle must already see the reset.
+  await resetSyncProgress(userId);
+  await storeSyncAccess(access);
+  return runSync(userId);
+}
+
+/**
+ * Forget what this device has sent and seen, so the next sync re-queues every
+ * local record and re-pulls from the start. Used whenever sync is (re)enabled:
+ * the server copy may have been deleted while sync was off, and LWW makes
+ * re-sending unchanged rows a no-op.
+ */
+export async function resetSyncProgress(userId: string): Promise<void> {
+  recentEchoes.clear();
+  await AsyncStorage.multiRemove([
+    migratedKey(userId),
+    cursorKey(userId, 'links'),
+    cursorKey(userId, 'collections'),
+  ]);
 }
 
 async function runCycle(userId: string): Promise<void> {
@@ -170,6 +236,8 @@ async function runCycle(userId: string): Promise<void> {
     await AsyncStorage.setItem(defaultsKey(userId), '1');
   }
 
+  // Re-checked before the upload: consent can be withdrawn mid-cycle.
+  if (!isSyncAllowed(userId)) return;
   const pushed = await pushOutbox();
 
   if (pulled.rows + pushed > 0 || Date.now() - lastHeartbeatAt > HEARTBEAT_INTERVAL_MS) {
@@ -177,10 +245,10 @@ async function runCycle(userId: string): Promise<void> {
   }
 }
 
-/** Resolve the current user from the session and sync. */
+/** Resolve the current user from the session and sync (a no-op on Free). */
 export async function syncNow(): Promise<{ ok: boolean; reason?: string }> {
-  const { data } = await supabase.auth.getUser();
-  const userId = data.user?.id;
+  const { data } = await supabase.auth.getSession();
+  const userId = data.session?.user?.id;
   if (!userId) return { ok: false, reason: 'no-session' };
   return runSync(userId);
 }
@@ -366,4 +434,42 @@ function deviceLabel(): string {
   const model = Device.modelName?.trim();
   if (model) return `${model} · ${os}`;
   return `Linkverse app · ${os}`;
+}
+
+// ── Leaving Pro: the server copy ───────────────────────────────────────────
+
+const DOWNLOAD_PAGE = 500;
+
+/**
+ * Bring the server copy down to this device (LWW, so nothing newer here is
+ * overwritten), then delete everything this account has on our servers. Works
+ * on Free: reading and deleting your own rows is always allowed; only
+ * uploading needs Pro. Sync stays off afterwards until the user opts in again.
+ */
+export async function downloadAndDeleteCloudCopy(userId: string): Promise<{ links: number; collections: number }> {
+  if (syncing) throw new Error('A sync is in progress. Try again in a moment.');
+  // Collections first: links reference them.
+  let linksApplied = false;
+  for (const table of ['collections', 'links'] as const) {
+    for (let from = 0; ; from += DOWNLOAD_PAGE) {
+      const { data, error } = await supabase
+        .from(table)
+        .select('id, data, updated_at, deleted_at, edited_at')
+        .order('updated_at', { ascending: true })
+        .order('id', { ascending: true })
+        .range(from, from + DOWNLOAD_PAGE - 1);
+      if (error) throw error;
+      const rows = (data ?? []) as RemoteRow[];
+      if ((await applyRows(table, rows)) && table === 'links') linksApplied = true;
+      if (rows.length < DOWNLOAD_PAGE) break;
+    }
+  }
+  if (linksApplied) await dedupeLinksByUrl();
+
+  const { data, error } = await supabase.rpc('delete_my_cloud_data');
+  if (error) throw error;
+  await resetSyncProgress(userId);
+  await refreshSyncAccess(userId).catch(() => null);
+  setSyncState('off');
+  return (data ?? { links: 0, collections: 0 }) as { links: number; collections: number };
 }

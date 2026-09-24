@@ -18,7 +18,7 @@ const M = Module as unknown as { _resolveFilename: Resolver };
 const prevResolve = M._resolveFilename;
 M._resolveFilename = function (this: unknown, request, parent, isMain, options) {
   const from = parent?.filename ?? '';
-  if (from.endsWith(path.join('utils', 'sync', 'syncEngine.ts')) &&
+  if ((from.endsWith(path.join('utils', 'sync', 'syncEngine.ts')) || from.endsWith(path.join('utils', 'sync', 'syncAccess.ts'))) &&
       ['../supabase', '../db', '../idGenerator', 'expo-device'].includes(request)) {
     return fakes;
   }
@@ -28,6 +28,7 @@ M._resolveFilename = function (this: unknown, request, parent, isMain, options) 
 /* eslint-disable @typescript-eslint/no-require-imports */
 const contract = require('../utils/sync/contract') as typeof import('../utils/sync/contract');
 const engine = require('../utils/sync/syncEngine') as typeof import('../utils/sync/syncEngine');
+const access = require('../utils/sync/syncAccess') as typeof import('../utils/sync/syncAccess');
 const { server, local } = require('./stubs/sync-fakes') as typeof import('./stubs/sync-fakes');
 type DedupLink = import('../utils/sync/contract').DedupLink;
 
@@ -52,6 +53,7 @@ const at = (m: number) => new Date(Date.UTC(2026, 8, 20, 0, m)).toISOString();
 function resetAll() {
   server.reset();
   local.reset();
+  access.clearSyncAccess();
 }
 
 async function main() {
@@ -150,7 +152,81 @@ async function main() {
   check('second call reports queued', r2.ok && r2.reason === 'queued');
   local.edit('link', link('q1'), at(30));
   await p1;
-  check('queued call ran an extra cycle that pushed the edit', server.tables.links.has('q1') && server.calls.sync_pull >= 2);
+  check('queued call ran an extra cycle that pushed the edit', server.tables.links.has('q1') && server.calls.sync_pull >= 2, { q1: server.tables.links.has('q1'), pulls: server.calls.sync_pull });
+
+  console.log('\ngate: Free account makes no sync requests and no writes');
+  resetAll();
+  await require('@react-native-async-storage/async-storage').clear();
+  server.access = { entitled: false, consented: false };
+  for (let i = 0; i < 3; i++) local.edit('link', link(`f${i}`), at(40));
+  r = await engine.runSync('user-1');
+  check('runSync reports sync-off', !r.ok && r.reason === 'sync-off', r);
+  check('state is off', engine.getSyncState() === 'off');
+  check('only the access read was sent', eq(server.log, ['rpc:get_sync_access']), server.log);
+  check('nothing reached the server', server.tables.links.size === 0 && server.tables.collections.size === 0);
+  check('local links untouched and still queued', local.links.size === 3 && local.outbox.size === 3);
+  await engine.runSync('user-1');
+  await engine.syncNow();
+  check('repeat calls reuse the cached answer (no new requests)', server.log.length === 1, server.log);
+
+  console.log('\ngate: Pro without consent does not upload');
+  resetAll();
+  await require('@react-native-async-storage/async-storage').clear();
+  server.access = { entitled: true, consented: false };
+  local.edit('link', link('c1'), at(41));
+  r = await engine.runSync('user-1');
+  check('runSync reports sync-off', !r.ok && r.reason === 'sync-off', r);
+  check('no pull, push or heartbeat', server.calls.sync_pull + server.calls.sync_push + server.calls.heartbeat === 0);
+
+  console.log('\ngate: consent uploads the library saved before upgrading');
+  r = await engine.enableSync('user-1');
+  check('consent recorded', server.calls.accept_sync_consent === 1 && server.access.consented);
+  check('sync ran', r.ok, r);
+  check('pre-upgrade link uploaded', server.tables.links.has('c1'));
+
+  console.log('\ngate: re-enable after a lapse re-uploads everything');
+  resetAll();
+  await require('@react-native-async-storage/async-storage').clear();
+  local.edit('link', link('l1'), at(42));
+  await engine.runSync('user-1'); // Pro + consented: first sync, migrated flag set
+  server.tables.links.clear(); // server copy deleted while sync was off
+  server.tables.collections.clear();
+  local.links.set('l2', { ...link('l2'), updatedAt: at(43) }); // not in the outbox
+  server.access = { entitled: true, consented: false };
+  access.clearSyncAccess();
+  r = await engine.enableSync('user-1');
+  check('everything local is uploaded again', r.ok && server.tables.links.has('l1') && server.tables.links.has('l2'), [...server.tables.links.keys()]);
+
+  console.log('\ngate: Pro lapses while the cached answer still says yes');
+  resetAll();
+  await require('@react-native-async-storage/async-storage').clear();
+  await engine.runSync('user-1');
+  server.access = { entitled: false, consented: false };
+  local.edit('link', link('x1'), at(44));
+  r = await engine.runSync('user-1');
+  check('server rejection turns sync off', !r.ok && r.reason === 'sync-off', r);
+  check('access refreshed to not entitled', access.getSyncAccess()?.entitled === false);
+  const before = server.log.length;
+  await engine.runSync('user-1');
+  check('later calls send no sync requests', server.log.slice(before).every((l) => l === 'rpc:get_sync_access'), server.log.slice(before));
+  check('rejected link not stored', !server.tables.links.has('x1'));
+
+  console.log('\nleaving Pro: download, then delete the server copy');
+  resetAll();
+  await require('@react-native-async-storage/async-storage').clear();
+  server.access = { entitled: false, consented: false };
+  server.put('collections', { id: 'col', name: 'Col', createdAt: at(0) }, at(0));
+  server.put('links', link('s1', { title: 'only on server' }), at(50));
+  server.put('links', link('s2', { title: 'server, older' }), at(10));
+  local.links.set('s2', { ...link('s2', { title: 'local, newer' }), updatedAt: at(60) });
+  const res = await engine.downloadAndDeleteCloudCopy('user-1');
+  check('reports what was deleted', res.links === 2 && res.collections === 1, res);
+  check('server-only link downloaded first', local.links.get('s1')?.title === 'only on server');
+  check('newer local edit kept', local.links.get('s2')?.title === 'local, newer');
+  check('collection downloaded', local.collections.has('col'));
+  check('server copy gone', server.tables.links.size === 0 && server.tables.collections.size === 0);
+  check('no upload happened', server.log.every((l) => !/sync_push|upsert/.test(l)), server.log);
+  check('access now shows no cloud data', access.getSyncAccess()?.hasCloudData === false);
 
   console.log(`\n${passed} passed, ${failed} failed`);
   if (failed) process.exit(1);

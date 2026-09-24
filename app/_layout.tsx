@@ -33,6 +33,7 @@ import { captureLoadScreen } from '../utils/sentry';
 import { Button } from '../components/Button';
 import { SyncProvider } from '../components/SyncProvider';
 import { SubscriptionProvider } from '../components/SubscriptionProvider';
+import SyncConsentGate from '../components/SyncConsentGate';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export let sentryOptOut = false;
@@ -148,7 +149,8 @@ export default Sentry.wrap(function RootLayout() {
     });
 
     // Silent push-wake: a 'sync' data notification (sent when another device
-    // changes data) triggers a delta pull. Fires when the app is alive; the
+    // changes data) triggers a delta pull. Only syncing (Pro) devices register
+    // a push token, and syncNow() is a no-op on Free. Fires when the app is alive; the
     // background task + Realtime cover the other cases.
     const receivedSub = Notifications?.addNotificationReceivedListener(notification => {
       const data = notification.request.content.data as { type?: string };
@@ -247,6 +249,7 @@ export default Sentry.wrap(function RootLayout() {
           </Stack>
         </GestureHandlerRootView>
         <SyncProvider />
+        <SyncConsentGate />
       </View>
     </SubscriptionProvider>
     </SafeAreaProvider>

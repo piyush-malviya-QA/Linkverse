@@ -36,7 +36,7 @@ const SLIDES: Slide[] = [
   { key: 'search', icon: 'search-outline', title: 'Search anything', body: 'Find any link instantly with full-text search and smart filters.' },
   { key: 'resurface', icon: 'sparkles-outline', title: 'Resurface reminders', body: 'Rediscover links you forgot about, surfaced right when they matter.' },
   { key: 'deadlinks', icon: 'pulse-outline', title: 'Dead link checker', body: 'We watch your links in the background and tell you the moment one breaks.' },
-  { key: 'privacy', icon: 'shield-checkmark-outline', title: 'Your data stays yours', body: 'Links are stored locally on your device. Anonymous crash reports help us fix bugs — opt out anytime in Settings.' },
+  { key: 'privacy', icon: 'shield-checkmark-outline', title: 'Your links stay on your device', body: 'On Free, everything you save stays on this device. Nothing is uploaded and no account is needed. Sync across devices is a Pro feature. Anonymous crash reports help us fix bugs — opt out anytime in Settings.' },
 ];
 
 const AUTH_INDEX = SLIDES.length; // the 8th page is the inline auth step
@@ -180,7 +180,7 @@ export default function OnboardingScreen() {
           {signUpMode ? 'Create an account' : 'Sign in'}
         </Text>
         <Text style={{ fontSize: 15, color: T.ink2, marginTop: 8, marginBottom: 24, lineHeight: 22 }}>
-          Create an account for cross-device push notifications. You can always do this later.
+          An account is only needed for LinkVerse Pro. With Pro, your links are stored on our servers so they can sync across your devices. On Free they stay on this device only.
         </Text>
 
         <TextInput
@@ -291,7 +291,8 @@ export default function OnboardingScreen() {
           disabled={loading}
           style={{ alignItems: 'center', marginTop: 24 }}
         >
-          <Text style={{ fontSize: 15, fontWeight: '600', color: T.ink3 }}>Skip for now</Text>
+          <Text style={{ fontSize: 15, fontWeight: '600', color: T.ink3 }}>Continue without an account</Text>
+          <Text style={{ fontSize: 12, color: T.ink3, marginTop: 4 }}>Free — your links stay on this device</Text>
         </TouchableOpacity>
       </View>
     </KeyboardAvoidingView>
