@@ -26,6 +26,7 @@ import { getLinksWithPendingResurface, getCollectionById } from '../../utils/db'
 import { exportAndShare } from '../../utils/exportLinks';
 import { DEFAULT_COLLECTION_STORAGE_KEY } from '../../utils/settingsKeys';
 import { openGetPro } from '../../utils/paddle';
+import { openFeedback } from '../../utils/websiteUrls';
 import { useSubscription } from '../../components/SubscriptionProvider';
 
 const REMINDER_OPTIONS = [
@@ -348,6 +349,36 @@ export default function ProfileScreen() {
         <SettingsCard title={t('profile.sections.data')}>
           <SettingsRow icon="download-outline" iconBg={T.ink3} iconColor="#fff" title={t('profile.exportData')} right="chevron" onPress={handleExportData} />
           <SettingsRow icon={"upload-outline" as any} iconBg={'#F97316'} iconColor="#fff" title={t('profile.importData')} right="chevron" onPress={() => router.push('/import')} />
+        </SettingsCard>
+
+        <SettingsCard title={t('profile.sections.feedback')}>
+          <SettingsRow
+            icon="bulb-outline"
+            iconBg={'#F59E0B'}
+            iconColor="#fff"
+            title={t('profile.feedback.requestFeature')}
+            description={t('profile.feedback.requestFeatureDesc')}
+            right="chevron"
+            onPress={() => openFeedback('feature')}
+          />
+          <SettingsRow
+            icon="sparkles-outline"
+            iconBg={T.violetBright}
+            iconColor="#fff"
+            title={t('profile.feedback.shareIdea')}
+            description={t('profile.feedback.shareIdeaDesc')}
+            right="chevron"
+            onPress={() => openFeedback('idea')}
+          />
+          <SettingsRow
+            icon="alert-circle-outline"
+            iconBg={T.dead}
+            iconColor="#fff"
+            title={t('profile.feedback.reportProblem')}
+            description={t('profile.feedback.reportProblemDesc')}
+            right="chevron"
+            onPress={() => openFeedback('complaint')}
+          />
         </SettingsCard>
 
         <SettingsCard title="Billing">
