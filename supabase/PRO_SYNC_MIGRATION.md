@@ -49,6 +49,24 @@ Live numbers, checked 2026-09-24 against the production project:
 
    This never touches accounts that have had a subscription. For those, the privacy policy keeps the server copy until the user deletes it (Settings → Sync → Delete server copy, or a support request).
 
+## Giving someone Pro by hand
+
+Migration `20260925000000_manual_pro_grants.sql` adds manual grants. Run these in the Supabase SQL editor (they're service-role only; signed-in users can't call them):
+
+```sql
+select * from grant_pro('a@b.com');                                      -- Pro until revoked
+select * from grant_pro('a@b.com', now() + interval '30 days', 'tester'); -- Pro until a date
+select revoke_pro('a@b.com');                                            -- back to Free
+select * from list_pro_users();                                          -- who is Pro, and why
+```
+
+- A grant counts exactly like a paid subscription: the Pro badge, the sync gate and the device list all see it. Nothing changes in Paddle.
+- Consent is tied to the grant, so the user sees the storage notice before anything uploads, and again after each new grant or on switching to a paid plan.
+- `grant_pro` on someone who already has a grant replaces it (use this to change the end date).
+- `revoke_pro` and expiry only end grants. For a paying user it reports `still_pro_via_paddle: true`; cancel them in Paddle to make them Free.
+- After a revoke or expiry, the user gets the usual "Sync is off" flow: their links stay on their devices and they're offered **Delete server copy**. Anyone who ever had a grant counts as "was Pro", so `purge_never_pro_cloud_data` leaves them alone.
+- A revoke shows in the app straight away (realtime). An expiry shows within a few minutes of the next app foreground or extension popup open, and the server stops accepting their uploads at the exact expiry time.
+
 ## Leaving Pro
 
 When the subscription is no longer `active` / `trialing`:

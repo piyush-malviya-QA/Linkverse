@@ -1,8 +1,10 @@
 // Tracks the signed-in user's LinkVerse Pro status and sync access:
 //  - fetches both on sign-in (get_my_subscription + get_sync_access RPCs, reads)
-//  - subscribes to realtime changes on customers/subscriptions (RLS already
-//    scopes these to the signed-in user) so a "Get Pro" purchase made on the
-//    website, or a lapse, reflects here without a restart
+//  - subscribes to realtime changes on customers/subscriptions/pro_grants
+//    (RLS already scopes these to the signed-in user) so a "Get Pro" purchase
+//    made on the website, a manual grant, or a lapse reflects here without a
+//    restart. A grant's expiry has no event; the foreground re-check and the
+//    server's 42501 cover it.
 //  - re-checks when the app returns to the foreground (throttled)
 //
 // Sync is gated on this: SyncProvider and the sync engine read the access
@@ -62,6 +64,7 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
         .channel(`subscription-${uid}`)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'customers' }, refresh)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'subscriptions' }, refresh)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'pro_grants' }, refresh)
         .subscribe();
     };
 
