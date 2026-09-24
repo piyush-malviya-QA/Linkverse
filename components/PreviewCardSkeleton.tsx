@@ -1,9 +1,8 @@
 import { useEffect, useRef } from 'react';
-import { Animated, View } from 'react-native';
+import { Animated, DimensionValue, View } from 'react-native';
 import { useTheme } from '../hooks/useTheme';
 
-export function PreviewCardSkeleton() {
-  const T = useTheme();
+function useShimmerOpacity() {
   const shimmer = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -18,7 +17,24 @@ export function PreviewCardSkeleton() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const opacity = shimmer.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] });
+  return shimmer.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] });
+}
+
+/** A single pulsing placeholder bar, e.g. for a title still being fetched. */
+export function ShimmerLine({ width, height }: { width: DimensionValue; height: number }) {
+  const T = useTheme();
+  const opacity = useShimmerOpacity();
+
+  return (
+    <Animated.View
+      style={{ width, height, borderRadius: 4, backgroundColor: T.hairlineStrong, opacity }}
+    />
+  );
+}
+
+export function PreviewCardSkeleton() {
+  const T = useTheme();
+  const opacity = useShimmerOpacity();
 
   return (
     <View
@@ -46,12 +62,8 @@ export function PreviewCardSkeleton() {
         }}
       />
       <View style={{ flex: 1, gap: 6 }}>
-        <Animated.View
-          style={{ height: 10, width: '40%', borderRadius: 4, backgroundColor: T.hairlineStrong, opacity }}
-        />
-        <Animated.View
-          style={{ height: 13, width: '75%', borderRadius: 4, backgroundColor: T.hairlineStrong, opacity }}
-        />
+        <ShimmerLine height={10} width="40%" />
+        <ShimmerLine height={13} width="75%" />
       </View>
     </View>
   );

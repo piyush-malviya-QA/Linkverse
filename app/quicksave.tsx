@@ -31,7 +31,7 @@ import { minimizeApp } from '../utils/minimizeApp';
 import { prepareResurfaceOnSave } from '../utils/resurfaceEngine';
 import { CheckboxRow } from '../components/CheckboxRow';
 import { Button } from '../components/Button';
-import { PreviewCardSkeleton } from '../components/PreviewCardSkeleton';
+import { PreviewCardSkeleton, ShimmerLine } from '../components/PreviewCardSkeleton';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { scheduleLinkReminder } from '../utils/notificationScheduler';
 import { useTranslation } from 'react-i18next';
@@ -166,6 +166,10 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
 
   const [phase, setPhase] = useState<Phase>('idle');
   const [preview, setPreview] = useState<Partial<Link> | null>(null);
+  // True while the optimistic preview's title is just the bare domain
+  // (extractTitleFromUrlSlug found nothing usable) and analyzeLink() hasn't
+  // settled yet — shows a shimmer instead of the misleading domain-as-title.
+  const [titleLoading, setTitleLoading] = useState(false);
   const [tags, setTags] = useState<string[]>([]);
   const [collectionId, setCollectionId] = useState<string | null>(null);
   const [allTags, setAllTags] = useState<string[]>([]);
@@ -297,9 +301,10 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
 
       const domain = getDomain(cleanedUrl) || new URL(cleanedUrl).hostname;
       const optimisticId = await generateLinkId();
+      const slugTitle = extractTitleFromUrlSlug(cleanedUrl);
       const optimisticData: Partial<Link> = {
         id: optimisticId,
-        title: extractTitleFromUrlSlug(cleanedUrl) || domain,
+        title: slugTitle || domain,
         description: '',
         url: cleanedUrl,
         status: 'unknown',
@@ -311,6 +316,7 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
 
       if (!isMountedRef.current) return;
       setPreview(optimisticData);
+      setTitleLoading(!slugTitle);
       setPhase('ready');
 
       // Real analysis, in the background — NOT awaited before returning
@@ -325,6 +331,9 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
           // and take Save away — a reasonable-but-imperfect saved link beats
           // forcing the user to retry or give up because the network blipped.
           captureLinkFetch(e, sharedUrl);
+        })
+        .finally(() => {
+          if (isMountedRef.current) setTitleLoading(false);
         });
     } catch (e) {
       captureLinkFetch(e, sharedUrl);
@@ -547,7 +556,11 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
             <PreviewCardSkeleton />
           ) : preview ? (
             <View style={styles.previewCard}>
-              <Text style={styles.previewTitle} numberOfLines={2}>{preview.title}</Text>
+              {titleLoading ? (
+                <ShimmerLine height={16} width="70%" />
+              ) : (
+                <Text style={styles.previewTitle} numberOfLines={2}>{preview.title}</Text>
+              )}
               {preview.description ? (
                 <Text style={styles.previewDesc} numberOfLines={1}>{preview.description}</Text>
               ) : null}
