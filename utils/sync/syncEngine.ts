@@ -20,6 +20,7 @@ import { supabase, setDeviceIdHeader } from '../supabase';
 import { getAppId } from '../idGenerator';
 import { setClockSkewMs } from '../clockSkew';
 import { capture } from '../sentry';
+import { getCachedIsPro } from '../../components/SubscriptionProvider';
 import {
   getOutboxEntries,
   removeOutboxEntries,
@@ -118,6 +119,12 @@ export function getRetryDelayMs(): number {
  * more cycle before returning, so an edit made mid-sync goes out right away.
  */
 export async function runSync(userId: string): Promise<{ ok: boolean; reason?: string }> {
+  // Defense in depth: SyncProvider already gates on isPro before calling this,
+  // but syncNow() is also invoked directly (push-wake, pending-share-sync in
+  // app/_layout.tsx), bypassing that gate.
+  if (!getCachedIsPro()) {
+    return { ok: false, reason: 'not-pro' };
+  }
   if (syncing) {
     rerunRequested = true;
     return { ok: true, reason: 'queued' };

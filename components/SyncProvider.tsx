@@ -14,6 +14,7 @@ import { REALTIME_SUBSCRIBE_STATES, type RealtimePostgresChangesPayload } from '
 import { supabase } from '../utils/supabase';
 import { runSync, applyRealtimeRow, getRetryDelayMs, type Table } from '../utils/sync/syncEngine';
 import { setOutboxPushHandler } from '../utils/db';
+import { useSubscription } from './SubscriptionProvider';
 
 // Safety-net timer, not the primary sync path: realtime, foreground and
 // reconnect cover the real gaps. While the realtime channel is healthy it only
@@ -23,17 +24,24 @@ const SAFETY_NET_REALTIME_UP_MS = 5 * 60_000;
 const SAFETY_NET_REALTIME_DOWN_MS = 45_000;
 
 export function SyncProvider() {
+  const { isPro } = useSubscription();
   const userIdRef = useRef<string | null>(null);
+  const isProRef = useRef(isPro);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const realtimeUpRef = useRef(false);
+  // Set inside the main effect below; the isPro-change effect calls through
+  // this so an upgrade/downgrade mid-session starts or stops sync immediately
+  // without requiring a sign-out/sign-in cycle.
+  const reevaluateRef = useRef<() => void>(() => {});
 
   useEffect(() => {
     // Push local edits/deletes promptly. db.ts enqueues them to the outbox and
     // calls this (debounced); we run a full sync for the current user so the
     // change reaches other devices in ~1s instead of waiting on the interval.
+    // Pro-only: a free user's local edit should never trigger a network sync.
     setOutboxPushHandler(() => {
       const uid = userIdRef.current;
-      if (uid) runSync(uid).catch(() => {});
+      if (uid && isProRef.current) runSync(uid).catch(() => {});
     });
 
     const stopLoop = () => {
@@ -136,7 +144,20 @@ export function SyncProvider() {
       userIdRef.current = uid;
       stopLoop();
       teardownChannel();
-      if (uid) {
+      if (uid && isProRef.current) {
+        startLoop(uid);
+        subscribeRealtime(uid);
+      }
+    };
+
+    // Re-evaluate start/stop for the current user without treating it as a
+    // "new" user (onUser no-ops when uid is unchanged) — used when isPro
+    // flips while already signed in.
+    reevaluateRef.current = () => {
+      const uid = userIdRef.current;
+      stopLoop();
+      teardownChannel();
+      if (uid && isProRef.current) {
         startLoop(uid);
         subscribeRealtime(uid);
       }
@@ -162,7 +183,7 @@ export function SyncProvider() {
 
     const appStateSub = AppState.addEventListener('change', (state) => {
       const uid = userIdRef.current;
-      if (state === 'active' && uid) runSync(uid).catch(() => {});
+      if (state === 'active' && uid && isProRef.current) runSync(uid).catch(() => {});
     });
 
     return () => {
@@ -173,6 +194,14 @@ export function SyncProvider() {
       stopLoop();
     };
   }, []);
+
+  // Starts/stops sync immediately on upgrade/downgrade while already signed
+  // in, without touching local SQLite data — only the loop/channel are
+  // affected, so local read/write functionality is unaffected either way.
+  useEffect(() => {
+    isProRef.current = isPro;
+    reevaluateRef.current();
+  }, [isPro]);
 
   return null;
 }

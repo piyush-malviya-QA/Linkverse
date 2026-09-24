@@ -20,12 +20,12 @@ import { LanguagePicker } from '../../components/LanguagePicker';
 import { DefaultCollectionSheet } from '../../components/DefaultCollectionSheet';
 import ActiveSessions from '../../components/ActiveSessions';
 import SyncStatus from '../../components/SyncStatus';
+import ProLockedRow from '../../components/ProLockedRow';
 import { registerBackgroundTask, unregisterBackgroundTask } from '../../utils/backgroundLinkChecker';
 import { cancelAllReminders, scheduleCatchupForExistingLinks } from '../../utils/notificationScheduler';
 import { getLinksWithPendingResurface, getCollectionById } from '../../utils/db';
 import { exportAndShare } from '../../utils/exportLinks';
 import { DEFAULT_COLLECTION_STORAGE_KEY } from '../../utils/settingsKeys';
-import { openGetPro } from '../../utils/paddle';
 import { useSubscription } from '../../components/SubscriptionProvider';
 
 const REMINDER_OPTIONS = [
@@ -165,22 +165,6 @@ export default function ProfileScreen() {
   };
 
   const { isPro } = useSubscription();
-  const [getProBusy, setGetProBusy] = useState(false);
-
-  const handleGetPro = async () => {
-    if (getProBusy) return;
-    setGetProBusy(true);
-    try {
-      const result = await openGetPro();
-      if (result.status === 'not-signed-in') {
-        Alert.alert('Sign in required', 'Sign in to upgrade to LinkVerse Pro.');
-      } else if (result.status === 'error') {
-        Alert.alert('Could not open checkout', result.message);
-      }
-    } finally {
-      setGetProBusy(false);
-    }
-  };
 
   const handleDefaultCollectionChange = async (id: string | null) => {
     setDefaultCollectionId(id);
@@ -199,7 +183,7 @@ export default function ProfileScreen() {
       <ScrollView contentContainerStyle={{ paddingBottom: 0 }}>
         <LargeTitle title={t('profile.title')} />
         {user?.email ? (
-          <ProfileCard name={user.email.split('@')[0]} email={user.email} badge={t('profile.pro')} />
+          <ProfileCard name={user.email.split('@')[0]} email={user.email} badge={isPro ? t('profile.pro') : undefined} />
         ) : (
           <TouchableOpacity
             activeOpacity={0.8}
@@ -276,36 +260,48 @@ export default function ProfileScreen() {
         </SettingsCard>
 
         <SettingsCard title={t('profile.sections.monitoring')}>
-          <SettingsRow
-            icon="pulse-outline"
-            iconBg={T.alive}
-            iconColor="#fff"
-            title={t('profile.healthChecks')}
-            description={t('settings.backgroundLinkChecks.description')}
-            right="toggle"
-            toggleValue={healthChecks}
-            onToggleChange={handleHealthChecksToggle}
-          />
-          <SettingsRow
-            icon="skull-outline"
-            iconBg={T.dead}
-            iconColor="#fff"
-            title={t('profile.deadLinkAlerts')}
-            description={t('settings.deadLinkNotifications.description')}
-            right="toggle"
-            toggleValue={deadLinkAlerts}
-            onToggleChange={handleDeadLinkAlertsToggle}
-          />
-          <SettingsRow
-            icon="time-outline"
-            iconBg={'#0EA5E9'}
-            iconColor="#fff"
-            title={t('profile.resurfaceReminders')}
-            description={t('settings.resurfaceReminders.description')}
-            right="toggle"
-            toggleValue={resurfaceReminders}
-            onToggleChange={handleResurfaceToggle}
-          />
+          {isPro ? (
+            <SettingsRow
+              icon="pulse-outline"
+              iconBg={T.alive}
+              iconColor="#fff"
+              title={t('profile.healthChecks')}
+              description={t('settings.backgroundLinkChecks.description')}
+              right="toggle"
+              toggleValue={healthChecks}
+              onToggleChange={handleHealthChecksToggle}
+            />
+          ) : (
+            <ProLockedRow icon="pulse-outline" title={t('profile.healthChecks')} description={t('settings.backgroundLinkChecks.description')} />
+          )}
+          {isPro ? (
+            <SettingsRow
+              icon="skull-outline"
+              iconBg={T.dead}
+              iconColor="#fff"
+              title={t('profile.deadLinkAlerts')}
+              description={t('settings.deadLinkNotifications.description')}
+              right="toggle"
+              toggleValue={deadLinkAlerts}
+              onToggleChange={handleDeadLinkAlertsToggle}
+            />
+          ) : (
+            <ProLockedRow icon="skull-outline" title={t('profile.deadLinkAlerts')} description={t('settings.deadLinkNotifications.description')} />
+          )}
+          {isPro ? (
+            <SettingsRow
+              icon="time-outline"
+              iconBg={'#0EA5E9'}
+              iconColor="#fff"
+              title={t('profile.resurfaceReminders')}
+              description={t('settings.resurfaceReminders.description')}
+              right="toggle"
+              toggleValue={resurfaceReminders}
+              onToggleChange={handleResurfaceToggle}
+            />
+          ) : (
+            <ProLockedRow icon="time-outline" title={t('profile.resurfaceReminders')} description={t('settings.resurfaceReminders.description')} />
+          )}
           <SettingsRow
             icon="shield-outline"
             iconBg={'#6366F1'}
@@ -347,7 +343,11 @@ export default function ProfileScreen() {
 
         <SettingsCard title={t('profile.sections.data')}>
           <SettingsRow icon="download-outline" iconBg={T.ink3} iconColor="#fff" title={t('profile.exportData')} right="chevron" onPress={handleExportData} />
-          <SettingsRow icon={"upload-outline" as any} iconBg={'#F97316'} iconColor="#fff" title={t('profile.importData')} right="chevron" onPress={() => router.push('/import')} />
+          {isPro ? (
+            <SettingsRow icon={"upload-outline" as any} iconBg={'#F97316'} iconColor="#fff" title={t('profile.importData')} right="chevron" onPress={() => router.push('/import')} />
+          ) : (
+            <ProLockedRow icon={"upload-outline" as any} title={t('profile.importData')} />
+          )}
         </SettingsCard>
 
         <SettingsCard title="Billing">
@@ -364,16 +364,21 @@ export default function ProfileScreen() {
               icon="rocket-outline"
               iconBg={T.violetBright}
               iconColor="#fff"
-              title={getProBusy ? 'Opening…' : 'Get Pro'}
-              description="Opens LinkVerse Pro checkout on the website, signed in as this account."
+              title="Get Pro"
+              description="See what LinkVerse Pro unlocks."
               right="chevron"
-              onPress={handleGetPro}
+              onPress={() => router.push('/pro' as any)}
             />
           )}
         </SettingsCard>
 
-        {user && <ActiveSessions />}
-        {user && <SyncStatus />}
+        {user && isPro && <ActiveSessions />}
+        {user && !isPro && (
+          <SettingsCard title={t('profile.sections.sessions')}>
+            <ProLockedRow icon="phone-portrait-outline" title={t('pro.benefits.devices.title')} description={t('pro.benefits.devices.description')} />
+          </SettingsCard>
+        )}
+        {user && isPro && <SyncStatus />}
 
         {user && (
           <View style={{ alignItems: 'center', paddingVertical: 16 }}>

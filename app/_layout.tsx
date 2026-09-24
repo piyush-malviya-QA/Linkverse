@@ -244,6 +244,7 @@ export default Sentry.wrap(function RootLayout() {
             <Stack.Screen name="resurface" options={{ headerShown: false, animation: 'fade' }} />
             <Stack.Screen name="addlink" options={{ headerShown: false }} />
             <Stack.Screen name="import" options={{ headerShown: false }} />
+            <Stack.Screen name="pro" options={{ headerShown: false, presentation: 'modal' }} />
           </Stack>
         </GestureHandlerRootView>
         <SyncProvider />
