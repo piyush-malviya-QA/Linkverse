@@ -1,5 +1,7 @@
-// Drives cross-device sync on mobile:
-//  - watches the Supabase session
+// Drives cross-device sync on mobile — for Pro accounts that accepted the
+// storage notice only (utils/sync/syncAccess). On Free, or before consent,
+// nothing here runs: no sync loop, no realtime channel, no push token.
+//  - watches the Supabase session and the sync access state
 //  - runs a pull/push cycle on sign-in, on app foreground, on realtime
 //    reconnect, and on a long-interval safety net
 //  - subscribes to realtime row changes for the signed-in user, applying
@@ -13,7 +15,9 @@ import { AppState } from 'react-native';
 import { REALTIME_SUBSCRIBE_STATES, type RealtimePostgresChangesPayload } from '@supabase/supabase-js';
 import { supabase } from '../utils/supabase';
 import { runSync, applyRealtimeRow, getRetryDelayMs, type Table } from '../utils/sync/syncEngine';
+import { isSyncAllowed, subscribeSyncAccess } from '../utils/sync/syncAccess';
 import { setOutboxPushHandler } from '../utils/db';
+import { registerPushToken } from '../utils/pushTokens';
 
 // Safety-net timer, not the primary sync path: realtime, foreground and
 // reconnect cover the real gaps. While the realtime channel is healthy it only
@@ -24,6 +28,9 @@ const SAFETY_NET_REALTIME_DOWN_MS = 45_000;
 
 export function SyncProvider() {
   const userIdRef = useRef<string | null>(null);
+  // The user sync is currently running for: set only while that user is
+  // allowed to sync.
+  const activeRef = useRef<string | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const realtimeUpRef = useRef(false);
 
@@ -32,7 +39,7 @@ export function SyncProvider() {
     // calls this (debounced); we run a full sync for the current user so the
     // change reaches other devices in ~1s instead of waiting on the interval.
     setOutboxPushHandler(() => {
-      const uid = userIdRef.current;
+      const uid = activeRef.current;
       if (uid) runSync(uid).catch(() => {});
     });
 
@@ -45,9 +52,9 @@ export function SyncProvider() {
 
     const scheduleNext = (uid: string) => {
       stopLoop();
-      // Channel teardown on sign-out reports CLOSED; don't revive a loop for a
-      // user who is no longer signed in.
-      if (userIdRef.current !== uid) return;
+      // Channel teardown on sign-out (or when sync turns off) reports CLOSED;
+      // don't revive a loop for a user who is no longer syncing.
+      if (activeRef.current !== uid) return;
       const base = realtimeUpRef.current ? SAFETY_NET_REALTIME_UP_MS : SAFETY_NET_REALTIME_DOWN_MS;
       timerRef.current = setTimeout(() => {
         runSync(uid).catch(() => {}).finally(() => scheduleNext(uid));
@@ -131,16 +138,28 @@ export function SyncProvider() {
         });
     };
 
+    // Start or stop everything to match "signed in AND allowed to sync".
+    // Stopping leaves the local database untouched.
+    const reconcile = () => {
+      const uid = userIdRef.current;
+      const want = uid && isSyncAllowed(uid) ? uid : null;
+      if (want === activeRef.current) return;
+      activeRef.current = want;
+      stopLoop();
+      teardownChannel();
+      if (want) {
+        startLoop(want);
+        subscribeRealtime(want);
+        registerPushToken().catch(() => {});
+      }
+    };
+
     const onUser = (uid: string | null) => {
       if (uid === userIdRef.current) return;
       userIdRef.current = uid;
-      stopLoop();
-      teardownChannel();
-      if (uid) {
-        startLoop(uid);
-        subscribeRealtime(uid);
-      }
+      reconcile();
     };
+    const unsubscribeAccess = subscribeSyncAccess(reconcile);
 
     // Authorize the Realtime socket with the user's access token. Without this,
     // the socket connects as the anon role and RLS-filtered postgres_changes can
@@ -161,12 +180,13 @@ export function SyncProvider() {
     });
 
     const appStateSub = AppState.addEventListener('change', (state) => {
-      const uid = userIdRef.current;
+      const uid = activeRef.current;
       if (state === 'active' && uid) runSync(uid).catch(() => {});
     });
 
     return () => {
       setOutboxPushHandler(null);
+      unsubscribeAccess();
       sub.subscription.unsubscribe();
       appStateSub.remove();
       teardownChannel();
