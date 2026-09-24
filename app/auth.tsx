@@ -124,8 +124,8 @@ export default function AuthScreen() {
           </Text>
           <Text style={{ fontSize: 14, color: T.ink2, marginTop: 6, marginBottom: 28 }}>
             {isSignUp
-              ? 'Sign up for cross-device push notifications.'
-              : 'Sign in to sync notifications across devices.'}
+              ? 'An account is only needed for LinkVerse Pro. On Free, your links stay on this device.'
+              : 'Sign in to manage LinkVerse Pro. Your links sync only on Pro, after you agree to store them on our servers.'}
           </Text>
 
           <Text style={{ fontSize: 12, fontWeight: '600', color: T.ink2, marginBottom: 6 }}>

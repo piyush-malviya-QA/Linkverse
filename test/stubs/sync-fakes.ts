@@ -4,6 +4,10 @@
 // supabase/migrations/20260923081451_sync_edit_clock_and_rpcs.sql: LWW on
 // (edited_at, is_deleted, data) with no-op writes skipped, and a keyset pull on
 // (updated_at, id). Keep the two in step when either changes.
+//
+// Sync gating mirrors 20260924120000_pro_gated_sync.sql: sync_pull/sync_push
+// and every write fail with 42501 unless the account is Pro AND consented;
+// reading and deleting your own rows is always allowed.
 
 import { remoteWins, defaultCollectionRecords, isoMs } from '../../utils/sync/contract';
 
@@ -17,14 +21,19 @@ const serverNow = () => new Date(Date.UTC(2026, 8, 23) + ++tick).toISOString();
 
 export const server = {
   tables: { links: new Map<string, ServerRow>(), collections: new Map<string, ServerRow>() },
-  calls: { sync_pull: 0, sync_push: 0, heartbeat: 0 },
+  calls: { sync_pull: 0, sync_push: 0, heartbeat: 0, get_sync_access: 0, accept_sync_consent: 0, delete_my_cloud_data: 0, select: 0 },
+  /** Every request the engine made, in order (for "Free makes no writes"). */
+  log: [] as string[],
+  access: { entitled: true, consented: true },
   failPushOnCall: 0,
   failPullOnCall: 0,
   onPush: null as null | ((table: Table, call: number) => void),
   reset() {
     this.tables.links.clear();
     this.tables.collections.clear();
-    this.calls = { sync_pull: 0, sync_push: 0, heartbeat: 0 };
+    this.calls = { sync_pull: 0, sync_push: 0, heartbeat: 0, get_sync_access: 0, accept_sync_consent: 0, delete_my_cloud_data: 0, select: 0 };
+    this.log = [];
+    this.access = { entitled: true, consented: true };
     this.failPushOnCall = 0;
     this.failPullOnCall = 0;
     this.onPush = null;
@@ -42,7 +51,39 @@ function tupleGreater(a: ServerRow, b: ServerRow): boolean {
   return JSON.stringify(a.data) > JSON.stringify(b.data);
 }
 
+const canSync = () => server.access.entitled && server.access.consented;
+const notAllowed = () => Promise.resolve({ data: null, error: { code: '42501', message: 'sync_not_allowed' } });
+const accessRow = () => ({
+  entitled: server.access.entitled,
+  consented: server.access.entitled && server.access.consented,
+  has_cloud_data: server.tables.links.size + server.tables.collections.size > 0,
+});
+
 function rpc(name: string, args: any): Promise<{ data: unknown; error: unknown }> {
+  server.log.push(`rpc:${name}`);
+  if (name === 'get_sync_access') {
+    server.calls.get_sync_access++;
+    return Promise.resolve({ data: accessRow(), error: null });
+  }
+  if (name === 'accept_sync_consent') {
+    server.calls.accept_sync_consent++;
+    if (!server.access.entitled) return notAllowed();
+    server.access.consented = true;
+    return Promise.resolve({ data: accessRow(), error: null });
+  }
+  if (name === 'delete_my_cloud_data') {
+    server.calls.delete_my_cloud_data++;
+    const out = { links: server.tables.links.size, collections: server.tables.collections.size };
+    server.tables.links.clear();
+    server.tables.collections.clear();
+    server.access.consented = false;
+    return Promise.resolve({ data: out, error: null });
+  }
+  if ((name === 'sync_pull' || name === 'sync_push') && !canSync()) {
+    if (name === 'sync_push') server.calls.sync_push++;
+    else server.calls.sync_pull++;
+    return notAllowed();
+  }
   if (name === 'sync_pull') {
     server.calls.sync_pull++;
     if (server.failPullOnCall && server.calls.sync_pull === server.failPullOnCall) {
@@ -88,15 +129,37 @@ function rpc(name: string, args: any): Promise<{ data: unknown; error: unknown }
 
 export const supabase = {
   rpc,
-  from(_table: string) {
+  from(table: string) {
     return {
       upsert: async () => {
+        server.log.push(`upsert:${table}`);
+        if (!canSync()) return { error: { code: '42501', message: 'row-level security' } };
         server.calls.heartbeat++;
         return { error: null };
       },
+      // select(...).order(...).order(...).range(from, to): the owner may
+      // always read their own rows.
+      select(_cols: string) {
+        const q = {
+          order: () => q,
+          range: async (from: number, to: number) => {
+            server.log.push(`select:${table}`);
+            server.calls.select++;
+            const rows = [...server.tables[table as Table].values()]
+              .sort((a, b) => (a.updated_at === b.updated_at ? (a.id < b.id ? -1 : 1) : a.updated_at < b.updated_at ? -1 : 1))
+              .slice(from, to + 1)
+              .map((r) => JSON.parse(JSON.stringify(r)));
+            return { data: rows, error: null };
+          },
+        };
+        return q;
+      },
     };
   },
-  auth: { getUser: async () => ({ data: { user: { id: 'user-1' } } }) },
+  auth: {
+    getUser: async () => ({ data: { user: { id: 'user-1' } } }),
+    getSession: async () => ({ data: { session: { user: { id: 'user-1' } } } }),
+  },
 };
 
 export const SUPABASE_URL = 'https://fake.supabase.co';

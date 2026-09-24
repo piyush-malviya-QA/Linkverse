@@ -4,6 +4,7 @@ import * as SecureStore from 'expo-secure-store';
 import { supabase, SUPABASE_URL } from './supabase';
 import { getAppId } from './idGenerator';
 import { capture } from './sentry';
+import { getSyncAccess, isSyncAllowed } from './sync/syncAccess';
 
 // expo-notifications is unavailable in Expo Go on Android SDK 53+, so load it
 // defensively the same way app/_layout.tsx does.
@@ -34,7 +35,9 @@ function getProjectId(): string | undefined {
 
 /**
  * Register the current device's Expo push token against the signed-in Supabase
- * user. Safe to call repeatedly: it no-ops when nothing has changed. Failures
+ * user. Push tokens only exist to wake devices for sync, so this does nothing
+ * unless the account is syncing (Pro + storage consent); SyncProvider calls it
+ * when sync turns on. Safe to call repeatedly: it no-ops when nothing has changed. Failures
  * never reach the user (push is optional) but are reported to Sentry, since a
  * silent failure here means other devices can never wake this one.
  */
@@ -43,12 +46,15 @@ export async function registerPushToken(): Promise<void> {
     // 1. Skip in Expo Go — no native push credentials there.
     if (Constants.appOwnership === 'expo') return;
     if (!Notifications) return;
+    // Free / no consent: stop before any request.
+    if (!isSyncAllowed(getSyncAccess()?.userId)) return;
 
     // 2. Require a signed-in user.
     const {
       data: { user },
     } = await supabase.auth.getUser();
     if (!user) return;
+    if (!isSyncAllowed(user.id)) return;
 
     // 3. Require granted permission.
     const { status: existing } = await Notifications.getPermissionsAsync();

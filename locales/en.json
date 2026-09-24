@@ -117,7 +117,8 @@
       "monitoring": "Monitoring",
       "sessions": "Active sessions",
       "syncStatus": "Sync status",
-      "data": "Data"
+      "data": "Data",
+      "feedback": "Help & feedback"
     },
     "sessions": {
       "thisDevice": "This device",
@@ -155,7 +156,15 @@
     "crashReportingDescription": "Help us fix bugs by sending anonymous crash data. No link content or personal info is included.",
     "exportData": "Export data",
     "importData": "Import data",
-    "proLocked": "Pro"
+    "proLocked": "Pro",
+    "feedback": {
+      "requestFeature": "Request a feature",
+      "requestFeatureDesc": "Something LinkVerse should do",
+      "shareIdea": "Share an idea",
+      "shareIdeaDesc": "A problem a new tool could solve",
+      "reportProblem": "Report a problem",
+      "reportProblemDesc": "Something broke or felt wrong"
+    }
   },
   "pro": {
     "title": "LinkVerse Pro",
@@ -492,5 +501,49 @@
     "addTagPlaceholder": "Add tag…",
     "remindDescription": "We'll bring this link back to you at the right time",
     "justKeepDescription": "Save this link without any reminders — it stays in your collection"
+  },
+  "sync": {
+    "notice": "With Pro, your links are stored on our servers so they can sync across your devices. On Free they stay on this device only.",
+    "consentTitle": "Turn on sync?",
+    "consentDetail": "Your whole library, including links you saved before upgrading, will be uploaded. You can delete the copy on our servers at any time in Settings.",
+    "consentAccept": "Store on servers and sync",
+    "consentDecline": "Not now",
+    "consentFailed": "Couldn’t turn on sync. Check your connection and try again.",
+    "preCheckoutTitle": "Before you upgrade",
+    "preCheckoutContinue": "Continue to checkout",
+    "cloudCopyTitle": "Sync is off",
+    "cloudCopyBody": "Your links stay on this device. A copy from when sync was on is still stored on our servers. You can delete it now: anything newer on the server is downloaded to this device first.",
+    "cloudCopyDelete": "Delete server copy",
+    "cloudCopyKeep": "Keep for now",
+    "cloudCopyDeleted": "The copy on our servers has been deleted. Your links are still on this device.",
+    "cloudCopyDeleteFailed": "Couldn’t delete the server copy. Check your connection and try again.",
+    "confirmDeleteTitle": "Delete server copy?",
+    "confirmDeleteBody": "This removes your links, collections and device list from our servers. Links on this device are kept.",
+    "settings": {
+      "section": "Sync",
+      "onTitle": "Sync is on",
+      "onDesc": "Your links are stored on our servers and synced across your devices.",
+      "offProTitle": "Sync is off",
+      "offProDesc": "Tap to store your links on our servers and sync them across your devices.",
+      "freeTitle": "On this device only",
+      "freeDesc": "On Free, your links stay on this device and don’t sync. Sync is a Pro feature.",
+      "deleteCloud": "Delete server copy",
+      "deleteCloudDesc": "Remove everything this account has stored on our servers."
+    },
+    "billing": {
+      "section": "Billing",
+      "proTitle": "LinkVerse Pro",
+      "proActive": "Your subscription is active.",
+      "getPro": "Get Pro",
+      "opening": "Opening…",
+      "getProDesc": "Sync your links across your devices and the web library. Your links are then stored on our servers. Checkout opens on the website.",
+      "signInRequiredTitle": "Sign in required",
+      "signInRequired": "An account is needed for Pro. Sign in or create one to upgrade.",
+      "checkoutFailed": "Could not open checkout"
+    },
+    "account": {
+      "title": "Sign in to get Pro",
+      "desc": "An account is only needed for Pro sync. On Free, your links stay on this device."
+    }
   }
 }

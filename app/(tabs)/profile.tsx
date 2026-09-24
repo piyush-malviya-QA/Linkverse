@@ -26,7 +26,11 @@ import { cancelAllReminders, scheduleCatchupForExistingLinks } from '../../utils
 import { getLinksWithPendingResurface, getCollectionById } from '../../utils/db';
 import { exportAndShare } from '../../utils/exportLinks';
 import { DEFAULT_COLLECTION_STORAGE_KEY } from '../../utils/settingsKeys';
-import { useSubscription } from '../../components/SubscriptionProvider';
+import { openGetPro } from '../../utils/paddle';
+import { useSubscription, useSyncAccess } from '../../components/SubscriptionProvider';
+import { confirmBeforeCheckout, confirmDeleteCloudCopy } from '../../components/SyncConsentGate';
+import { enableSync } from '../../utils/sync/syncEngine';
+import { openFeedback } from '../../utils/websiteUrls';
 
 const REMINDER_OPTIONS = [
   { key: 'tomorrow', emoji: '☀️', labelKey: 'tomorrow' as const },
@@ -165,6 +169,45 @@ export default function ProfileScreen() {
   };
 
   const { isPro } = useSubscription();
+  const access = useSyncAccess();
+  const entitled = !!access?.entitled;
+  const syncOn = entitled && !!access?.consented;
+  const [getProBusy, setGetProBusy] = useState(false);
+
+  const handleGetPro = async () => {
+    if (getProBusy) return;
+    if (!user) {
+      Alert.alert(t('sync.billing.signInRequiredTitle'), t('sync.billing.signInRequired'));
+      router.push('/auth' as any);
+      return;
+    }
+    // Pro stores links on our servers: say so before checkout, not after.
+    if (!(await confirmBeforeCheckout(t, user.id))) return;
+    setGetProBusy(true);
+    try {
+      const result = await openGetPro();
+      if (result.status === 'not-signed-in') {
+        Alert.alert(t('sync.billing.signInRequiredTitle'), t('sync.billing.signInRequired'));
+      } else if (result.status === 'error') {
+        Alert.alert(t('sync.billing.checkoutFailed'), result.message);
+      }
+    } finally {
+      setGetProBusy(false);
+    }
+  };
+
+  const handleTurnOnSync = () => {
+    if (!user) return;
+    Alert.alert(t('sync.consentTitle'), `${t('sync.notice')}\n\n${t('sync.consentDetail')}`, [
+      { text: t('sync.consentDecline'), style: 'cancel' },
+      {
+        text: t('sync.consentAccept'),
+        onPress: () => {
+          enableSync(user.id).catch(() => Alert.alert(t('common.error'), t('sync.consentFailed')));
+        },
+      },
+    ]);
+  };
 
   const handleDefaultCollectionChange = async (id: string | null) => {
     setDefaultCollectionId(id);
@@ -211,14 +254,14 @@ export default function ProfileScreen() {
                 justifyContent: 'center',
               }}
             >
-              <Ionicons name="cloud-outline" size={24} color={T.violetBright} />
+              <Ionicons name="person-circle-outline" size={24} color={T.violetBright} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={{ fontSize: 16, fontWeight: '700', color: T.ink, letterSpacing: -0.2 }}>
-                Sign in for cloud sync & notifications
+                {t('sync.account.title')}
               </Text>
               <Text style={{ fontSize: 13, color: T.ink2, marginTop: 3 }}>
-                Get cross-device push notifications.
+                {t('sync.account.desc')}
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={20} color={T.ink3} />
@@ -350,35 +393,102 @@ export default function ProfileScreen() {
           )}
         </SettingsCard>
 
-        <SettingsCard title="Billing">
+        <SettingsCard title={t('sync.settings.section')}>
+          {syncOn ? (
+            <SettingsRow
+              icon="cloud-done-outline"
+              iconBg={T.alive}
+              iconColor="#fff"
+              title={t('sync.settings.onTitle')}
+              description={t('sync.settings.onDesc')}
+            />
+          ) : entitled ? (
+            <SettingsRow
+              icon="cloud-offline-outline"
+              iconBg={T.warn}
+              iconColor="#fff"
+              title={t('sync.settings.offProTitle')}
+              description={t('sync.settings.offProDesc')}
+              right="chevron"
+              onPress={handleTurnOnSync}
+            />
+          ) : (
+            <SettingsRow
+              icon="phone-portrait-outline"
+              iconBg={T.ink3}
+              iconColor="#fff"
+              title={t('sync.settings.freeTitle')}
+              description={t('sync.settings.freeDesc')}
+            />
+          )}
+          {user && access?.hasCloudData && (
+            <SettingsRow
+              icon="trash-outline"
+              iconBg={T.dead}
+              iconColor="#fff"
+              title={t('sync.settings.deleteCloud')}
+              description={t('sync.settings.deleteCloudDesc')}
+              right="chevron"
+              onPress={() => confirmDeleteCloudCopy(t, user.id)}
+            />
+          )}
+        </SettingsCard>
+
+        <SettingsCard title={t('profile.sections.feedback')}>
+          <SettingsRow
+            icon="bulb-outline"
+            iconBg={'#F59E0B'}
+            iconColor="#fff"
+            title={t('profile.feedback.requestFeature')}
+            description={t('profile.feedback.requestFeatureDesc')}
+            right="chevron"
+            onPress={() => openFeedback('feature')}
+          />
+          <SettingsRow
+            icon="sparkles-outline"
+            iconBg={T.violetBright}
+            iconColor="#fff"
+            title={t('profile.feedback.shareIdea')}
+            description={t('profile.feedback.shareIdeaDesc')}
+            right="chevron"
+            onPress={() => openFeedback('idea')}
+          />
+          <SettingsRow
+            icon="alert-circle-outline"
+            iconBg={T.dead}
+            iconColor="#fff"
+            title={t('profile.feedback.reportProblem')}
+            description={t('profile.feedback.reportProblemDesc')}
+            right="chevron"
+            onPress={() => openFeedback('complaint')}
+          />
+        </SettingsCard>
+
+        <SettingsCard title={t('sync.billing.section')}>
           {isPro ? (
             <SettingsRow
               icon="checkmark-circle-outline"
               iconBg={T.violetBright}
               iconColor="#fff"
-              title="LinkVerse Pro"
-              description="Your subscription is active."
+              title={t('sync.billing.proTitle')}
+              description={t('sync.billing.proActive')}
             />
           ) : (
             <SettingsRow
               icon="rocket-outline"
               iconBg={T.violetBright}
               iconColor="#fff"
-              title="Get Pro"
-              description="See what LinkVerse Pro unlocks."
+              title={getProBusy ? t('sync.billing.opening') : t('sync.billing.getPro')}
+              description={t('sync.billing.getProDesc')}
               right="chevron"
-              onPress={() => router.push('/pro' as any)}
+              onPress={handleGetPro}
             />
           )}
         </SettingsCard>
 
-        {user && isPro && <ActiveSessions />}
-        {user && !isPro && (
-          <SettingsCard title={t('profile.sections.sessions')}>
-            <ProLockedRow icon="phone-portrait-outline" title={t('pro.benefits.devices.title')} description={t('pro.benefits.devices.description')} />
-          </SettingsCard>
-        )}
-        {user && isPro && <SyncStatus />}
+        {/* Device list and sync status only mean something when syncing (Pro). */}
+        {user && entitled && <ActiveSessions />}
+        {user && entitled && <SyncStatus />}
 
         {user && (
           <View style={{ alignItems: 'center', paddingVertical: 16 }}>

@@ -1,15 +1,25 @@
-// Tracks the signed-in user's LinkVerse Pro status:
-//  - fetches it once via the get_my_subscription() RPC on sign-in
-//  - subscribes to realtime changes on customers/subscriptions (RLS already
-//    scopes these to the signed-in user, same as the sync channel) so the
-//    "Get Pro" purchase made on the website reflects here without a restart
+// Tracks the signed-in user's LinkVerse Pro status and sync access:
+//  - fetches both on sign-in (get_my_subscription + get_sync_access RPCs, reads)
+//  - subscribes to realtime changes on customers/subscriptions/pro_grants
+//    (RLS already scopes these to the signed-in user) so a "Get Pro" purchase
+//    made on the website, a manual grant, or a lapse reflects here without a
+//    restart. A grant's expiry has no event; the foreground re-check and the
+//    server's 42501 cover it.
+//  - re-checks when the app returns to the foreground (throttled)
 //
-// No feature is gated on this yet — it's the status signal itself. Exposed
-// via useSubscription() for anything (e.g. the profile screen's Pro badge)
-// that wants it.
+// Sync is gated on this: SyncProvider and the sync engine read the access
+// state from utils/sync/syncAccess, which this provider keeps fresh.
 
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import { supabase } from '../utils/supabase';
+import {
+  clearSyncAccess,
+  getSyncAccess,
+  refreshSyncAccess,
+  subscribeSyncAccess,
+  type SyncAccess,
+} from '../utils/sync/syncAccess';
 
 interface SubscriptionState {
   isPro: boolean;
@@ -19,6 +29,7 @@ interface SubscriptionState {
 const SubscriptionContext = createContext<SubscriptionState>({ isPro: false, status: null });
 
 const PRO_STATUSES = new Set(['active', 'trialing']);
+const FOREGROUND_RECHECK_MS = 5 * 60_000;
 
 // Mirrors the context's `isPro` for call sites that aren't React components
 // (background task, notification scheduler, sync engine) and so can't use
@@ -41,15 +52,21 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
 
   useEffect(() => {
     let channel: ReturnType<typeof supabase.channel> | null = null;
+    let lastRefreshAt = 0;
 
     const refresh = () => {
+      const uid = userIdRef.current;
+      if (!uid) return;
+      lastRefreshAt = Date.now();
       fetchStatus()
         .then((status) => {
+          if (userIdRef.current !== uid) return;
           const next = { isPro: status != null && PRO_STATUSES.has(status), status };
           cachedIsPro = next.isPro;
           setState(next);
         })
         .catch(() => {});
+      refreshSyncAccess(uid).catch(() => {});
     };
 
     const subscribeRealtime = (uid: string) => {
@@ -58,6 +75,7 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
         .channel(`subscription-${uid}`)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'customers' }, refresh)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'subscriptions' }, refresh)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'pro_grants' }, refresh)
         .subscribe();
     };
 
@@ -68,20 +86,25 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
         supabase.removeChannel(channel);
         channel = null;
       }
+      clearSyncAccess();
+      cachedIsPro = false;
+      setState({ isPro: false, status: null });
       if (uid) {
         refresh();
         subscribeRealtime(uid);
-      } else {
-        cachedIsPro = false;
-        setState({ isPro: false, status: null });
       }
     };
 
     supabase.auth.getSession().then(({ data }) => onUser(data.session?.user?.id ?? null));
     const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => onUser(session?.user?.id ?? null));
 
+    const appStateSub = AppState.addEventListener('change', (next) => {
+      if (next === 'active' && Date.now() - lastRefreshAt > FOREGROUND_RECHECK_MS) refresh();
+    });
+
     return () => {
       sub.subscription.unsubscribe();
+      appStateSub.remove();
       if (channel) supabase.removeChannel(channel);
     };
   }, []);
@@ -91,4 +114,11 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
 
 export function useSubscription(): SubscriptionState {
   return useContext(SubscriptionContext);
+}
+
+/** Live sync access for the signed-in user (null while unknown / signed out). */
+export function useSyncAccess(): SyncAccess | null {
+  const [access, setAccess] = useState<SyncAccess | null>(getSyncAccess());
+  useEffect(() => subscribeSyncAccess(setAccess), []);
+  return access;
 }
