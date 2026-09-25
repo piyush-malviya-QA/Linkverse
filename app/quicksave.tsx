@@ -372,6 +372,7 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
       domain: result.domain,
       platform: result.platform,
       image: result.image,
+      imageExpiresAt: result.imageExpiresAt,
       favicon: result.favicon,
     };
 
@@ -460,6 +461,7 @@ export function QuickSaveCore({ sharedUrl, standalone }: QuickSaveProps) {
         domain: preview.domain || '',
         platform: preview.platform,
         image: preview.image,
+        imageExpiresAt: preview.imageExpiresAt,
         favicon: preview.favicon || '',
         createdAt: preview.createdAt || new Date().toISOString(),
         state: 'unread',

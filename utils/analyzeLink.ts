@@ -7,6 +7,7 @@ import { fetchLinkMetadata } from './linkPreview';
 import type { LinkPreviewResult } from './linkPreview';
 import { getPlatform } from './getPlatform';
 import { getValidThumbnail, getFallbackThumbnail } from './imageValidator';
+import { getImageExpiry } from './imageExpiry';
 import { getDomain, matchesDomain } from './urlUtils';
 import { assertSafeUrl } from './urlSafety';
 import i18n from '../locales';
@@ -25,6 +26,9 @@ export interface AnalysisResult {
   description: string;
   author?: string;
   image?: string;
+  // ISO timestamp `image`'s signed CDN URL expires at, if any — see
+  // imageExpiresAt on the Link interface.
+  imageExpiresAt?: string;
   favicon: string;
   domain: string;
   platform?: string;
@@ -275,6 +279,7 @@ export async function analyzeLink(rawUrl: string, deps: AnalyzeLinkDeps = {}): P
   }
 
   const image = pickPreviewImage(oEmbed, metadata, domain);
+  const imageExpiryMs = image ? getImageExpiry(image) : null;
 
   // Prefer a favicon the page itself declared (already extracted and ranked
   // by extractFaviconCandidates — apple-touch-icon-precomposed down to a
@@ -300,6 +305,7 @@ export async function analyzeLink(rawUrl: string, deps: AnalyzeLinkDeps = {}): P
     description,
     author,
     image,
+    imageExpiresAt: imageExpiryMs ? new Date(imageExpiryMs).toISOString() : undefined,
     favicon,
     domain,
     platform: platformInfo?.name,

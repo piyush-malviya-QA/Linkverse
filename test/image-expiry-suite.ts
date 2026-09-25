@@ -8,6 +8,8 @@ import './shim';
 
 import { getImageExpiry, isImageExpiringSoon } from '../utils/imageExpiry';
 import { getValidThumbnail } from '../utils/imageValidator';
+import { analyzeLink } from '../utils/analyzeLink';
+import type { LinkPreviewResult } from '../utils/linkPreview';
 
 // The URL from the original bug report: 403 "URL signature expired".
 const REPORTED_FBCDN =
@@ -21,8 +23,15 @@ const DAY = 86_400_000;
 
 interface Case {
   name: string;
-  run: () => unknown;
+  run: () => unknown | Promise<unknown>;
   expect: unknown;
+}
+
+function metadata(images: string[], httpStatus = 200): LinkPreviewResult {
+  return {
+    title: 'A post', description: '', images, favicons: [],
+    resolvedUrl: 'https://www.instagram.com/p/example/', httpStatus,
+  };
 }
 
 const CASES: Case[] = [
@@ -89,14 +98,41 @@ const CASES: Case[] = [
     },
     expect: true,
   },
+  {
+    // The whole point of the imageExpiresAt column: analyzeLink() must
+    // populate it from the chosen image's own signature at save time, not
+    // leave utils/refreshLinkImage.ts to discover it later by re-parsing.
+    name: 'analyzeLink() stores the signed image\'s own expiry as an ISO string',
+    run: async () => {
+      const freshUrl = `https://scontent.xx.fbcdn.net/v/a.jpg?oe=${hex(Date.now() + 10 * DAY)}`;
+      const result = await analyzeLink('https://www.instagram.com/p/example/', {
+        fetchMetadata: async () => metadata([freshUrl]),
+        fetchOEmbedFn: async () => null,
+      });
+      return result.image === freshUrl
+        && result.imageExpiresAt === new Date(getImageExpiry(freshUrl)!).toISOString();
+    },
+    expect: true,
+  },
+  {
+    name: 'analyzeLink() leaves imageExpiresAt unset for a plain, unsigned image',
+    run: async () => {
+      const result = await analyzeLink('https://example.com/post', {
+        fetchMetadata: async () => metadata(['https://example.com/og.jpg']),
+        fetchOEmbedFn: async () => null,
+      });
+      return result.imageExpiresAt;
+    },
+    expect: undefined,
+  },
 ];
 
-function main(): void {
+async function main(): Promise<void> {
   let passed = 0;
   let failed = 0;
 
   for (const c of CASES) {
-    const actual = c.run();
+    const actual = await c.run();
     if (actual === c.expect) {
       passed++;
       console.log(`ok      ${c.name}`);

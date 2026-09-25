@@ -10,6 +10,13 @@ export interface Link {
   domain: string;
   platform?: string;
   image?: string;
+  // ISO timestamp `image`'s signed CDN URL expires at, if it's a signed URL
+  // (Instagram/fbcdn `oe`, CloudFront/S3 `Expires`) — parsed once at save/
+  // refresh time by utils/imageExpiry.ts and stored here so a stale row
+  // doesn't need its URL re-parsed just to know it's stale. Synced like any
+  // other field, so a refresh on one device updates every other device's
+  // copy without them re-fetching. Absent for a plain, unsigned image URL.
+  imageExpiresAt?: string;
   favicon?: string;
   createdAt: string;
   lastCheckedAt?: string;

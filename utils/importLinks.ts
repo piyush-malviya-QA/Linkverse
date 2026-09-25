@@ -109,6 +109,7 @@ async function importOne(bookmark: ParsedBookmark, collectionId?: string): Promi
     domain: result.domain,
     platform: result.platform,
     image: result.image,
+    imageExpiresAt: result.imageExpiresAt,
     favicon: result.favicon,
     createdAt: bookmark.savedAt,
     lastCheckedAt: new Date().toISOString(),

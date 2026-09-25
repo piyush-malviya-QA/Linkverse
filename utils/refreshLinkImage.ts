@@ -5,7 +5,7 @@ import { pickPreviewImage } from './analyzeLink';
 import { getDomain } from './urlUtils';
 import { TTLCache } from './cache';
 import { getLinksWithImages, updateLink } from './db';
-import { getImageExpiry, isImageExpiringSoon } from './imageExpiry';
+import { getImageExpiry } from './imageExpiry';
 import { IMAGE_REFRESH_LAST_RUN_KEY } from './settingsKeys';
 import { log } from './sentry';
 
@@ -57,7 +57,15 @@ async function doRefresh(link: { id: string; url: string; image?: string }): Pro
     return null;
   }
   if (image !== link.image) {
-    await updateLink(link.id, { image });
+    // Store the new URL's own expiry alongside it (null for a plain,
+    // unsigned URL) so the next check reads a column instead of re-parsing
+    // the URL — and so this update, synced whole, updates the expiry on
+    // every other device without any of them re-fetching.
+    const imageExpiresAt = getImageExpiry(image);
+    await updateLink(link.id, {
+      image,
+      imageExpiresAt: imageExpiresAt ? new Date(imageExpiresAt).toISOString() : undefined,
+    });
     log('[refreshLinkImage] ✓ refreshed', link.id);
   }
   return image;
@@ -109,10 +117,18 @@ export async function refreshExpiringImages(options: {
   } catch {}
 
   const rows = await getLinksWithImages();
+  // Prefer the stored column (set at save/refresh time); a row saved before
+  // this migration has it NULL, so fall back to parsing the URL directly —
+  // it'll have a stored value from here on, once refreshed.
+  const expiryOf = (r: { image: string; imageExpiresAt: string | null }) =>
+    (r.imageExpiresAt ? Date.parse(r.imageExpiresAt) : null) ?? getImageExpiry(r.image);
   const due = rows
-    .filter((r) => isImageExpiringSoon(r.image, EXPIRY_HORIZON_MS, startedAt))
-    .sort((a, b) => (getImageExpiry(a.image) ?? 0) - (getImageExpiry(b.image) ?? 0))
-    .slice(0, limit);
+    .map((r) => ({ r, expiry: expiryOf(r) }))
+    .filter((x): x is { r: typeof rows[number]; expiry: number } =>
+      x.expiry !== null && x.expiry - startedAt <= EXPIRY_HORIZON_MS)
+    .sort((a, b) => a.expiry - b.expiry)
+    .slice(0, limit)
+    .map((x) => x.r);
   if (due.length === 0) return 0;
   log('[refreshLinkImage] proactive:', due.length, 'expiring preview(s)');
 

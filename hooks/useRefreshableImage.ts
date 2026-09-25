@@ -1,15 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { refreshLinkImage } from '../utils/refreshLinkImage';
-import { getServerThumbnail } from '../utils/serverThumbnail';
-import { isImageExpiringSoon } from '../utils/imageExpiry';
+import { getImageExpiry } from '../utils/imageExpiry';
 
 interface RefreshableLink {
   id: string;
   url: string;
   image?: string;
+  imageExpiresAt?: string;
 }
-
-type Stage = 'original' | 'refreshed' | 'server';
 
 interface State {
   /** Which link + stored image this state belongs to; a mismatch means the
@@ -19,14 +17,23 @@ interface State {
   failed: boolean;
 }
 
+/** Prefer the stored column (set at save/refresh time — utils/analyzeLink.ts,
+ * utils/refreshLinkImage.ts). A row saved before that column existed has it
+ * unset, so fall back to parsing `image` directly; it gets a stored value
+ * the next time it's refreshed. */
+function isExpired(link: RefreshableLink): boolean {
+  if (!link.image) return false;
+  const expiry = link.imageExpiresAt ? Date.parse(link.imageExpiresAt) : getImageExpiry(link.image);
+  return expiry !== null && !isNaN(expiry) && expiry <= Date.now();
+}
+
 /**
  * A link's preview image that heals itself when its signed CDN URL has
  * expired. Pass the returned `onError` to <Image onError>. Fallback chain:
  *   1. the stored `link.image`
  *   2. a fresh image re-scraped from the page (utils/refreshLinkImage.ts,
- *      which also saves it to the DB and syncs it)
- *   3. the server's re-hosted copy (utils/serverThumbnail.ts; off by default)
- *   4. `uri: null` so the caller can show its own fallback
+ *      which also saves the new URL + its expiry to the DB and syncs both)
+ *   3. `uri: null` so the caller can show its own fallback (the favicon)
  * A stored URL whose signature has already expired skips step 1, since it
  * would only 403.
  */
@@ -38,12 +45,12 @@ export function useRefreshableImage(link: RefreshableLink | null | undefined): {
   const url = link?.url;
   const image = link?.image;
   const key = `${id}|${image}`;
-  const expired = isImageExpiringSoon(image, 0);
+  const expired = link ? isExpired(link) : false;
 
   const [state, setState] = useState<State>({ key, override: null, failed: false });
   const current = state.key === key ? state : { key, override: null, failed: false };
 
-  const stage = useRef<{ key: string; stage: Stage }>({ key, stage: 'original' });
+  const refreshedFor = useRef<string | null>(null);
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -52,25 +59,15 @@ export function useRefreshableImage(link: RefreshableLink | null | undefined): {
 
   const onError = useCallback(async () => {
     if (!id || !url) return;
-    if (stage.current.key !== key) stage.current = { key, stage: 'original' };
-    const from = stage.current.stage;
-    const settle = (next: Partial<State>) => {
-      if (mounted.current) setState({ key, override: null, failed: false, ...next });
-    };
-
-    if (from === 'original') {
-      stage.current.stage = 'refreshed';
-      const fresh = await refreshLinkImage({ id, url, image });
-      if (fresh && fresh !== image) return settle({ override: fresh });
+    if (refreshedFor.current === key) {
+      if (mounted.current) setState({ key, override: null, failed: true });
+      return;
     }
+    refreshedFor.current = key;
 
-    if (from !== 'server') {
-      stage.current.stage = 'server';
-      const serverUri = await getServerThumbnail(id);
-      if (serverUri) return settle({ override: serverUri });
-    }
-
-    settle({ failed: true });
+    const fresh = await refreshLinkImage({ id, url, image });
+    if (!mounted.current) return;
+    setState({ key, override: fresh && fresh !== image ? fresh : null, failed: !fresh || fresh === image });
   }, [id, url, image, key]);
 
   // Already-expired signature: go straight to the refresh instead of waiting

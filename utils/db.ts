@@ -287,6 +287,7 @@ async function mergeAnonymousIntoUser(): Promise<void> {
         'resurface_enabled', 'resurface_interval_idx', 'last_surfaced_at',
         'next_resurface_at', 'reminder_choice', 'read_at', 'skip_resurface',
         'notification_id', 'error_detail', 'was_http', 'updated_at', 'deleted_at',
+        'image_expires_at',
       ].join(', ');
       // Collections first (links reference collection_id), best-effort.
       let newCollectionIds: string[] = [];
@@ -466,6 +467,7 @@ export async function initDb(): Promise<boolean> {
   await runMigrationV18(db);
   await runMigrationV19(db);
   await runMigrationV20(db);
+  await runMigrationV21(db);
 
   await verifySchemaHealth(db);
 
@@ -1161,6 +1163,26 @@ async function runMigrationV20(db: SQLite.SQLiteDatabase): Promise<void> {
   }
 }
 
+// Persists the expiry of a signed preview-image URL (Instagram/fbcdn `oe`,
+// CloudFront/S3 `Expires`), computed once at save/refresh time by
+// utils/imageExpiry.ts, so utils/refreshLinkImage.ts doesn't have to
+// re-parse `image` on every check just to know a row is stale.
+async function runMigrationV21(db: SQLite.SQLiteDatabase): Promise<void> {
+  if (await isMigrationDone(db, 'v21')) return;
+  try {
+    await db.withTransactionAsync(async () => {
+      try {
+        await db.execAsync('ALTER TABLE links ADD COLUMN image_expires_at TEXT;');
+      } catch {
+        // Column already exists — safe to ignore
+      }
+      await markMigrationDone(db, 'v21');
+    });
+  } catch (err) {
+    captureMigration(err, 'v21');
+  }
+}
+
 async function verifySchemaHealth(db: SQLite.SQLiteDatabase): Promise<void> {
   try {
     const expectedLinksColumns = [
@@ -1197,6 +1219,7 @@ function rowToLink(row: Record<string, unknown>): Link {
     domain: row.domain as string,
     platform: (row.platform as string) ?? undefined,
     image: (row.image as string) ?? undefined,
+    imageExpiresAt: (row.image_expires_at as string) ?? undefined,
     favicon: (row.favicon as string) ?? undefined,
     createdAt: row.created_at as string,
     lastCheckedAt: (row.last_checked_at as string) ?? undefined,
@@ -1427,12 +1450,14 @@ export interface LinkImageRow {
   id: string;
   url: string;
   image: string;
+  imageExpiresAt: string | null;
 }
 
 export async function getLinksWithImages(): Promise<LinkImageRow[]> {
   return withDb(async (db) => {
     return db.getAllAsync<LinkImageRow>(
-      "SELECT id, url, image FROM links WHERE deleted_at IS NULL AND image IS NOT NULL AND image != ''"
+      `SELECT id, url, image, image_expires_at as imageExpiresAt FROM links
+       WHERE deleted_at IS NULL AND image IS NOT NULL AND image != ''`
     );
   });
 }
@@ -1466,8 +1491,9 @@ export async function saveLink(link: Link): Promise<boolean> {
     `INSERT OR IGNORE INTO links
       (id, url, url_key, original_url, status, error_detail, title, description, domain,
        platform, platform_icon, image, favicon, created_at, pinned, state, tags, author, ignored, collection_id,
-       resurface_enabled, resurface_interval_idx, reminder_choice, next_resurface_at, skip_resurface, notification_id, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       resurface_enabled, resurface_interval_idx, reminder_choice, next_resurface_at, skip_resurface, notification_id, updated_at,
+       image_expires_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       link.id,
       link.url,
@@ -1496,6 +1522,7 @@ export async function saveLink(link: Link): Promise<boolean> {
       link.skipResurface ? 1 : 0,
       link.notificationId ?? null,
       link.updatedAt ?? nowIso(),
+      link.imageExpiresAt ?? null,
     ]
   );
   const inserted = (result.changes ?? 0) > 0;
@@ -1530,8 +1557,9 @@ export async function saveLinkWithDuplicateCheck(link: Link): Promise<{ success:
     `INSERT INTO links
       (id, url, url_key, original_url, status, error_detail, title, description, domain,
        platform, platform_icon, image, favicon, created_at, pinned, state, tags, author, ignored, collection_id,
-       resurface_enabled, resurface_interval_idx, reminder_choice, next_resurface_at, skip_resurface, notification_id, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       resurface_enabled, resurface_interval_idx, reminder_choice, next_resurface_at, skip_resurface, notification_id, updated_at,
+       image_expires_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(url_key) WHERE deleted_at IS NULL DO NOTHING`,
     [
       link.id,
@@ -1561,6 +1589,7 @@ export async function saveLinkWithDuplicateCheck(link: Link): Promise<{ success:
       link.skipResurface ? 1 : 0,
       link.notificationId ?? null,
       link.updatedAt ?? nowIso(),
+      link.imageExpiresAt ?? null,
     ]
   );
   const success = (result.changes ?? 0) > 0;
@@ -1585,6 +1614,7 @@ export async function updateLink(id: string, changes: Partial<Link>): Promise<vo
     domain: 'domain',
     platform: 'platform',
     image: 'image',
+    imageExpiresAt: 'image_expires_at',
     favicon: 'favicon',
     lastCheckedAt: 'last_checked_at',
     pinned: 'pinned',
@@ -2054,8 +2084,9 @@ async function writeRemoteLinkRaw(db: SQLite.SQLiteDatabase, link: Link, parkUrl
       (id, url, url_key, original_url, status, error_detail, title, description, domain,
        platform, platform_icon, image, favicon, created_at, last_checked_at, pinned, state, tags, author,
        ignored, collection_id, resurface_enabled, resurface_interval_idx, last_surfaced_at,
-       next_resurface_at, reminder_choice, read_at, skip_resurface, notification_id, updated_at, deleted_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       next_resurface_at, reminder_choice, read_at, skip_resurface, notification_id, updated_at, deleted_at,
+       image_expires_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET
        url=excluded.url, url_key=excluded.url_key, original_url=excluded.original_url, status=excluded.status,
        error_detail=excluded.error_detail, title=excluded.title, description=excluded.description, domain=excluded.domain,
@@ -2066,7 +2097,7 @@ async function writeRemoteLinkRaw(db: SQLite.SQLiteDatabase, link: Link, parkUrl
        resurface_interval_idx=excluded.resurface_interval_idx, last_surfaced_at=excluded.last_surfaced_at,
        next_resurface_at=excluded.next_resurface_at, reminder_choice=excluded.reminder_choice,
        read_at=excluded.read_at, skip_resurface=excluded.skip_resurface,
-       updated_at=excluded.updated_at, deleted_at=excluded.deleted_at
+       updated_at=excluded.updated_at, deleted_at=excluded.deleted_at, image_expires_at=excluded.image_expires_at
      ON CONFLICT(url_key) WHERE deleted_at IS NULL DO NOTHING`,
     [
       link.id, link.url, urlKey, link.originalUrl ?? null, link.status, link.errorDetail ?? null, link.title,
@@ -2075,7 +2106,7 @@ async function writeRemoteLinkRaw(db: SQLite.SQLiteDatabase, link: Link, parkUrl
       JSON.stringify(link.tags ?? []), link.author ?? null, link.ignored ? 1 : 0, link.collectionId ?? null,
       link.resurfaceEnabled ? 1 : 0, link.resurfaceIntervalIdx ?? -1, link.lastSurfacedAt ?? null,
       link.nextResurfaceAt ?? null, link.reminderChoice ?? null, link.readAt ?? null, link.skipResurface ? 1 : 0,
-      null, link.updatedAt ?? nowIso(), link.deletedAt ?? null,
+      null, link.updatedAt ?? nowIso(), link.deletedAt ?? null, link.imageExpiresAt ?? null,
     ]
   );
 }
