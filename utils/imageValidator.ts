@@ -1,10 +1,14 @@
 import { log } from './sentry';
 import { assertSafeUrl } from './urlSafety';
+import { getImageExpiry } from './imageExpiry';
 
 // Only signed-URL params that actually carry expiry semantics. Generic params
-// like `e`, `st`, `hash`, `oe`, `token`, `policy` are too broad — fbcdn/Instagram
-// use `hash`/`oe` as content-address tokens (not expiries), and `e`/`st` appear
-// on many non-CDN URLs. False positives here drop valid og:image URLs.
+// like `e`, `st`, `hash`, `token`, `policy` are too broad — `e`/`st` appear on
+// many non-CDN URLs. False positives here drop valid og:image URLs.
+//
+// fbcdn/Instagram's `oe` IS an expiry (hex unix seconds), but those URLs stay
+// valid for weeks, so they're kept at save time and re-scraped when they lapse
+// (utils/imageExpiry.ts + utils/refreshLinkImage.ts) rather than rejected here.
 const CDN_EXPIRY_INDICATORS = [
     'Expires',
     'Signature',
@@ -74,6 +78,13 @@ export function getValidThumbnail(imageUrl: string | null | undefined, domain: s
         // overwhelmingly content-addressing tokens, not expiries.
         if (isCdnDomain(parsed) && hasExpiryParams(parsed)) {
             log('[imageValidator] ✗ CDN image with expiry params detected, rejecting');
+            return undefined;
+        }
+
+        // A signed URL that has already lapsed will only ever 403.
+        const expiry = getImageExpiry(imageUrl);
+        if (expiry !== null && expiry <= Date.now()) {
+            log('[imageValidator] ✗ signed image URL already expired, rejecting');
             return undefined;
         }
 

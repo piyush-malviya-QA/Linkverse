@@ -1421,6 +1421,22 @@ export async function getLinksForLivenessCheck(): Promise<LinkLivenessRow[]> {
   });
 }
 
+/** Lightweight projection for the expired-preview refresher
+ * (utils/refreshLinkImage.ts): only links that have a preview image at all. */
+export interface LinkImageRow {
+  id: string;
+  url: string;
+  image: string;
+}
+
+export async function getLinksWithImages(): Promise<LinkImageRow[]> {
+  return withDb(async (db) => {
+    return db.getAllAsync<LinkImageRow>(
+      "SELECT id, url, image FROM links WHERE deleted_at IS NULL AND image IS NOT NULL AND image != ''"
+    );
+  });
+}
+
 export async function getLinkById(id: string): Promise<Link | null> {
   return withDb(async (db) => {
   const row = await db.getFirstAsync<Record<string, unknown>>(
