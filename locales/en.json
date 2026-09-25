@@ -118,7 +118,22 @@
       "sessions": "Active sessions",
       "syncStatus": "Sync status",
       "data": "Data",
-      "feedback": "Help & feedback"
+      "feedback": "Help & feedback",
+      "dangerZone": "Danger zone"
+    },
+    "deleteAccount": {
+      "rowTitle": "Delete account",
+      "rowDesc": "Permanently delete your account and everything stored on our servers.",
+      "confirmTitle": "Delete your account?",
+      "confirmBody": "This permanently deletes your account and removes your links and collections from our servers. Links on this device are kept. This cannot be undone.",
+      "confirmBodyPro": "This permanently deletes your account, cancels your LinkVerse Pro subscription immediately, and removes your links and collections from our servers. Links on this device are kept. This cannot be undone.",
+      "continue": "Continue",
+      "finalTitle": "Are you sure?",
+      "finalBody": "Your account will be deleted permanently.",
+      "confirmButton": "Delete my account",
+      "doneTitle": "Account deleted",
+      "doneBody": "Your account and the data on our servers have been deleted.",
+      "failed": "Couldn't delete your account. Check your connection and try again."
     },
     "sessions": {
       "thisDevice": "This device",

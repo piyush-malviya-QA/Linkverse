@@ -29,7 +29,8 @@ import { DEFAULT_COLLECTION_STORAGE_KEY } from '../../utils/settingsKeys';
 import { openGetPro } from '../../utils/paddle';
 import { useSubscription, useSyncAccess } from '../../components/SubscriptionProvider';
 import { confirmBeforeCheckout, confirmDeleteCloudCopy } from '../../components/SyncConsentGate';
-import { enableSync } from '../../utils/sync/syncEngine';
+import { enableSync, resetSyncProgress } from '../../utils/sync/syncEngine';
+import { confirmDeleteAccount } from '../../utils/deleteAccount';
 import { openFeedback } from '../../utils/websiteUrls';
 
 const REMINDER_OPTIONS = [
@@ -96,6 +97,13 @@ export default function ProfileScreen() {
     await unregisterPushToken();
     // Local scope: revoke only THIS device's session. The default ('global')
     // revokes every device's refresh token, logging the user out everywhere.
+    await supabase.auth.signOut({ scope: 'local' });
+  };
+
+  // The account is already gone server-side; this only clears local state.
+  const handleAccountDeleted = async (userId: string) => {
+    await unregisterPushToken();
+    await resetSyncProgress(userId).catch(() => {});
     await supabase.auth.signOut({ scope: 'local' });
   };
 
@@ -498,6 +506,20 @@ export default function ProfileScreen() {
               </Text>
             </TouchableOpacity>
           </View>
+        )}
+
+        {user && (
+          <SettingsCard title={t('profile.sections.dangerZone')}>
+            <SettingsRow
+              icon="trash-outline"
+              iconBg={T.dead}
+              iconColor="#fff"
+              title={t('profile.deleteAccount.rowTitle')}
+              description={t('profile.deleteAccount.rowDesc')}
+              right="chevron"
+              onPress={() => confirmDeleteAccount(t, isPro, () => handleAccountDeleted(user.id))}
+            />
+          </SettingsCard>
         )}
 
         <View style={{ alignItems: 'center', paddingBottom: 24 }}>
