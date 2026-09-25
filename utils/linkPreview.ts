@@ -542,19 +542,26 @@ async function _fetchLinkMetadata(url: string, cacheKey: string): Promise<LinkPr
   return full;
 }
 
-export async function fetchLinkMetadata(url: string): Promise<LinkPreviewResult> {
+export interface FetchMetadataOptions {
+  /** Skip the memory/disk/negative caches and re-fetch the page. The fresh
+   * result is still written back. Used by utils/refreshLinkImage.ts, where a
+   * cached result could hand back the same expired image URL. */
+  bypassCache?: boolean;
+}
+
+export async function fetchLinkMetadata(url: string, opts: FetchMetadataOptions = {}): Promise<LinkPreviewResult> {
   log('[fetchLinkMetadata] ▶ URL:', url);
 
   const cacheKey = metadataCacheKey(url);
 
-  const cached = await cache.getAsync(cacheKey);
+  const cached = opts.bypassCache ? undefined : await cache.getAsync(cacheKey);
   if (cached) {
     note('html.cache', 'hit');
     log('[fetchLinkMetadata] cache hit');
     return cached;
   }
 
-  const negCached = negativeCache.get(cacheKey);
+  const negCached = opts.bypassCache ? undefined : negativeCache.get(cacheKey);
   if (negCached) {
     note('html.cache', 'negative-hit');
     log('[fetchLinkMetadata] negative-cache hit, not re-fetching yet');

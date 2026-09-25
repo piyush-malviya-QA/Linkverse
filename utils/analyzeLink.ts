@@ -89,6 +89,31 @@ export function extractTitleFromUrlSlug(url: string): string | null {
   return null;
 }
 
+/** Picks the preview image the same way for a fresh save (analyzeLink) and
+ * for re-scraping an expired one (utils/refreshLinkImage.ts): oEmbed
+ * thumbnail first, then the page's first og:image, then the YouTube maxres
+ * upgrade, then the SSRF/expiry checks in getValidThumbnail. */
+export function pickPreviewImage(
+  oEmbed: OEmbedResult | null,
+  metadata: LinkPreviewResult | null,
+  domain: string,
+): string | undefined {
+  let rawImage: string | null = oEmbed?.thumbnail ?? null;
+  if (!rawImage && metadata?.images?.length) {
+    rawImage = metadata.images[0];
+  }
+
+  // YouTube oEmbed returns the medium-res hqdefault.jpg (480x360). The
+  // maxresdefault.jpg (1280x720) variant exists for nearly all videos and is
+  // the same URL with one filename swap. UI should fall back to hqdefault on
+  // <Image onError> if maxres 404s on the rare video without it.
+  if (rawImage && /^https?:\/\/i\.ytimg\.com\/vi\/[^/]+\/hqdefault\.jpg/.test(rawImage)) {
+    rawImage = rawImage.replace('/hqdefault.jpg', '/maxresdefault.jpg');
+  }
+
+  return getValidThumbnail(rawImage, domain);
+}
+
 /** Injectable for tests only (see test/analyze-link-suite.ts) — real callers
  * never pass this, so `deps` defaults to the real network-calling functions
  * and behaviour is unchanged. Module-mocking doesn't reach these: they're
@@ -194,14 +219,12 @@ export async function analyzeLink(rawUrl: string, deps: AnalyzeLinkDeps = {}): P
   let title = i18n.t('notifications.fallbackTitle');
   let description = '';
   let author: string | undefined;
-  let rawImage: string | null = null;
 
   if (oEmbed) {
     if (__DEV__) console.log('[analyzeLink] oEmbed ✓ provider:', oEmbed.provider, '| title:', oEmbed.title);
     if (oEmbed.title && !isPlaceholderTitle(oEmbed.title, resolvedUrl)) {
       title = oEmbed.title;
     }
-    rawImage = oEmbed.thumbnail;
     author = oEmbed.author ?? undefined;
     description = oEmbed.description ?? '';
   }
@@ -233,9 +256,6 @@ export async function analyzeLink(rawUrl: string, deps: AnalyzeLinkDeps = {}): P
     ) {
       title = metadata.title;
     }
-    if (!rawImage && metadata.images?.length) {
-      rawImage = metadata.images[0];
-    }
     if (!description && metadata.description) {
       description = metadata.description;
     }
@@ -254,15 +274,7 @@ export async function analyzeLink(rawUrl: string, deps: AnalyzeLinkDeps = {}): P
     if (slugTitle) title = slugTitle;
   }
 
-  // YouTube oEmbed returns the medium-res hqdefault.jpg (480x360). The
-  // maxresdefault.jpg (1280x720) variant exists for nearly all videos and is
-  // the same URL with one filename swap. UI should fall back to hqdefault on
-  // <Image onError> if maxres 404s on the rare video without it.
-  if (rawImage && /^https?:\/\/i\.ytimg\.com\/vi\/[^/]+\/hqdefault\.jpg/.test(rawImage)) {
-    rawImage = rawImage.replace('/hqdefault.jpg', '/maxresdefault.jpg');
-  }
-
-  const image = getValidThumbnail(rawImage, domain);
+  const image = pickPreviewImage(oEmbed, metadata, domain);
 
   // Prefer a favicon the page itself declared (already extracted and ranked
   // by extractFaviconCandidates — apple-touch-icon-precomposed down to a

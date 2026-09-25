@@ -18,6 +18,7 @@ import { cancelLinkReminder, rescheduleOnIntervalAdvance } from '../../utils/not
 import { Button } from '../../components/Button';
 import ActionGrid from '../../components/ActionGrid';
 import { imageSource } from '../../utils/imageHeaders';
+import { useRefreshableImage } from '../../hooks/useRefreshableImage';
 import PropertyRow from '../../components/PropertyRow';
 import Badge from '../../components/Badge';
 import TagChip from '../../components/TagChip';
@@ -32,7 +33,7 @@ export default function LinkDetails() {
   const [loading, setLoading] = useState(true);
   const [descExpanded, setDescExpanded] = useState(false);
   const [snackbar, setSnackbar] = useState<{ visible: boolean; message: string }>({ visible: false, message: '' });
-  const [bannerError, setBannerError] = useState(false);
+  const { uri: bannerUri, onError: onBannerError } = useRefreshableImage(link);
   const { insets, scale } = useResponsiveSize();
   const { t } = useTranslation();
   const T = useTheme();
@@ -350,7 +351,7 @@ export default function LinkDetails() {
   const isResurfacing = !!link.resurfaceEnabled && !link.skipResurface && !link.readAt;
   const displayTitle = isFallback ? link.url : link.title;
 
-  const hasImage = !bannerError && !!link.image?.startsWith('http');
+  const hasImage = !!bannerUri?.startsWith('http');
   const hasFavicon = !!link.favicon;
 
   const snoozeDisabled = isResurfacing && !!link.nextResurfaceAt && new Date(link.nextResurfaceAt) > new Date();
@@ -365,10 +366,10 @@ export default function LinkDetails() {
         {hasImage ? (
           <View style={{ position: 'relative' }}>
               <Image
-                source={imageSource(link.image!)}
+                source={imageSource(bannerUri!)}
                 style={{ width: '100%', height: scale(200) }}
                 contentFit="cover"
-                onError={() => setBannerError(true)}
+                onError={onBannerError}
               />
               <Pressable
                 onPress={() => router.back()}

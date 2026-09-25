@@ -80,10 +80,11 @@ async function _fetchOEmbed(url: string, cacheKey: string, platform: NonNullable
     }
 }
 
-export async function fetchOEmbed(url: string): Promise<OEmbedResult | null> {
+export async function fetchOEmbed(url: string, opts: { bypassCache?: boolean } = {}): Promise<OEmbedResult | null> {
     const cacheKey = metadataCacheKey(url);
 
-    const cached = await cache.getAsync(cacheKey);
+    // bypassCache: see FetchMetadataOptions in linkPreview.ts.
+    const cached = opts.bypassCache ? undefined : await cache.getAsync(cacheKey);
     if (cached) {
         log('[fetchOEmbed] returned (cached):', JSON.stringify(cached));
         return cached;

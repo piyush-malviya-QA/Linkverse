@@ -3,6 +3,7 @@ import * as BackgroundTask from 'expo-background-task';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { checkStaleLinks } from './linkCheckerScheduler';
 import { syncNow } from './sync/syncEngine';
+import { refreshExpiringImages } from './refreshLinkImage';
 import { getCachedIsPro } from '../components/SubscriptionProvider';
 
 const TASK_NAME = 'LINKVERSE_STALE_LINK_CHECK';
@@ -13,6 +14,10 @@ async function backgroundTask(): Promise<BackgroundTask.BackgroundTaskResult> {
     // throttles this task). Realtime + foreground sync cover the common cases;
     // this is the backstop so a long-closed device converges on the next run.
     await syncNow().catch(() => {});
+
+    // Expired preview images (signed Instagram/fbcdn URLs) are refreshed for
+    // every user, not just Pro, so this runs before the gate below.
+    await refreshExpiringImages({ deadlineMs: 10_000 }).catch(() => {});
 
     // Dead-link monitoring is Pro-only. Checked here (not just at the
     // Settings toggle) so a stale `settings_bg_checks_enabled: 'true'` left

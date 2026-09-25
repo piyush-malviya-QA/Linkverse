@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
@@ -8,6 +8,7 @@ import { useTheme } from '../hooks/useTheme';
 import { useResponsiveSize } from '../utils/responsive';
 import { decodeHtmlEntities } from '../utils/decodeHtmlEntities';
 import { imageSource } from '../utils/imageHeaders';
+import { useRefreshableImage } from '../hooks/useRefreshableImage';
 import i18n from '../locales';
 
 interface LinkRowProps {
@@ -54,6 +55,7 @@ export function getSavedAtLabel(createdAt: string): string {
 export const LinkCard: React.FC<LinkRowProps> = ({ link, onOpen }) => {
   const { scale } = useResponsiveSize();
   const T = useTheme();
+  const { uri: imageUri, onError: onImageError } = useRefreshableImage(link);
   const savedAt = getSavedAtLabel(link.createdAt);
   const platformLabel = link.platform || link.domain;
   const faviconServiceUri = `https://www.google.com/s2/favicons?domain=${link.domain}&sz=28`;
@@ -188,8 +190,7 @@ export const LinkCard: React.FC<LinkRowProps> = ({ link, onOpen }) => {
     );
   }
 
-  const [thumbnailError, setThumbnailError] = useState(false);
-  const primaryThumbnail = !thumbnailError ? (link.image || link.favicon) : link.favicon;
+  const primaryThumbnail = imageUri || link.favicon;
   const thumbnailUri = primaryThumbnail?.startsWith('http') ? primaryThumbnail : null;
 
   return (
@@ -200,7 +201,7 @@ export const LinkCard: React.FC<LinkRowProps> = ({ link, onOpen }) => {
               source={imageSource(thumbnailUri)}
               style={[styles.faviconImg, { width: scale(80), height: scale(80) }]}
               contentFit="cover"
-              onError={() => setThumbnailError(true)}
+              onError={thumbnailUri === imageUri ? onImageError : undefined}
             />
           ) : (
             <Text style={styles.faviconEmoji}>{link.favicon || '🔗'}</Text>

@@ -421,3 +421,9 @@ enabled = true
 # Email-confirmation landing page: hit by a plain browser GET from the
 # confirmation link, which carries no JWT. Must skip JWT verification.
 verify_jwt = false
+
+[functions.refresh-thumbnails]
+# Cron mode authenticates with REFRESH_THUMBNAILS_CRON_SECRET (not a JWT) and
+# link mode verifies the caller's JWT itself, so gateway JWT checks are off.
+# Shipped disabled: the function is a 204 no-op unless THUMBNAILS_ENABLED=true.
+verify_jwt = false

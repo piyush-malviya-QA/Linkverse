@@ -19,6 +19,7 @@ import LinkRow from '../../components/LinkRow';
 import EmptyState from '../../components/EmptyState';
 import FAB from '../../components/FAB';
 import { TabView } from 'react-native-tab-view';
+import { refreshExpiringImages } from '../../utils/refreshLinkImage';
 
 type TabId = 'all' | 'pinned' | 'archive';
 const TAB_KEYS: TabId[] = ['all', 'pinned', 'archive'];
@@ -314,8 +315,18 @@ export default function Index() {
   }, [isFocused]);
 
   useEffect(() => {
+    // Re-scrape previews whose signed CDN URL (Instagram/fbcdn, S3, ...) has
+    // expired or is about to. Self-throttled to once per 12h; reload the list
+    // only if something actually changed.
+    const refreshImages = () => {
+      refreshExpiringImages().then((n) => { if (n > 0) refresh(); }).catch(() => {});
+    };
+    refreshImages();
     const sub = AppState.addEventListener('change', state => {
-      if (state === 'active') refresh();
+      if (state === 'active') {
+        refresh();
+        refreshImages();
+      }
     });
     return () => sub.remove();
     // eslint-disable-next-line react-hooks/exhaustive-deps
