@@ -76,16 +76,30 @@ function firstToSettle<A, B>(
 // a save for a request that's going to take several more seconds.
 const RACE_GRACE_MS = 600;
 
+// A slug token that reads as a natural-language word: all lowercase
+// ("tests") or Capitalized ("Tests"). Opaque IDs that happen to contain a
+// hyphen or underscore fail this — Threads share links (/share/BAZ9q-TqaV/),
+// Instagram shortcodes (/p/DA1b-c_XyZ/), YouTube IDs (/shorts/aB-cD_eF12) —
+// because they mix case mid-token ("TqaV"), mix letters and digits
+// ("BAZ9q"), or are all caps ("BAPGU").
+const SLUG_WORD_RE = /^[A-Z]?[a-z]+$/;
+
 /** Exported for app/quicksave.tsx's optimistic preview (plan §2.3) — a
  * synchronous, no-network guess at a title so the save screen has something
- * real to show at t=0, before analyzeLink() has even started. */
+ * real to show at t=0, before analyzeLink() has even started. Returns null
+ * rather than a guess built from an opaque ID: the caller shows a loading
+ * shimmer for null, which beats a gibberish title like "BAZ9q TqaV" that
+ * looks final until the real one replaces it. */
 export function extractTitleFromUrlSlug(url: string): string | null {
   try {
     const segments = new URL(url).pathname.split('/').filter(Boolean);
     for (const seg of segments) {
       const decoded = decodeURIComponent(seg);
       const words = decoded.split(/[-_]/).filter(w => w.length >= 2);
-      if (words.length >= 2) {
+      // At least two real words, and they must be most of the segment — a
+      // trailing hash ("how-to-write-tests-3f2a1b") is fine, an ID is not.
+      const realWords = words.filter(w => SLUG_WORD_RE.test(w)).length;
+      if (words.length >= 2 && realWords >= 2 && realWords * 2 > words.length) {
         return words.map(w => w[0].toUpperCase() + w.slice(1)).join(' ');
       }
     }
